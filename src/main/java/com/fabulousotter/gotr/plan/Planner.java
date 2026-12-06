@@ -58,7 +58,23 @@ public class Planner
 	private static final int TILE_REPAIR_FRAGMENTS = 12;
 	private static final int RUMBLE_PERCENT = 60;
 	/** Solo: fragments beyond the stones still needed, for one tile repair and the odd loss of power. */
-	private static final int SOLO_SPARE_FRAGMENTS = TILE_REPAIR_FRAGMENTS + 10;
+	private static final int SOLO_SPARE_FRAGMENTS = TILE_REPAIR_FRAGMENTS;
+	/**
+	 * Solo: the power a thin defence can take, and one with an overcharged or two strong guardians.
+	 * The creatures grow with the power, and strong guardians alone fall within a minute or two
+	 * above this. Fitted to recorded games, and in line with how the wiki's solo guide is played.
+	 */
+	private static final int SOLO_THIN_PERCENT = 18;
+	private static final int SOLO_FIRM_PERCENT = 40;
+	/** Solo: barrier health below which it takes the cell from an empty guardian slot, before and after 60%. */
+	private static final int SOLO_BARRIER_FIRST_PERCENT = 15;
+	private static final int SOLO_BARRIER_FIRST_LATE_PERCENT = 10;
+	/** Solo: barrier health above which a good cell is kept for the next guardian. */
+	private static final int SOLO_KEEP_CELL_PERCENT = 30;
+	/** Solo: the cell and the stones after an altar trip, before the portal can be entered. */
+	private static final int SOLO_AFTER_TRIP_SECONDS = 12;
+	/** Solo: a portal this close is not left for the far remains. */
+	private static final int SOLO_STAY_FOR_PORTAL_SECONDS = 35;
 	/** Solo: how close the next altars must be to wait for them with a strong cell in hand. */
 	private static final int STRONG_CELL_WAIT_SECONDS = 8;
 	/** Solo: time before the first altars in which a cell kept through the opening is placed. */
@@ -70,8 +86,6 @@ public class Planner
 	private static final int SOLO_PORTAL_SOON_SECONDS = 12;
 	/** Solo: the setup is left for the remains once the first altars are this close. */
 	private static final int SOLO_SETUP_UNTIL_SECONDS = 60;
-	/** Solo: a load this big finishes a game quickly enough with one overcharged guardian. */
-	private static final int SOLO_BIG_LOAD = 55;
 	/** The first portal opens 160 s into the game and closes within half a minute. */
 	private static final int FIRST_PORTAL_OVER_SECONDS = 200;
 	private static final int CRITICAL_PERCENT = 25;
@@ -201,7 +215,7 @@ public class Planner
 		// In the final seconds stop collecting or spending a cell and head to the remains.
 		// Solo finishes its barriers and guardian first, into the round if need be.
 		boolean positioning = t >= 0 && t <= POSITION_SECONDS && !soloSetupLeft(s, c);
-		boolean cellReachable = t < 0 || t >= 15 || walkSeconds(s, Target.WEAK_CELL_TABLE, 0) <= t;
+		boolean cellReachable = t < 0 || t >= 15 || walkSeconds(s, Target.WEAK_CELL_TABLE, 0) <= t || soloSetupLeft(s, c);
 		if (c.isTakeWeakCell() && !positioning && s.getChargedCell() == null && s.isWeakCellTablePresent() && cellReachable)
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_WEAK_CELL).headline("Collect a weak cell")
@@ -362,6 +376,11 @@ public class Planner
 			return first != null ? first : powerUp("");
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
+		if (soloKeepsCell(s, c))
+		{
+			String keep = "keep your cell for the next guardian";
+			next = next.toBuilder().detail(next.getDetail().isEmpty() ? keep : next.getDetail() + " - " + keep).build();
+		}
 		if (!holding)
 		{
 			return next;
@@ -435,7 +454,9 @@ public class Planner
 	private Instruction soloBeforePortal(Snapshot s, PlannerSettings c)
 	{
 		int eta = s.getSecondsToNextPortal();
-		if (c.getStrategy() != Strategy.SOLO || s.isPortalOpen() || eta < 0 || eta > SOLO_PORTAL_SOON_SECONDS || !pastOpening(s)
+		// Already mining, a little longer is not spent walking to the bench and back.
+		int soon = SOLO_PORTAL_SOON_SECONDS + (s.getLastStep() == Step.MINE_FRAGMENTS ? 8 : 0);
+		if (c.getStrategy() != Strategy.SOLO || s.isPortalOpen() || eta < 0 || eta > soon || !pastOpening(s)
 			|| (!s.isAnyPortalThisGame() && !soloHolds(s, c)) || s.essenceTotal() > 0 || s.getFreeSlots() == 0)
 		{
 			return null;
@@ -536,10 +557,14 @@ public class Planner
 	{
 		int elapsed = s.getSecondsSinceStart();
 		// Once sent to the portal the player is on the way: an essence more does not turn them back.
-		if (c.getStrategy() != Strategy.SOLO || elapsed < 0 || elapsed > FIRST_PORTAL_OVER_SECONDS
-			|| s.getLastStep() == Step.ENTER_PORTAL)
+		if (c.getStrategy() != Strategy.SOLO || elapsed < 0 || s.getLastStep() == Step.ENTER_PORTAL)
 		{
 			return false;
+		}
+		if (elapsed > FIRST_PORTAL_OVER_SECONDS)
+		{
+			// Later ones only for a guardian: with one missing the barrier does not last the visit.
+			return guardianMissing(s, c) && (s.getChargedCell() != null || soloUsefulAltar(s, c) != null);
 		}
 		if (!soloHolds(s, c))
 		{
@@ -550,9 +575,8 @@ public class Planner
 	}
 
 	/**
-	 * Solo: an altar to leave for before the load is full, for its cell. It takes a fair part of a
-	 * load, unless the opening defence does not hold yet or a guardian is missing: then the cell is
-	 * all that matters, and an altar charges one without any essence.
+	 * Solo: an altar to leave for at once, for its cell, before crafting, depositing or filling up.
+	 * The cells decide the game, and an altar charges one without any essence.
 	 */
 	@Nullable
 	private static AltarChoice soloCellRun(Snapshot s, PlannerSettings c)
@@ -562,9 +586,7 @@ public class Planner
 			// The stones would have to go in first, and with them the power past 60% too early.
 			return null;
 		}
-		AltarChoice choice = soloUsefulAltar(s, c);
-		return choice != null && (s.getLastStep() == Step.GO_TO_ALTAR || s.essenceTotal() >= MIN_TRIP_ESSENCE || !soloHolds(s, c)
-			|| guardianMissing(s, c)) ? choice : null;
+		return soloUsefulAltar(s, c);
 	}
 
 	private static boolean guardianMissing(Snapshot s, PlannerSettings c)
@@ -658,9 +680,8 @@ public class Planner
 
 	/**
 	 * Solo: stones are held back while the creatures their power would bring are more than the
-	 * defence can take: 30% without an overcharged or two strong guardians, 60% without an
-	 * overcharged guardian and a strong barrier, or the fragments to finish. Past 60% the game is
-	 * finished as fast as possible.
+	 * defence can take (see {@link #soloLimit}), and at 60% without the fragments to finish. Past
+	 * 60% the game is finished as fast as possible.
 	 */
 	private static boolean soloHoldsStones(Snapshot s, PlannerSettings c)
 	{
@@ -686,8 +707,75 @@ public class Planner
 		{
 			return after >= RUMBLE_PERCENT && soloShort(s) >= MIN_MINING_LEG;
 		}
-		boolean firm = guardiansOf(s, CellTier.OVERCHARGED) >= 1 || guardiansOf(s, CellTier.STRONG) >= 2;
-		return after >= (firm ? RUMBLE_PERCENT : 30);
+		return after >= soloLimit(s);
+	}
+
+	// Solo: the power the guardians can take, short of a defence ready for the end.
+	private static int soloLimit(Snapshot s)
+	{
+		return guardiansOf(s, CellTier.OVERCHARGED) >= 1 || guardiansOf(s, CellTier.STRONG) >= 2 ? SOLO_FIRM_PERCENT : SOLO_THIN_PERCENT;
+	}
+
+	/**
+	 * Solo: at the limit of what the defence can take, more power only brings more creatures. The
+	 * player keeps what essence there is, adds none, and mines until an altar with a useful cell
+	 * opens or a guardian has to be replaced, however far below the limit a broken barrier has
+	 * thrown the power back.
+	 */
+	@Nullable
+	private Instruction soloBide(Snapshot s, PlannerSettings c)
+	{
+		if (c.getStrategy() != Strategy.SOLO || s.getMaxPower() <= 0 || s.powerPercent() >= RUMBLE_PERCENT || !pastOpening(s)
+			|| soloReady(s, soloBarrierRank(s, c)) || (s.getFragments() == 0 && s.getFreeSlots() == 0))
+		{
+			return null;
+		}
+		boolean loaded = s.essenceTotal() >= MIN_TRIP_ESSENCE;
+		int essence = loaded ? s.essenceTotal() : 0;
+		// The power slips a little with every stray creature: the wait is not given up for that.
+		int slack = s.getLastStep() == Step.MINE_FRAGMENTS ? 4 : 0;
+		if (100 * (s.getPower() + s.stonesTotal() + essence) / s.getMaxPower() < soloLimit(s) - slack)
+		{
+			return null;
+		}
+		if (loaded && s.capacity() > 0 && s.getFragments() > 0)
+		{
+			return craftEssence(s);
+		}
+		// Near the altars and the piles, where the next cell is wanted at once; the far remains only with time for them.
+		int eta = s.getSecondsToNextPortal();
+		Target remains = !loaded || (eta >= 0 && eta <= SOLO_STAY_FOR_PORTAL_SECONDS) ? Target.GUARDIAN_REMAINS_ENTRANCE : miningTarget(s, 40);
+		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine until a good altar opens")
+			.detail(s.getFragments() + " fragments - No more power until your guardians and barrier are stronger")
+			.target(remains).build();
+	}
+
+	/**
+	 * Solo: with a load nearly full, leave for the altar in time to place the cell and hand in the
+	 * stones before the next portal, instead of filling up the last of it and missing one of them.
+	 */
+	@Nullable
+	private Instruction soloTripBeforePortal(Snapshot s, PlannerSettings c)
+	{
+		int eta = s.getSecondsToNextPortal();
+		if (c.getStrategy() != Strategy.SOLO || s.isPortalOpen() || eta < 0 || s.hasStones()
+			|| s.essenceTotal() < Math.max(MIN_TRIP_ESSENCE, soloLoad(s) * 85 / 100))
+		{
+			return null;
+		}
+		AltarChoice choice = AltarChooser.choose(s, c);
+		boolean ready = soloReady(s, soloBarrierRank(s, c));
+		if (choice == null || (!ready && 100 * (s.getPower() + s.essenceTotal()) / Math.max(1, s.getMaxPower()) >= soloLimit(s))
+			|| (!choice.getAltar().getCellTier().isAtLeast(CellTier.STRONG) && !soloComfortable(s, c)))
+		{
+			return null;
+		}
+		int trip = (int) Math.round(AltarChooser.tripSeconds(s, choice.getAltar())) + SOLO_AFTER_TRIP_SECONDS;
+		int left = s.getAltarSecondsRemaining();
+		// Walking shifts every figure here: a trip under way goes on for as long as the altar is open.
+		boolean now = s.getLastStep() == Step.GO_TO_ALTAR || s.getLastStep() == Step.PRE_TAKE_CELLS
+			|| ((left < 0 || left > altarWalkSeconds(s, choice) + 3) && eta <= trip + 10 && eta >= trip - 5);
+		return now ? goToAltar(s, choice, "To be back for the portal - " + choice.getReason()) : null;
 	}
 
 	// Solo: a defence that stands up to the first creatures.
@@ -740,16 +828,20 @@ public class Planner
 		if (missing >= (s.getLastStep() == Step.MINE_FRAGMENTS ? 1 : MIN_MINING_LEG) && (s.getFragments() > 0 || s.getFreeSlots() > 0))
 		{
 			Instruction mine = mineFragments(s, c, s.getFragments() + missing);
+			int eta = s.getSecondsToNextPortal();
+			if (eta >= 0 && eta <= SOLO_STAY_FOR_PORTAL_SECONDS)
+			{
+				mine = mine.toBuilder().headline("Mine here until the portal opens in ~" + eta + "s").target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
+			}
 			return mine.toBuilder().detail(mine.getDetail() + " - to finish the game once past 60%").build();
 		}
 		return null;
 	}
 
-	// Solo: nothing left to improve before the end. Small loads take longer, and need all of it.
+	// Solo: nothing left to improve before the end.
 	private static boolean soloDone(Snapshot s, int barrierRank)
 	{
-		return soloLoad(s) >= SOLO_BIG_LOAD ? soloReady(s, barrierRank)
-			: guardiansOf(s, CellTier.OVERCHARGED) >= 2 && barrierRank >= CellTier.OVERCHARGED.getRank();
+		return guardiansOf(s, CellTier.OVERCHARGED) >= 2 && barrierRank >= CellTier.OVERCHARGED.getRank();
 	}
 
 	// Solo: the least defence to go past 60% power with.
@@ -910,10 +1002,20 @@ public class Planner
 				return trip;
 			}
 		}
+		Instruction inTime = soloTripBeforePortal(s, c);
+		if (inTime != null)
+		{
+			return inTime;
+		}
 		Instruction wait = soloBeforePortal(s, c);
 		if (wait != null)
 		{
 			return wait;
+		}
+		Instruction bide = soloBide(s, c);
+		if (bide != null)
+		{
+			return bide;
 		}
 		Instruction prepare = soloPrepare(s, c);
 		if (prepare != null)
@@ -934,6 +1036,11 @@ public class Planner
 			Instruction trip = altarTrip(s, c, essence);
 			if (trip.getStep() != Step.WAIT_FOR_ALTAR || AltarChooser.tooFar(s, c))
 			{
+				return trip;
+			}
+			if (c.getStrategy() == Strategy.SOLO && AltarChooser.choose(s, c) != null)
+			{
+				// It says which altar is passed up and why, where a plain wait would look like none being open.
 				return trip;
 			}
 			// Continue mining/crafting while all altars are unavailable.
@@ -1693,7 +1800,8 @@ public class Planner
 			String reason = AltarChooser.unusableReason(open, s);
 			why.append(" - ").append(open.getLabel()).append(reason != null ? ": " + reason : " is weak");
 		}
-		return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline("Wait " + rot + "s for the next altars")
+		return Instruction.builder().step(Step.WAIT_FOR_ALTAR)
+			.headline("Skip " + choice.getAltar().getLabel().toLowerCase() + ", better altars in " + rot + "s")
 			.detail(why.toString())
 			.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
 	}
@@ -1860,6 +1968,10 @@ public class Planner
 	private Instruction cellPlan(Snapshot s, PlannerSettings c)
 	{
 		CellTier tier = s.getChargedCell();
+		if (soloKeepsCell(s, c))
+		{
+			return null;
+		}
 		Set<Integer> cell = ImmutableSet.of(tier.getCellItemId());
 		boolean slotFree = s.getGuardiansActive() < s.getGuardiansMax();
 		boolean needGuardian = s.getGuardiansActive() < c.getDesiredGuardians();
@@ -1926,10 +2038,9 @@ public class Planner
 	}
 
 	/**
-	 * Solo: whether the one barrier needs the cell more than an empty guardian slot does. A
-	 * barrier starts at half health each time it is raised a tier, so half is not yet failing.
-	 * With no guardian left the creatures pile up, and only a barrier about to fall that the
-	 * cell would raise, and so reset to half health, comes before a new guardian.
+	 * Solo: whether the one barrier needs the cell more than an empty guardian slot does: only
+	 * when it is about to fall. Without guardians the creatures pile up faster than cells can heal
+	 * it, so with none left a new one always comes first.
 	 */
 	private static boolean soloBarrierFirst(Snapshot s, PlannerSettings c, CellTier tier)
 	{
@@ -1942,15 +2053,24 @@ public class Planner
 			return !betterAsGuardian(s, c, tier);
 		}
 		BarrierState barrier = soloBarrier(s, c);
-		if (barrier == null || barrier.getHealthPercent() < 0)
+		return barrier != null && barrier.getHealthPercent() >= 0 && s.getGuardiansActive() > 0
+			&& barrier.getHealthPercent() < (s.powerPercent() >= RUMBLE_PERCENT ? SOLO_BARRIER_FIRST_LATE_PERCENT : SOLO_BARRIER_FIRST_PERCENT);
+	}
+
+	/**
+	 * Solo: with both guardians standing and the barrier in fair health, a good cell that would
+	 * only recharge it is worth more in hand, to replace a guardian the moment it falls.
+	 */
+	private static boolean soloKeepsCell(Snapshot s, PlannerSettings c)
+	{
+		CellTier tier = s.getChargedCell();
+		if (c.getStrategy() != Strategy.SOLO || tier == null || !tier.isAtLeast(CellTier.STRONG) || !s.isChisel() || guardianMissing(s, c))
 		{
 			return false;
 		}
-		if (s.getGuardiansActive() == 0)
-		{
-			return barrier.getHealthPercent() < CRITICAL_PERCENT && barrier.getTier().getRank() < tier.getRank();
-		}
-		return barrier.getHealthPercent() < (s.powerPercent() >= RUMBLE_PERCENT ? 50 : 35);
+		BarrierState barrier = soloBarrier(s, c);
+		return barrier != null && barrier.getTier().getRank() >= tier.getRank()
+			&& (barrier.getHealthPercent() < 0 || barrier.getHealthPercent() >= SOLO_KEEP_CELL_PERCENT);
 	}
 
 	// The solo barrier while it stands; with its place unknown, any barrier not left weak on purpose.

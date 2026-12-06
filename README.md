@@ -22,4 +22,4 @@ Selectable in the Strategy settings:
 
 - **Mass** (default): Perfect for mass worlds, best for adapting to larger groups of players.
 - **General / team**: Uses the Wiki strategy as a base for what you should be doing and when.
-- **Solo**: Single-barrier strat that leaves the right-most barrier weak, and builds up its guardians and barrier before it powers up The Great Guardian.
+- **Solo**: Single-barrier strat that leaves the right-most barrier weak. It fetches good cells first, keeps a spare one, and only powers up The Great Guardian as far as your guardians and barrier can take.
