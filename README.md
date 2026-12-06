@@ -11,6 +11,9 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 - A hint arrow and an optional notification when the step changes after a longer AFK stint.
 - Tells you when it's safe to exit after a game to avoid losing points.
 - Hides The Great Guardian when a cell is to be placed on a tile to avoid mis-clicks.
+- Leaves out portals and altars you cannot reach in time.
+- Optionally tends the closest barrier, and always prefers or avoids the altars you choose.
+- Highlights Magic Imbue for combination runes, and Astral Contact and the Dark Mage for pouch repairs.
 
 ## Strategies
 
@@ -18,4 +21,4 @@ Selectable in the Strategy settings:
 
 - **Mass** (default): Perfect for mass worlds, best for adapting to larger groups of players.
 - **General / team**: Uses the Wiki strategy as a base for what you should be doing and when.
-- **Solo**: Single-barrier strat that leaves the right-most barrier weak.
+- **Solo**: Single-barrier strat that leaves the right-most barrier weak, and builds up its guardians and barrier before it powers up The Great Guardian.
