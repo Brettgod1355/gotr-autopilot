@@ -66,6 +66,8 @@ public class Planner
 	/** Solo: about what the opening yields, to choose between the large remains and the parts. */
 	private static final int SOLO_OPENING_FRAGMENTS = 120;
 	private static final int SOLO_GET_READY_SECONDS = 10;
+	/** Solo: too close to the next portal to begin crafting. Waiting any longer costs more than it saves. */
+	private static final int SOLO_PORTAL_SOON_SECONDS = 12;
 	/** Solo: the setup is left for the remains once the first altars are this close. */
 	private static final int SOLO_SETUP_UNTIL_SECONDS = 60;
 	/** Solo: a load this big finishes a game quickly enough with one overcharged guardian. */
@@ -398,10 +400,36 @@ public class Planner
 			.detail("").target(miningTarget(s)).urgency(Urgency.HIGH).build();
 	}
 
-	// Solo: whether the stones in hand take the power past the 60% explosion, or it is past already.
+	// Solo: whether the stones in hand set off the 60% explosion, which a cell is better placed after.
 	private static boolean soloCrosses(Snapshot s)
 	{
-		return s.getMaxPower() > 0 && 100 * (s.getPower() + s.stonesTotal()) / s.getMaxPower() >= RUMBLE_PERCENT;
+		return s.getMaxPower() > 0 && s.powerPercent() < RUMBLE_PERCENT
+			&& 100 * (s.getPower() + s.stonesTotal()) / s.getMaxPower() >= RUMBLE_PERCENT;
+	}
+
+	// Solo: the essence in hand wins the game, with a little over as stray creatures take some power.
+	private static boolean soloWinsWithEssence(Snapshot s, PlannerSettings c)
+	{
+		return c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.essenceTotal() > 0
+			&& s.getPower() + s.essenceTotal() >= s.getMaxPower() + 3;
+	}
+
+	/**
+	 * Solo: with a portal about to open, essence crafted now only takes the room the portal fills
+	 * for nothing, so a load is not begun and the wait is spent mining nearby. One already begun is
+	 * finished.
+	 */
+	@Nullable
+	private Instruction soloBeforePortal(Snapshot s, PlannerSettings c)
+	{
+		int eta = s.getSecondsToNextPortal();
+		if (c.getStrategy() != Strategy.SOLO || s.isPortalOpen() || eta < 0 || eta > SOLO_PORTAL_SOON_SECONDS || !pastOpening(s)
+			|| (!s.isAnyPortalThisGame() && !soloHolds(s, c)) || s.essenceTotal() > 0 || s.getFreeSlots() == 0)
+		{
+			return null;
+		}
+		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine here until the portal opens in ~" + eta + "s")
+			.detail(s.getFragments() + " fragments - Keep your inventory free for the portal").target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
 	}
 
 	// Solo: the centre barrier, the first guardian or the weak barrier on the far right is still to be made.
@@ -606,6 +634,11 @@ public class Planner
 			return null;
 		}
 		int left = s.getAltarSecondsRemaining();
+		if (left <= 1 && !pastOpening(s) && s.getLastStep() == Step.MINE_FRAGMENTS)
+		{
+			// The first altars are open a tick before their countdown starts.
+			return choice;
+		}
 		// A trip under way goes on for as long as the altar is open.
 		return choice.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, choice) + 3
 			|| s.getLastStep() == Step.GO_TO_ALTAR ? choice : null;
@@ -758,7 +791,7 @@ public class Planner
 	// Solo: an altar trip without an uncharged cell brings back nothing to hold the barrier with.
 	private static Instruction withCells(Snapshot s, PlannerSettings c, Instruction next)
 	{
-		if (c.getStrategy() != Strategy.SOLO || next.getStep() != Step.GO_TO_ALTAR || !outOfCells(s))
+		if (c.getStrategy() != Strategy.SOLO || next.getStep() != Step.GO_TO_ALTAR || !outOfCells(s) || soloWinsWithEssence(s, c))
 		{
 			return next;
 		}
@@ -857,20 +890,23 @@ public class Planner
 			return goToAltar(s, cellRun, "For the cell: your defences come first - "
 				+ (s.essenceTotal() > 0 ? cellRun.getReason() : cellRun.getAltar().getCellTier().getLabel() + " cell - No essence needed"));
 		}
-		Instruction prepare = soloPrepare(s, c);
-		if (prepare != null)
+		if (soloWinsWithEssence(s, c))
 		{
-			return prepare;
-		}
-		if (c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.essenceTotal() > 0
-			&& s.getPower() + s.essenceTotal() >= s.getMaxPower() + 3)
-		{
-			// Enough to win with a little over, as stray creatures take some power: no need to fill up.
 			Instruction trip = altarTrip(s, c, s.essenceTotal());
 			if (trip.getStep() == Step.GO_TO_ALTAR)
 			{
 				return trip;
 			}
+		}
+		Instruction wait = soloBeforePortal(s, c);
+		if (wait != null)
+		{
+			return wait;
+		}
+		Instruction prepare = soloPrepare(s, c);
+		if (prepare != null)
+		{
+			return prepare;
 		}
 
 		int essence = s.essenceTotal();
@@ -2022,7 +2058,8 @@ public class Planner
 		{
 			return damaged;
 		}
-		if (nearest != null && (s.powerPercent() >= RUMBLE_PERCENT || nearestDistance <= SPARE_CELL_TILES))
+		// In solo the one barrier takes every cell: going by the distance would change the plan on the way.
+		if (nearest != null && (c.getStrategy() == Strategy.SOLO || s.powerPercent() >= RUMBLE_PERCENT || nearestDistance <= SPARE_CELL_TILES))
 		{
 			return nearest;
 		}

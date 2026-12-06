@@ -33,6 +33,7 @@ import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Planner;
 import com.fabulousotter.gotr.plan.PlannerSettings;
 import com.fabulousotter.gotr.plan.Step;
+import com.fabulousotter.gotr.plan.Strategy;
 import com.fabulousotter.gotr.plan.Target;
 import com.fabulousotter.gotr.plan.Urgency;
 import com.fabulousotter.gotr.state.GamePhase;
@@ -293,6 +294,13 @@ public class GotrAutopilotPlugin extends Plugin
 				.chosenTile(lastTile)
 				.lastStep(lastStep)
 				.build();
+		}
+		if (config.strategy() == Strategy.SOLO && snapshot != null && s.getChargedCell() != null
+			&& (lastStep == Step.CELL_GUARDIAN || lastStep == Step.PRE_BUILD_GUARDIAN)
+			&& s.getGuardiansActive() > snapshot.getGuardiansActive())
+		{
+			// The guardian is counted a tick before its cell leaves the inventory.
+			s = s.toBuilder().chargedCell(null).build();
 		}
 		Instruction next = planner.plan(s, settingsFor(s));
 		next = holdThroughTalismanFade(s, next);
