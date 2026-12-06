@@ -85,6 +85,8 @@ public class Planner
 	private static final int SOLO_AFTER_TRIP_SECONDS = 12;
 	/** Solo: a guardian last seen with no more health than this is about to fall. */
 	private static final int SOLO_GUARDIAN_LOW_PERCENT = 25;
+	/** Solo: with the barrier last seen below this a strong cell is fetched for it too, rather than waiting for a better one. */
+	private static final int SOLO_BARRIER_LOW_PERCENT = 35;
 	/** Solo: with this few uncharged cells left more are fetched while the player is by the table anyway. */
 	private static final int SOLO_FEW_CELLS = 2;
 	/** Solo: altars this close to changing are waited for beside them. */
@@ -425,6 +427,11 @@ public class Planner
 			return first != null ? first : powerUp("");
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
+		if (c.getStrategy() == Strategy.SOLO && pastOpening(s) && soloBarrierLow(s, c))
+		{
+			String low = "Your barrier was last seen at " + soloBarrier(s, c).getHealthPercent() + "%";
+			next = next.toBuilder().detail(next.getDetail().isEmpty() ? low : low + " - " + next.getDetail()).build();
+		}
 		boolean keeps = soloKeepsCell(s, c);
 		if (soloGuardianLow(s, c))
 		{
@@ -696,6 +703,12 @@ public class Planner
 			&& s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDIAN_LOW_PERCENT;
 	}
 
+	private static boolean soloBarrierLow(Snapshot s, PlannerSettings c)
+	{
+		BarrierState barrier = soloBarrier(s, c);
+		return barrier != null && barrier.getHealthPercent() >= 0 && barrier.getHealthPercent() < SOLO_BARRIER_LOW_PERCENT;
+	}
+
 	// Solo: a guardian is missing and none is overcharged, so any cell makes one until a better one can be had.
 	private static boolean soloStopgap(Snapshot s, PlannerSettings c)
 	{
@@ -753,8 +766,8 @@ public class Planner
 	/**
 	 * Solo: an altar within reach whose cell improves the defence. Until the opening defence
 	 * holds that is any better cell, then one that brings it nearer to finishing the game: the next
-	 * tier up for the barrier, strong for a missing guardian and overcharged for another, or to
-	 * have in hand for the next one to fall.
+	 * tier up for the barrier, strong for a missing guardian or anything about to fall, and
+	 * overcharged for another guardian or to have in hand.
 	 */
 	@Nullable
 	private static AltarChoice soloUsefulAltar(Snapshot s, PlannerSettings c)
@@ -771,7 +784,8 @@ public class Planner
 		}
 		int barrier = soloBarrierRank(s, c);
 		CellTier worth = barrier < CellTier.MEDIUM.getRank() || soloStopgap(s, c) ? CellTier.MEDIUM
-			: !soloHolds(s, c) || barrier < CellTier.STRONG.getRank() || guardianMissing(s, c) ? CellTier.STRONG : CellTier.OVERCHARGED;
+			: !soloHolds(s, c) || barrier < CellTier.STRONG.getRank() || guardianMissing(s, c) || soloGuardianLow(s, c) || soloBarrierLow(s, c)
+			? CellTier.STRONG : CellTier.OVERCHARGED;
 		if (!choice.getAltar().getCellTier().isAtLeast(worth))
 		{
 			return null;
