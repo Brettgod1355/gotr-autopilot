@@ -198,8 +198,9 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "depositRunes",
 		name = "Deposit runes",
 		description = "Send you to the deposit pool, which banks your runes,<br>"
-			+ "to free inventory space. Leave off to keep your runes,<br>"
-			+ "or if you cannot bank (Ultimate Ironman)",
+			+ "to free inventory space. The pool takes every rune unless<br>"
+			+ "you lock its slot in the game. Leave off to keep all your<br>"
+			+ "runes, or if you cannot bank (Ultimate Ironman)",
 		section = strategySection,
 		position = 9
 	)
@@ -210,13 +211,13 @@ public interface GotrAutopilotConfig extends Config
 
 	@ConfigItem(
 		keyName = "keepRunes",
-		name = "Runes to keep",
-		description = "With Deposit runes on, runes you are not sent to deposit,<br>"
-			+ "separated by commas (for example: earth, law, astral).<br>"
-			+ "Your larger stack of air or water runes always counts,<br>"
-			+ "for combination runes. The pool still takes them unless<br>"
-			+ "you lock their slots: right-click it, choose Deposit items,<br>"
-			+ "then right-click the runes and choose Lock slot",
+		name = "Runes in locked slots",
+		description = "Runes whose slots you have locked, separated by commas<br>"
+			+ "(for example: air, law, astral), so you are not sent to<br>"
+			+ "deposit them. This does not lock them for you, and the pool<br>"
+			+ "takes any rune that is not locked. To lock one, right-click<br>"
+			+ "the pool, choose Deposit items, then right-click the rune<br>"
+			+ "and choose Lock-slot",
 		section = strategySection,
 		position = 10
 	)

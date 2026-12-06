@@ -1416,6 +1416,10 @@ public class StateTracker
 			if (baseRune != null && stack.getKey() == baseRune.getRuneItemId())
 			{
 				baseCount = stack.getValue();
+				if (keep.contains(name))
+				{
+					kept.add(name);
+				}
 			}
 			else if (keep.contains(name))
 			{
@@ -1528,7 +1532,7 @@ public class StateTracker
 		return portal;
 	}
 
-	// The configured runes to keep as lower-case names without " rune", parsed when the setting changes.
+	// The runes listed as locked, as lower-case names without " rune", parsed when the setting changes.
 	private Set<String> runesToKeep()
 	{
 		String setting = config.keepRunes();

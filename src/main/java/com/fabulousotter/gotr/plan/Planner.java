@@ -409,7 +409,7 @@ public class Planner
 		if (s.getDepositableRunes() > 0 && errandFits(s, Target.DEPOSIT_POOL, 10, 2, left))
 		{
 			return Instruction.builder().step(Step.DEPOSIT_RUNES).headline("Deposit your runes, then enter the portal")
-				.detail(runesToKeep(s)).target(Target.DEPOSIT_POOL).urgency(Urgency.HIGH).build();
+				.detail(lockReminder(s)).target(Target.DEPOSIT_POOL).urgency(Urgency.HIGH).build();
 		}
 		// Once the portal is open it comes first, and cells are fetched only when none are left,
 		// as during a round. Until it opens, the wait is spent topping them up.
@@ -831,28 +831,21 @@ public class Planner
 	private static Instruction depositRunes(Snapshot s)
 	{
 		return Instruction.builder().step(Step.DEPOSIT_RUNES).headline("Deposit your runes")
-			.detail(runesToKeep(s))
+			.detail(lockReminder(s))
 			.target(Target.DEPOSIT_POOL).build();
 	}
 
-	// The combination base rune and any runes the settings keep. The pool takes every rune whose
-	// slot is not locked, so the advice is to lock them.
-	private static String runesToKeep(Snapshot s)
+	// The pool takes every rune whose slot is not locked, the combination base rune included,
+	// so say to lock it unless the settings list it as locked already.
+	private static String lockReminder(Snapshot s)
 	{
-		List<String> names = new ArrayList<>();
-		if (s.getBaseRuneCount() > 0)
-		{
-			names.add(s.getBaseRune().getLabel().toLowerCase());
-		}
-		names.addAll(s.getKeptRunes());
-		if (names.isEmpty())
+		if (s.getBaseRuneCount() <= 0)
 		{
 			return "";
 		}
-		String slots = names.size() == 1 ? "slot" : "slots";
-		String last = names.remove(names.size() - 1);
-		return "Lock the " + slots + " of your " + (names.isEmpty() ? "" : String.join(", ", names) + " and ") + last
-			+ " runes first - The pool takes every unlocked rune";
+		String base = s.getBaseRune().getLabel().toLowerCase();
+		return s.getKeptRunes().contains(base) ? ""
+			: "To keep your " + base + " runes, lock their slot first - The pool takes every unlocked rune";
 	}
 
 	private static Set<Integer> degradedPouches(Snapshot s)
