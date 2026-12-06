@@ -24,12 +24,10 @@
  */
 package com.fabulousotter.gotr;
 
-import com.fabulousotter.gotr.model.Altar;
+import com.fabulousotter.gotr.plan.AltarPreference;
 import com.fabulousotter.gotr.plan.BarrierPriority;
 import com.fabulousotter.gotr.plan.Strategy;
 import java.awt.Color;
-import java.util.Collections;
-import java.util.Set;
 import net.runelite.client.config.Alpha;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
@@ -42,6 +40,9 @@ import net.runelite.client.config.Range;
 public interface GotrAutopilotConfig extends Config
 {
 	String GROUP = "gotrautopilot";
+	String ALTAR_DESCRIPTION = "Prefer: taken whenever it is open and you can get there.<br>"
+		+ "Avoid: taken only when no other altar will do.<br>"
+		+ "In Solo the best cell still comes first until your defences are good";
 
 	@ConfigSection(
 		name = "Strategy",
@@ -51,9 +52,17 @@ public interface GotrAutopilotConfig extends Config
 	String strategySection = "strategy";
 
 	@ConfigSection(
+		name = "Altars",
+		description = "Altars to prefer or avoid",
+		position = 1,
+		closedByDefault = true
+	)
+	String altarsSection = "altars";
+
+	@ConfigSection(
 		name = "Display",
 		description = "Overlay, highlights and alerts",
-		position = 1
+		position = 2
 	)
 	String displaySection = "display";
 
@@ -274,30 +283,147 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "preferredAltars",
-		name = "Always prefer",
-		description = "Altars to take whenever they are open, whatever their cell<br>"
-			+ "or your energy balance. In Solo the best cell still comes<br>"
-			+ "first until your defences are good",
-		section = strategySection,
-		position = 14
+		keyName = "altarAir",
+		name = "Air",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 0
 	)
-	default Set<Altar> preferredAltars()
+	default AltarPreference altarAir()
 	{
-		return Collections.emptySet();
+		return AltarPreference.NONE;
 	}
 
 	@ConfigItem(
-		keyName = "avoidedAltars",
-		name = "Always avoid",
-		description = "Altars to take only when no other will do. In Solo the best<br>"
-			+ "cell still comes first until your defences are good",
-		section = strategySection,
-		position = 15
+		keyName = "altarWater",
+		name = "Water",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 1
 	)
-	default Set<Altar> avoidedAltars()
+	default AltarPreference altarWater()
 	{
-		return Collections.emptySet();
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarEarth",
+		name = "Earth",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 2
+	)
+	default AltarPreference altarEarth()
+	{
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarFire",
+		name = "Fire",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 3
+	)
+	default AltarPreference altarFire()
+	{
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarMind",
+		name = "Mind",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 4
+	)
+	default AltarPreference altarMind()
+	{
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarBody",
+		name = "Body",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 5
+	)
+	default AltarPreference altarBody()
+	{
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarCosmic",
+		name = "Cosmic",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 6
+	)
+	default AltarPreference altarCosmic()
+	{
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarChaos",
+		name = "Chaos",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 7
+	)
+	default AltarPreference altarChaos()
+	{
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarNature",
+		name = "Nature",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 8
+	)
+	default AltarPreference altarNature()
+	{
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarLaw",
+		name = "Law",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 9
+	)
+	default AltarPreference altarLaw()
+	{
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarDeath",
+		name = "Death",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 10
+	)
+	default AltarPreference altarDeath()
+	{
+		return AltarPreference.NONE;
+	}
+
+	@ConfigItem(
+		keyName = "altarBlood",
+		name = "Blood",
+		description = ALTAR_DESCRIPTION,
+		section = altarsSection,
+		position = 11
+	)
+	default AltarPreference altarBlood()
+	{
+		return AltarPreference.NONE;
 	}
 
 	@ConfigItem(

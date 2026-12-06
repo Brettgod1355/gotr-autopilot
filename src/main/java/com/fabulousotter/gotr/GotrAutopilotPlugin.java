@@ -31,6 +31,7 @@ import com.fabulousotter.gotr.overlay.Pathfinder;
 import com.fabulousotter.gotr.overlay.PouchRepairOverlay;
 import com.fabulousotter.gotr.overlay.SceneOverlay;
 import com.fabulousotter.gotr.overlay.SpellOverlay;
+import com.fabulousotter.gotr.plan.AltarPreference;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Planner;
 import com.fabulousotter.gotr.plan.PlannerSettings;
@@ -46,6 +47,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.inject.Provides;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
@@ -865,6 +867,52 @@ public class GotrAutopilotPlugin extends Plugin
 		}
 	}
 
+	static Set<Altar> altarsWith(AltarPreference preference, GotrAutopilotConfig config)
+	{
+		Set<Altar> altars = EnumSet.noneOf(Altar.class);
+		for (Altar altar : Altar.values())
+		{
+			if (preferenceFor(altar, config) == preference)
+			{
+				altars.add(altar);
+			}
+		}
+		return altars;
+	}
+
+	private static AltarPreference preferenceFor(Altar altar, GotrAutopilotConfig config)
+	{
+		switch (altar)
+		{
+			case AIR:
+				return config.altarAir();
+			case WATER:
+				return config.altarWater();
+			case EARTH:
+				return config.altarEarth();
+			case FIRE:
+				return config.altarFire();
+			case MIND:
+				return config.altarMind();
+			case BODY:
+				return config.altarBody();
+			case COSMIC:
+				return config.altarCosmic();
+			case CHAOS:
+				return config.altarChaos();
+			case NATURE:
+				return config.altarNature();
+			case LAW:
+				return config.altarLaw();
+			case DEATH:
+				return config.altarDeath();
+			case BLOOD:
+				return config.altarBlood();
+			default:
+				return AltarPreference.NONE;
+		}
+	}
+
 	private PlannerSettings settingsFor(Snapshot s)
 	{
 		boolean combo = s.isBindingNecklaceWorn() && s.getBaseRuneCount() > 0;
@@ -879,8 +927,8 @@ public class GotrAutopilotPlugin extends Plugin
 			.balanceWithSavedPoints(config.balanceWithSaved())
 			.maxImbalance(config.maxImbalance())
 			.protectRightBarrier(config.protectRightBarrier())
-			.preferredAltars(config.preferredAltars())
-			.avoidedAltars(config.avoidedAltars())
+			.preferredAltars(altarsWith(AltarPreference.PREFER, config))
+			.avoidedAltars(altarsWith(AltarPreference.AVOID, config))
 			.barrierPriority(config.barrierPriority())
 			.portalMinCapacity(config.portalMinCapacity())
 			.depositRunes(config.depositRunes())
