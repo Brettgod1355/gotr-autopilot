@@ -54,6 +54,8 @@ public class PlannerSettings
 	@Builder.Default
 	boolean protectRightBarrier = true;
 	@Builder.Default
+	BarrierPriority barrierPriority = BarrierPriority.LOWEST_HEALTH;
+	@Builder.Default
 	int portalMinCapacity = 10;
 	// On for players who bank their runes at the deposit pool for the inventory space.
 	@Builder.Default

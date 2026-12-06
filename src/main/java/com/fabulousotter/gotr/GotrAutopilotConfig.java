@@ -24,6 +24,7 @@
  */
 package com.fabulousotter.gotr;
 
+import com.fabulousotter.gotr.plan.BarrierPriority;
 import com.fabulousotter.gotr.plan.Strategy;
 import java.awt.Color;
 import net.runelite.client.config.Alpha;
@@ -252,6 +253,21 @@ public interface GotrAutopilotConfig extends Config
 	default boolean mineAfterOpening()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = "barrierPriority",
+		name = "Barrier to tend",
+		description = "Lowest health: the barrier that needs your cell the most.<br>"
+			+ "Closest: the nearest one that needs work, unless another<br>"
+			+ "is about to break. Not used by Solo, which keeps to its<br>"
+			+ "one barrier in the middle",
+		section = strategySection,
+		position = 13
+	)
+	default BarrierPriority barrierPriority()
+	{
+		return BarrierPriority.LOWEST_HEALTH;
 	}
 
 	@ConfigItem(

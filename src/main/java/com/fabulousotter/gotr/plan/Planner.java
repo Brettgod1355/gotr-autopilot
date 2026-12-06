@@ -1965,16 +1965,44 @@ public class Planner
 		{
 			return null;
 		}
-		BarrierState fresh = freshBarrierToTend(s, c, tier);
+		boolean closest = c.getBarrierPriority() == BarrierPriority.CLOSEST && c.getStrategy() != Strategy.SOLO;
+		BarrierState fresh = closest ? closestBarrierToTend(s) : freshBarrierToTend(s, c, tier);
 		// Keep the previous barrier unless a new target is below 60% health, or it is now left alone.
 		BarrierState kept = barrierAt(barriers, s.getChosenTile());
 		if (kept == null || kept == fresh || kept == protectedBarrier(s, c))
 		{
 			return fresh;
 		}
-		boolean emergency = fresh != null && fresh.getHealthPercent() >= 0 && fresh.getHealthPercent() < 60
-			&& !(kept.getHealthPercent() >= 0 && kept.getHealthPercent() < 60);
+		int alarm = closest ? CRITICAL_PERCENT : 60;
+		boolean emergency = fresh != null && fresh.getHealthPercent() >= 0 && fresh.getHealthPercent() < alarm
+			&& !(kept.getHealthPercent() >= 0 && kept.getHealthPercent() < alarm);
 		return emergency ? fresh : kept;
+	}
+
+	/**
+	 * The nearest barrier that is not overcharged or is at 70% or less, and with none in need the
+	 * nearest of all. One about to break comes first wherever it is, the nearest of them if several.
+	 */
+	@Nullable
+	private static BarrierState closestBarrierToTend(Snapshot s)
+	{
+		BarrierState best = null;
+		int bestNeed = -1;
+		int bestDistance = Integer.MAX_VALUE;
+		for (BarrierState barrier : s.getBarriers())
+		{
+			int hp = barrier.getHealthPercent();
+			int need = hp >= 0 && hp < CRITICAL_PERCENT ? 2
+				: barrier.getTier() != CellTier.OVERCHARGED || (hp >= 0 && hp <= 70) ? 1 : 0;
+			int distance = s.getPlayerLocation() == null ? 0 : barrier.getLocation().distanceTo2D(s.getPlayerLocation());
+			if (need > bestNeed || (need == bestNeed && distance < bestDistance))
+			{
+				best = barrier;
+				bestNeed = need;
+				bestDistance = distance;
+			}
+		}
+		return best;
 	}
 
 	@Nullable
