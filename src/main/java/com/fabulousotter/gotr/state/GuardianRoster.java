@@ -40,11 +40,38 @@ class GuardianRoster
 {
 	private final Map<Integer, CellTier> guardians = new HashMap<>();
 	private final Set<Integer> visible = new HashSet<>();
+	private final Map<Integer, Integer> health = new HashMap<>();
 
 	void seen(int index, CellTier tier)
 	{
-		guardians.put(index, tier);
+		if (guardians.put(index, tier) != tier)
+		{
+			health.remove(index);
+		}
 		visible.add(index);
+	}
+
+	// The game sends a guardian's health only while its bar shows, so the last one seen is kept.
+	void health(int index, int percent)
+	{
+		if (guardians.containsKey(index))
+		{
+			health.put(index, percent);
+		}
+	}
+
+	// The lowest health last seen among the guardians that stand, or -1 with none seen.
+	int lowestHealth()
+	{
+		int lowest = -1;
+		for (Map.Entry<Integer, Integer> entry : health.entrySet())
+		{
+			if (guardians.containsKey(entry.getKey()) && (lowest < 0 || entry.getValue() < lowest))
+			{
+				lowest = entry.getValue();
+			}
+		}
+		return lowest;
 	}
 
 	void outOfView(int index, boolean dead)
@@ -53,6 +80,7 @@ class GuardianRoster
 		if (dead)
 		{
 			guardians.remove(index);
+			health.remove(index);
 		}
 	}
 
@@ -65,6 +93,7 @@ class GuardianRoster
 	{
 		guardians.clear();
 		visible.clear();
+		health.clear();
 	}
 
 	// With more remembered than stand, the ones out of view are dropped, the strongest first: a
@@ -84,6 +113,7 @@ class GuardianRoster
 				}
 			}
 			guardians.remove(gone);
+			health.remove(gone);
 		}
 		return ImmutableList.copyOf(guardians.values());
 	}

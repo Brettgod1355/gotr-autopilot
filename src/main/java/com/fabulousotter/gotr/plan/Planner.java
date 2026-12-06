@@ -83,6 +83,8 @@ public class Planner
 	private static final int SOLO_LIMIT_SLACK_PERCENT = 6;
 	/** Solo: the cell and the stones after an altar trip, before the portal can be entered. */
 	private static final int SOLO_AFTER_TRIP_SECONDS = 12;
+	/** Solo: a guardian last seen with no more health than this is about to fall. */
+	private static final int SOLO_GUARDIAN_LOW_PERCENT = 25;
 	/** Solo: with this few uncharged cells left more are fetched while the player is by the table anyway. */
 	private static final int SOLO_FEW_CELLS = 2;
 	/** Solo: altars this close to changing are waited for beside them. */
@@ -423,7 +425,13 @@ public class Planner
 			return first != null ? first : powerUp("");
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
-		if (soloKeepsCell(s, c))
+		boolean keeps = soloKeepsCell(s, c);
+		if (soloGuardianLow(s, c))
+		{
+			String low = "A guardian was last seen at " + s.getGuardianHealth() + "%" + (keeps ? ": keep your cell ready for it" : "");
+			next = next.toBuilder().detail(next.getDetail().isEmpty() ? low : low + " - " + next.getDetail()).build();
+		}
+		else if (keeps)
 		{
 			String keep = "keep your cell for the next guardian";
 			next = next.toBuilder().detail(next.getDetail().isEmpty() ? keep : next.getDetail() + " - " + keep).build();
@@ -635,10 +643,12 @@ public class Planner
 		}
 		if (elapsed > FIRST_PORTAL_OVER_SECONDS)
 		{
-			// Later ones for a guardian, as with one missing the barrier does not last the visit, and
-			// for an overcharged cell until the game is nearly won.
+			// Later ones for a guardian, as with one missing the barrier does not last the visit, or
+			// with one about to fall and the cell for it in hand, and for an overcharged cell until
+			// the game is nearly won.
 			AltarChoice useful = soloUsefulAltar(s, c);
 			return (guardianMissing(s, c) && (s.getChargedCell() != null || useful != null))
+				|| (soloGuardianLow(s, c) && s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG))
 				|| (useful != null && useful.getAltar().getCellTier() == CellTier.OVERCHARGED && s.powerPercent() < SOLO_NEARLY_WON_PERCENT);
 		}
 		if (!soloHolds(s, c))
@@ -677,6 +687,13 @@ public class Planner
 	private static boolean guardianMissing(Snapshot s, PlannerSettings c)
 	{
 		return s.isChisel() && s.getGuardiansActive() < Math.min(c.getDesiredGuardians(), s.getGuardiansMax());
+	}
+
+	// Solo: all guardians stand, but one was about to fall when last seen.
+	private static boolean soloGuardianLow(Snapshot s, PlannerSettings c)
+	{
+		return c.getStrategy() == Strategy.SOLO && !guardianMissing(s, c) && s.getGuardiansActive() > 0
+			&& s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDIAN_LOW_PERCENT;
 	}
 
 	// Solo: a guardian is missing and none is overcharged, so any cell makes one until a better one can be had.

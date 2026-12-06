@@ -261,6 +261,7 @@ public class StateTracker
 	private final Map<WorldPoint, GroundObject> cellTiles = new LinkedHashMap<>();
 	@Getter
 	private final Map<Integer, NPC> barrierNpcs = new HashMap<>();
+	private final Map<Integer, NPC> guardianNpcs = new HashMap<>();
 	private final GuardianRoster guardianRoster = new GuardianRoster();
 	private final BarrierMemory barrierMemory = new BarrierMemory();
 
@@ -373,6 +374,7 @@ public class StateTracker
 		cordelia = null;
 		cellTiles.clear();
 		barrierNpcs.clear();
+		guardianNpcs.clear();
 		guardianRoster.outOfView();
 	}
 
@@ -889,6 +891,7 @@ public class StateTracker
 		}
 		else if (CellTier.fromGuardianNpc(id) != null)
 		{
+			guardianNpcs.put(npc.getIndex(), npc);
 			guardianRoster.seen(npc.getIndex(), CellTier.fromGuardianNpc(id));
 		}
 	}
@@ -911,6 +914,7 @@ public class StateTracker
 		}
 		else if (barrierNpcs.remove(npc.getIndex()) == null && CellTier.fromGuardianNpc(npc.getId()) != null)
 		{
+			guardianNpcs.remove(npc.getIndex());
 			guardianRoster.outOfView(npc.getIndex(), npc.isDead());
 		}
 	}
@@ -1128,6 +1132,13 @@ public class StateTracker
 			int ratio = npc.getHealthRatio();
 			int scale = npc.getHealthScale();
 			barrierMemory.inView(cellTileNear(npc.getWorldLocation()), ratio >= 0 && scale > 0 ? ratio * 100 / scale : -1, tick);
+		}
+		for (NPC npc : guardianNpcs.values())
+		{
+			if (npc.getHealthRatio() >= 0 && npc.getHealthScale() > 0)
+			{
+				guardianRoster.health(npc.getIndex(), npc.getHealthRatio() * 100 / npc.getHealthScale());
+			}
 		}
 		Widget text = client.getWidget(InterfaceID.Messagebox.TEXT);
 		if (text != null && text.getText() != null)
@@ -1497,6 +1508,7 @@ public class StateTracker
 			.altarVisitedThisGame(altarVisitedThisGame)
 			.guardiansActive(hudGuardians)
 			.guardianTiers(guardianRoster.standing(hudGuardians))
+			.guardianHealth(guardianRoster.lowestHealth())
 			.guardiansMax(hudGuardiansMax > 0 ? hudGuardiansMax : 10)
 			.fragments(fragments)
 			.essence(essence)

@@ -92,6 +92,9 @@ public class Snapshot
 	// Tiers of the guardians seen so far that still stand; may be fewer than guardiansActive.
 	@Builder.Default
 	List<CellTier> guardianTiers = ImmutableList.of();
+	// The lowest health last seen of those, in percent; -1 unknown.
+	@Builder.Default
+	int guardianHealth = -1;
 	@Builder.Default
 	int guardiansMax = 10;
 
