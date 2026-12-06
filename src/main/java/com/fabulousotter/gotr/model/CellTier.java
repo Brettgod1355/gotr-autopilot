@@ -95,4 +95,27 @@ public enum CellTier
 	{
 		return BY_BARRIER_NPC.get(npcId);
 	}
+
+	// The tier of a rift guardian made by a player, elemental or catalytic.
+	@Nullable
+	public static CellTier fromGuardianNpc(int npcId)
+	{
+		switch (npcId)
+		{
+			case NpcID.GOTR_GUARDIAN_AIR:
+			case NpcID.GOTR_GUARDIAN_MIND:
+				return WEAK;
+			case NpcID.GOTR_GUARDIAN_WATER:
+			case NpcID.GOTR_GUARDIAN_CHAOS:
+				return MEDIUM;
+			case NpcID.GOTR_GUARDIAN_EARTH:
+			case NpcID.GOTR_GUARDIAN_DEATH:
+				return STRONG;
+			case NpcID.GOTR_GUARDIAN_FIRE:
+			case NpcID.GOTR_GUARDIAN_BLOOD:
+				return OVERCHARGED;
+			default:
+				return null;
+		}
+	}
 }

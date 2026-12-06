@@ -88,6 +88,9 @@ public class Snapshot
 	// Whether the player has been inside an altar this game: the opening run is over.
 	boolean altarVisitedThisGame;
 	int guardiansActive;
+	// Tiers of the guardians seen so far that still stand; may be fewer than guardiansActive.
+	@Builder.Default
+	List<CellTier> guardianTiers = ImmutableList.of();
 	@Builder.Default
 	int guardiansMax = 10;
 

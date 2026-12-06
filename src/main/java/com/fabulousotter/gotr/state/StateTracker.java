@@ -261,6 +261,7 @@ public class StateTracker
 	private final Map<WorldPoint, GroundObject> cellTiles = new LinkedHashMap<>();
 	@Getter
 	private final Map<Integer, NPC> barrierNpcs = new HashMap<>();
+	private final GuardianRoster guardianRoster = new GuardianRoster();
 	private final Map<WorldPoint, Integer> barrierHealth = new HashMap<>();
 
 	// Inventory and equipment.
@@ -346,6 +347,7 @@ public class StateTracker
 		hudGuardianTicks = -1;
 		hudPortalTicks = -1;
 		hudMaxPower = 0;
+		guardianRoster.clear();
 		questCheckedTick = -1;
 	}
 
@@ -371,6 +373,7 @@ public class StateTracker
 		cellTiles.clear();
 		barrierNpcs.clear();
 		barrierHealth.clear();
+		guardianRoster.outOfView();
 	}
 
 	public void primeFromClient()
@@ -883,6 +886,10 @@ public class StateTracker
 			barrierNpcs.put(npc.getIndex(), npc);
 			barrierHealth.remove(npc.getWorldLocation());
 		}
+		else if (CellTier.fromGuardianNpc(id) != null)
+		{
+			guardianRoster.seen(npc.getIndex(), CellTier.fromGuardianNpc(id));
+		}
 	}
 
 	@Subscribe
@@ -904,6 +911,10 @@ public class StateTracker
 		else if (barrierNpcs.remove(npc.getIndex()) != null)
 		{
 			barrierHealth.remove(npc.getWorldLocation());
+		}
+		else if (CellTier.fromGuardianNpc(npc.getId()) != null)
+		{
+			guardianRoster.outOfView(npc.getIndex(), npc.isDead());
 		}
 	}
 
@@ -1477,6 +1488,7 @@ public class StateTracker
 			.anyPortalThisGame(anyPortalThisGame)
 			.altarVisitedThisGame(altarVisitedThisGame)
 			.guardiansActive(hudGuardians)
+			.guardianTiers(guardianRoster.standing(hudGuardians))
 			.guardiansMax(hudGuardiansMax > 0 ? hudGuardiansMax : 10)
 			.fragments(fragments)
 			.essence(essence)
