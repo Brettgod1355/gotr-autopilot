@@ -63,6 +63,9 @@ public class Planner
 	private static final int STRONG_CELL_WAIT_SECONDS = 8;
 	/** Solo: time before the first altars in which a cell kept through the opening is placed. */
 	private static final int SOLO_PLACE_CELL_SECONDS = 25;
+	/** Solo: about what the opening yields, to choose between the large remains and the parts. */
+	private static final int SOLO_OPENING_FRAGMENTS = 120;
+	private static final int SOLO_GET_READY_SECONDS = 10;
 	/** Solo: the setup is left for the remains once the first altars are this close. */
 	private static final int SOLO_SETUP_UNTIL_SECONDS = 60;
 	/** Solo: a load this big finishes a game quickly enough with one overcharged guardian. */
@@ -199,9 +202,11 @@ public class Planner
 			}
 		}
 		// Use the opening target when positioning, not the current top-up size.
-		Target remains = miningTarget(s, c.getOpeningFragmentTarget());
+		boolean solo = c.getStrategy() == Strategy.SOLO;
+		Target remains = miningTarget(s, solo ? SOLO_OPENING_FRAGMENTS : c.getOpeningFragmentTarget());
 		return Instruction.builder().step(Step.PRE_POSITION)
-			.headline(positioning ? "Get ready to mine" : "Wait by the " + (remains == Target.LARGE_REMAINS ? "large remains" : "remains"))
+			.headline(solo ? "Get ready to mine until the altars open"
+				: positioning ? "Get ready to mine" : "Wait by the " + (remains == Target.LARGE_REMAINS ? "large remains" : "remains"))
 			.detail(when).target(remains).urgency(Urgency.INFO).build();
 	}
 
@@ -929,6 +934,10 @@ public class Planner
 		{
 			return portalWait;
 		}
+		if (c.getStrategy() == Strategy.SOLO && !s.isAnyPortalThisGame() && !altarsOpen(s) && s.getEssence() == 0)
+		{
+			return soloOpeningMine(s);
+		}
 		// The opening run is the configured size; with the altars open a run is a load.
 		return mineFragments(s, c, s.isAnyPortalThisGame() || altarsOpen(s) ? s.capacity() : c.getOpeningFragmentTarget());
 	}
@@ -1467,9 +1476,7 @@ public class Planner
 		int rot = s.getAltarSecondsRemaining();
 		if (c.getStrategy() == Strategy.SOLO)
 		{
-			// Solo mines until the altars open: the first cell needs no essence, and the fragments last the game.
-			return mineFragments(s, c, target).toBuilder()
-				.detail(s.getFragments() + " fragments - Until the altars open" + (rot >= 0 ? " in " + rot + "s" : "")).build();
+			return soloOpeningMine(s);
 		}
 		if (s.getFragments() >= target)
 		{
@@ -1684,6 +1691,21 @@ public class Planner
 		return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline("Altars open in " + rot + "s")
 			.detail("Wait in the centre")
 			.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
+	}
+
+	/**
+	 * Solo mines until the altars open: the first cell needs no essence, and the fragments last the
+	 * game. The headline says so, as it is also the label over the remains.
+	 */
+	private static Instruction soloOpeningMine(Snapshot s)
+	{
+		int rot = s.getAltarSecondsRemaining();
+		String headline = rot < 0 ? "Mine until the altars open"
+			: rot <= SOLO_GET_READY_SECONDS ? "Keep mining, then run: altars open in " + rot + "s"
+			: "Mine until the altars open in " + rot + "s";
+		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline(headline)
+			.detail(s.getFragments() + " fragments" + (s.isPickaxe() ? "" : " - no pickaxe!"))
+			.target(miningTarget(s, SOLO_OPENING_FRAGMENTS)).build();
 	}
 
 	private Instruction mineFragments(Snapshot s, PlannerSettings c, int target)
