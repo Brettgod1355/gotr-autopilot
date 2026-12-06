@@ -43,6 +43,35 @@ class AltarChooser
 	@Nullable
 	static AltarChoice choose(Snapshot s, PlannerSettings c)
 	{
+		// Solo weighs the distance itself, against what the cell is worth to it.
+		return choose(s, c, c.getStrategy() != Strategy.SOLO);
+	}
+
+	// An open altar would do, were it not for the altars changing before the player gets there.
+	static boolean tooFar(Snapshot s, PlannerSettings c)
+	{
+		return choose(s, c) == null && choose(s, c, false) != null;
+	}
+
+	/**
+	 * Whether the walk to an altar ends before the altars change. With either unknown it is taken
+	 * to. A trip under way is given a little more, as both figures are rounded to seconds.
+	 */
+	private static boolean reachable(Altar altar, Snapshot s)
+	{
+		int left = s.getAltarSecondsRemaining();
+		Integer tiles = s.getGuardianTravelTicks().get(altar);
+		if (left < 0 || tiles == null)
+		{
+			return true;
+		}
+		int walk = (int) Math.round(tiles / 2.0 * 0.6);
+		return s.getLastStep() == Step.GO_TO_ALTAR ? walk <= left + 2 : walk + 1 <= left;
+	}
+
+	@Nullable
+	private static AltarChoice choose(Snapshot s, PlannerSettings c, boolean inReach)
+	{
 		Set<Altar> candidates = new LinkedHashSet<>();
 		if (s.getActiveElemental() != null)
 		{
@@ -69,6 +98,10 @@ class AltarChooser
 				continue;
 			}
 			boolean viaTalisman = altar != s.getActiveElemental() && altar != s.getActiveCatalytic();
+			if (inReach && !viaTalisman && !reachable(altar, s))
+			{
+				continue;
+			}
 			CombinationRune combo = combinationAt(altar, s, c);
 			int perEssence = combo != null ? 3 : 2;
 			AltarChoice choice = new AltarChoice(altar, combo, viaTalisman, perEssence, "");

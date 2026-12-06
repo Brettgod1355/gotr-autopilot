@@ -104,6 +104,11 @@ public class Planner
 			// The runes stay where they are and simply take their inventory slots.
 			s = s.toBuilder().depositableRunes(0).build();
 		}
+		if (s.isPortalOpen() && s.getLocation() == Location.TEMPLE && !portalReachable(s))
+		{
+			// It closes before the player gets there: the plan goes on as if it were shut.
+			s = s.toBuilder().portalOpen(false).portalSecondsRemaining(-1).build();
+		}
 		if (s.getLocation() == Location.OUTSIDE)
 		{
 			return Instruction.builder().step(Step.NOT_IN_GAME).headline("").urgency(Urgency.INFO).build();
@@ -122,6 +127,14 @@ public class Planner
 			default:
 				return preGame(s, c);
 		}
+	}
+
+	// Unknown times count as reachable, and a walk under way is given a little more, as both are rounded to seconds.
+	private static boolean portalReachable(Snapshot s)
+	{
+		int left = s.getPortalSecondsRemaining();
+		int walk = walkSeconds(s, Target.PORTAL, 0);
+		return left < 0 || (s.getLastStep() == Step.ENTER_PORTAL ? walk <= left + 2 : walk + 1 <= left);
 	}
 
 	private Instruction lobby(Snapshot s)
@@ -920,7 +933,7 @@ public class Planner
 		if (essence > 0 && (full || (nothingToCraft && essence >= MIN_TRIP_ESSENCE)))
 		{
 			Instruction trip = altarTrip(s, c, essence);
-			if (trip.getStep() != Step.WAIT_FOR_ALTAR)
+			if (trip.getStep() != Step.WAIT_FOR_ALTAR || AltarChooser.tooFar(s, c))
 			{
 				return trip;
 			}
@@ -994,6 +1007,10 @@ public class Planner
 		}
 
 		AltarChoice choice = essence > 0 ? AltarChooser.choose(s, c) : null;
+		if (essence >= MIN_TRIP_ESSENCE && choice == null && !topUpWorthIt(s, essence) && AltarChooser.tooFar(s, c))
+		{
+			return waitInCentre(s.getAltarSecondsRemaining());
+		}
 		// Fall through to mining/crafting when no altar can accept the load.
 		if (essence > 0 && choice == null && (room == 0 || (fragments == 0 && room < MIN_MINING_LEG)))
 		{
@@ -1463,6 +1480,10 @@ public class Planner
 	private Instruction altarTrip(Snapshot s, PlannerSettings c, int essence)
 	{
 		AltarChoice choice = AltarChooser.choose(s, c);
+		if (choice == null && AltarChooser.tooFar(s, c))
+		{
+			return waitInCentre(s.getAltarSecondsRemaining());
+		}
 		if (choice == null)
 		{
 			String why = s.getActiveElemental() == null && s.getActiveCatalytic() == null
