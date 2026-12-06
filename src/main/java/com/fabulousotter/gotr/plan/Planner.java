@@ -579,7 +579,7 @@ public class Planner
 	}
 
 	// Solo: nothing needs a cell soon, so essence and portals come first.
-	private static boolean soloComfortable(Snapshot s, PlannerSettings c)
+	static boolean soloComfortable(Snapshot s, PlannerSettings c)
 	{
 		return !guardianMissing(s, c) && soloReady(s, soloBarrierRank(s, c));
 	}

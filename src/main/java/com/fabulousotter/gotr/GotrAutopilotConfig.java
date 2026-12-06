@@ -24,9 +24,12 @@
  */
 package com.fabulousotter.gotr;
 
+import com.fabulousotter.gotr.model.Altar;
 import com.fabulousotter.gotr.plan.BarrierPriority;
 import com.fabulousotter.gotr.plan.Strategy;
 import java.awt.Color;
+import java.util.Collections;
+import java.util.Set;
 import net.runelite.client.config.Alpha;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
@@ -268,6 +271,33 @@ public interface GotrAutopilotConfig extends Config
 	default BarrierPriority barrierPriority()
 	{
 		return BarrierPriority.LOWEST_HEALTH;
+	}
+
+	@ConfigItem(
+		keyName = "preferredAltars",
+		name = "Always prefer",
+		description = "Altars to take whenever they are open, whatever their cell<br>"
+			+ "or your energy balance. In Solo the best cell still comes<br>"
+			+ "first until your defences are good",
+		section = strategySection,
+		position = 14
+	)
+	default Set<Altar> preferredAltars()
+	{
+		return Collections.emptySet();
+	}
+
+	@ConfigItem(
+		keyName = "avoidedAltars",
+		name = "Always avoid",
+		description = "Altars to take only when no other will do. In Solo the best<br>"
+			+ "cell still comes first until your defences are good",
+		section = strategySection,
+		position = 15
+	)
+	default Set<Altar> avoidedAltars()
+	{
+		return Collections.emptySet();
 	}
 
 	@ConfigItem(

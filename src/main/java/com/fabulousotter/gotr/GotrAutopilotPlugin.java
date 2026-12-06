@@ -879,6 +879,8 @@ public class GotrAutopilotPlugin extends Plugin
 			.balanceWithSavedPoints(config.balanceWithSaved())
 			.maxImbalance(config.maxImbalance())
 			.protectRightBarrier(config.protectRightBarrier())
+			.preferredAltars(config.preferredAltars())
+			.avoidedAltars(config.avoidedAltars())
 			.barrierPriority(config.barrierPriority())
 			.portalMinCapacity(config.portalMinCapacity())
 			.depositRunes(config.depositRunes())

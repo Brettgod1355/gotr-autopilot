@@ -106,8 +106,9 @@ class AltarChooser
 			int perEssence = combo != null ? 3 : 2;
 			AltarChoice choice = new AltarChoice(altar, combo, viaTalisman, perEssence, "");
 			double score = c.getStrategy() == Strategy.MASS ? massScore(choice, s, c, essence) : 0;
+			int liking = best == null ? 0 : preference(altar, c) - preference(best.getAltar(), c);
 			boolean win = best == null || (c.getStrategy() == Strategy.MASS
-				? score > bestScore
+				? liking > 0 || (liking == 0 && score > bestScore)
 				: better(choice, best, s, c, essence));
 			if (win)
 			{
@@ -121,6 +122,12 @@ class AltarChooser
 		}
 		return new AltarChoice(best.getAltar(), best.getCombination(), best.isViaTalisman(), best.getEnergyPerEssence(),
 			reason(best, essence));
+	}
+
+	// 1 for an altar always preferred, -1 for one always avoided; in both lists it is preferred.
+	private static int preference(Altar altar, PlannerSettings c)
+	{
+		return c.getPreferredAltars().contains(altar) ? 1 : c.getAvoidedAltars().contains(altar) ? -1 : 0;
 	}
 
 	// Why an open altar cannot be used by this player, or null when it can.
@@ -167,12 +174,23 @@ class AltarChooser
 
 	private static boolean better(AltarChoice a, AltarChoice b, Snapshot s, PlannerSettings c, int essence)
 	{
-		// Solo lives off its cells: the strongest one wins, and balance only breaks a tie.
+		int likingA = preference(a.getAltar(), c);
+		int likingB = preference(b.getAltar(), c);
+		boolean likingFirst = likingA != likingB && (c.getStrategy() != Strategy.SOLO || Planner.soloComfortable(s, c));
+		if (likingFirst)
+		{
+			return likingA > likingB;
+		}
+		// Solo lives off its cells: the strongest one wins, and liking and balance only break a tie.
 		int cellA = a.getAltar().getCellTier().getRank();
 		int cellB = b.getAltar().getCellTier().getRank();
 		if (c.getStrategy() == Strategy.SOLO && cellA != cellB)
 		{
 			return cellA > cellB;
+		}
+		if (likingA != likingB)
+		{
+			return likingA > likingB;
 		}
 		int tierA = effectiveTier(a);
 		int tierB = effectiveTier(b);

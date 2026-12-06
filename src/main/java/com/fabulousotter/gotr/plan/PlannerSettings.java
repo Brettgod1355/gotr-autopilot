@@ -25,6 +25,8 @@
 package com.fabulousotter.gotr.plan;
 
 import com.fabulousotter.gotr.model.Altar;
+import com.google.common.collect.ImmutableSet;
+import java.util.Set;
 import lombok.Builder;
 import lombok.Value;
 
@@ -53,6 +55,10 @@ public class PlannerSettings
 	int maxImbalance = 200;
 	@Builder.Default
 	boolean protectRightBarrier = true;
+	@Builder.Default
+	Set<Altar> preferredAltars = ImmutableSet.of();
+	@Builder.Default
+	Set<Altar> avoidedAltars = ImmutableSet.of();
 	@Builder.Default
 	BarrierPriority barrierPriority = BarrierPriority.LOWEST_HEALTH;
 	@Builder.Default
