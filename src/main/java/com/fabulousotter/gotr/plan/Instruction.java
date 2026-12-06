@@ -50,6 +50,8 @@ public class Instruction
 	Set<Integer> items = ImmutableSet.of();
 	@Nullable
 	Spell spell;
+	// The step is to craft a combination rune.
+	boolean combination;
 	@Builder.Default
 	Urgency urgency = Urgency.NORMAL;
 }

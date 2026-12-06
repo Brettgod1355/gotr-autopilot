@@ -1437,7 +1437,7 @@ public class Planner
 			detail.append(detail.length() > 0 ? " - " : "").append(s.pouchStored()).append(" more in pouches");
 		}
 		return Instruction.builder().step(Step.CRAFT_RUNES).headline(headline).detail(detail.toString())
-			.target(Target.RUNIC_ALTAR).altar(altar).items(items).spell(spell).build();
+			.target(Target.RUNIC_ALTAR).altar(altar).items(items).spell(spell).combination(combo != null).build();
 	}
 
 	/**

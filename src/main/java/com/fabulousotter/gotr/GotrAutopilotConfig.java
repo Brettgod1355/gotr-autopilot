@@ -609,4 +609,31 @@ public interface GotrAutopilotConfig extends Config
 	{
 		return true;
 	}
+
+	@ConfigItem(
+		keyName = "hidePowerUp",
+		name = "Hide Power-up without stones",
+		description = "Remove Power-up from The Great Guardian while you carry no<br>"
+			+ "guardian stones, so a click on it does not stop you there",
+		section = displaySection,
+		position = 13
+	)
+	default boolean hidePowerUp()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "guardCraftRune",
+		name = "Right-click only Craft-rune",
+		description = "When you are about to make combination runes, take Craft-rune<br>"
+			+ "off the altar's left click, so you do not craft the plain runes<br>"
+			+ "by mistake. It stays in the right-click menu",
+		section = displaySection,
+		position = 14
+	)
+	default boolean guardCraftRune()
+	{
+		return false;
+	}
 }

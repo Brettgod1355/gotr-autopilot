@@ -171,6 +171,9 @@ public class GotrAutopilotPlugin extends Plugin
 	private ItemHighlightOverlay itemHighlightOverlay;
 
 	@Inject
+	private MenuGuard menuGuard;
+
+	@Inject
 	private SpellOverlay spellOverlay;
 
 	@Inject
@@ -216,6 +219,7 @@ public class GotrAutopilotPlugin extends Plugin
 		overlayManager.add(spellOverlay);
 		overlayManager.add(pouchRepairOverlay);
 		eventBus.register(tracker);
+		eventBus.register(menuGuard);
 		renderCallbackManager.register(drawListener);
 		clientThread.invokeLater(tracker::primeFromClient);
 	}
@@ -224,6 +228,7 @@ public class GotrAutopilotPlugin extends Plugin
 	protected void shutDown()
 	{
 		eventBus.unregister(tracker);
+		eventBus.unregister(menuGuard);
 		renderCallbackManager.unregister(drawListener);
 		hideGuardian = false;
 		overlayManager.remove(instructionOverlay);
