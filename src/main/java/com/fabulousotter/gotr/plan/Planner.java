@@ -394,21 +394,48 @@ public class Planner
 		{
 			return false;
 		}
+		if (!soloHolds(s, c))
+		{
+			return s.getChargedCell() != null || (s.essenceTotal() > 0 && soloUsefulAltar(s, c) != null);
+		}
 		AltarChoice run = soloCellRun(s, c);
-		return (s.getChargedCell() != null && !soloHolds(s, c))
-			|| (run != null && (!soloHolds(s, c) || run.getAltar().getCellTier() == CellTier.OVERCHARGED));
+		return run != null && run.getAltar().getCellTier() == CellTier.OVERCHARGED;
 	}
 
 	/**
-	 * Solo: an altar worth going to for its cell alone, with whatever essence there is. Until
-	 * the opening defence holds that is any cell that improves it, then one that brings it nearer
-	 * to finishing the game: strong for the barrier, overcharged for a guardian.
+	 * Solo: an altar to leave for before the load is full, for its cell. It takes a fair part of
+	 * a load; only while the opening defence does not hold yet is less enough, and then not until
+	 * the altar is about to close or there is nothing left to craft.
 	 */
 	@Nullable
 	private static AltarChoice soloCellRun(Snapshot s, PlannerSettings c)
 	{
+		AltarChoice choice = s.essenceTotal() == 0 ? null : soloUsefulAltar(s, c);
+		if (choice == null || s.getLastStep() == Step.GO_TO_ALTAR || s.essenceTotal() >= MIN_TRIP_ESSENCE)
+		{
+			return choice;
+		}
+		int left = s.getAltarSecondsRemaining();
+		boolean lastChance = left >= 0 && left <= altarWalkSeconds(s, choice) + 8;
+		return !soloHolds(s, c) && (lastChance || s.getFragments() == 0) ? choice : null;
+	}
+
+	private static int altarWalkSeconds(Snapshot s, AltarChoice choice)
+	{
+		Integer tiles = s.getGuardianTravelTicks().get(choice.getAltar());
+		return tiles == null ? 10 : (int) Math.round(tiles / 2.0 * 0.6);
+	}
+
+	/**
+	 * Solo: an altar within reach whose cell improves the defence. Until the opening defence
+	 * holds that is any better cell, then one that brings it nearer to finishing the game: strong
+	 * for the barrier, overcharged for a guardian.
+	 */
+	@Nullable
+	private static AltarChoice soloUsefulAltar(Snapshot s, PlannerSettings c)
+	{
 		if (c.getStrategy() != Strategy.SOLO || s.getChargedCell() != null || s.getUnchargedCells() == 0
-			|| s.essenceTotal() == 0 || soloReady(s, soloBarrierRank(s, c)))
+			|| soloReady(s, soloBarrierRank(s, c)))
 		{
 			return null;
 		}
@@ -424,11 +451,10 @@ public class Planner
 		{
 			return null;
 		}
-		Integer tiles = s.getGuardianTravelTicks().get(choice.getAltar());
-		int walk = tiles == null ? 10 : (int) Math.round(tiles / 2.0 * 0.6);
 		int left = s.getAltarSecondsRemaining();
 		// A trip under way goes on for as long as the altar is open.
-		return choice.isViaTalisman() || left < 0 || left > walk + 3 || s.getLastStep() == Step.GO_TO_ALTAR ? choice : null;
+		return choice.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, choice) + 3
+			|| s.getLastStep() == Step.GO_TO_ALTAR ? choice : null;
 	}
 
 	/**
