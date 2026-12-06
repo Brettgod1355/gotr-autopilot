@@ -83,6 +83,8 @@ public class Planner
 	private static final int SOLO_LIMIT_SLACK_PERCENT = 6;
 	/** Solo: the cell and the stones after an altar trip, before the portal can be entered. */
 	private static final int SOLO_AFTER_TRIP_SECONDS = 12;
+	/** Solo: with this few uncharged cells left more are fetched while the player is by the table anyway. */
+	private static final int SOLO_FEW_CELLS = 2;
 	/** Solo: altars this close to changing are waited for beside them. */
 	private static final int SOLO_WAIT_FOR_ALTARS_SECONDS = 10;
 	/** Solo: from here one overcharged guardian behind an overcharged barrier will do, with all the fragments to finish. */
@@ -962,9 +964,20 @@ public class Planner
 		return c.getStrategy() != Strategy.SOLO && s.energyCapped();
 	}
 
-	// Solo: an altar trip without an uncharged cell brings back nothing to hold the barrier with.
+	/**
+	 * Solo: an altar trip without an uncharged cell brings back nothing to hold the barrier with. They
+	 * are fetched before that, on the way to the workbench beside them: with an overcharged altar
+	 * open there is no time for it.
+	 */
 	private static Instruction withCells(Snapshot s, PlannerSettings c, Instruction next)
 	{
+		boolean idle = next.getStep() == Step.CRAFT_ESSENCE || next.getStep() == Step.MINE_FRAGMENTS || next.getStep() == Step.DEPOSIT_RUNES;
+		if (c.getStrategy() == Strategy.SOLO && idle && pastOpening(s) && s.getUnchargedCells() <= SOLO_FEW_CELLS
+			&& (s.getUnchargedCells() > 0 || s.getFreeSlots() > 0) && s.powerPercent() < 100 - MIN_TRIP_ESSENCE)
+		{
+			return Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("Collect uncharged cells")
+				.detail(s.getUnchargedCells() == 0 ? "You have none left" : "Only " + s.getUnchargedCells() + " left").target(Target.UNCHARGED_CELL_TABLE).build();
+		}
 		if (c.getStrategy() != Strategy.SOLO || next.getStep() != Step.GO_TO_ALTAR || !outOfCells(s) || soloWinsWithEssence(s, c))
 		{
 			return next;
