@@ -322,7 +322,36 @@ public class Planner
 			return Instruction.builder().step(Step.POWER_UP).headline("Hand in your stones now")
 				.detail("The rift is closing").target(Target.GREAT_GUARDIAN).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
 		}
-		return preGame(s, c);
+		Instruction last = soloLastCell(s, c);
+		return last != null ? last : preGame(s, c);
+	}
+
+	/**
+	 * Solo: a game is won with the last stones, but the rift takes some 19 s more to close, and a
+	 * cell still gives its energy until then.
+	 */
+	@Nullable
+	private Instruction soloLastCell(Snapshot s, PlannerSettings c)
+	{
+		CellTier tier = s.getChargedCell();
+		if (c.getStrategy() != Strategy.SOLO || tier == null || s.getLocation() != Location.TEMPLE || s.getMaxPower() <= 0 || s.getPower() < s.getMaxPower())
+		{
+			return null;
+		}
+		Instruction.InstructionBuilder place = Instruction.builder().items(ImmutableSet.of(tier.getCellItemId())).urgency(Urgency.HIGH)
+			.detail("For its energy, before the rift closes");
+		// An empty tile gives the most, for any cell, then a guardian.
+		if (!s.getEmptyTiles().isEmpty())
+		{
+			return place.step(Step.CELL_BARRIER_BUILD).headline("Use your cell on an empty tile").target(Target.CELL_TILE).location(emptyTile(s)).build();
+		}
+		if (s.isChisel() && s.getGuardiansActive() < s.getGuardiansMax())
+		{
+			return place.step(Step.CELL_GUARDIAN).headline("Use your cell on the essence pile").target(pileFor(shortAlignment(s, c))).build();
+		}
+		BarrierState barrier = soloBarrier(s, c);
+		return barrier == null ? null
+			: place.step(Step.CELL_BARRIER_RECHARGE).headline("Use your cell on the barrier").target(Target.CELL_TILE).location(barrier.getLocation()).build();
 	}
 
 	private Instruction active(Snapshot s, PlannerSettings c)
@@ -471,6 +500,19 @@ public class Planner
 	{
 		return c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.essenceTotal() > 0
 			&& s.getPower() + s.essenceTotal() >= s.getMaxPower() + 3;
+	}
+
+	/**
+	 * Solo: one load from the fragments in hand wins the game, which comes before another cell while
+	 * a guardian and the barrier still stand.
+	 */
+	private static boolean soloOneLoadLeft(Snapshot s, PlannerSettings c)
+	{
+		int needed = s.getMaxPower() - s.getPower() - s.stonesTotal() + 3;
+		BarrierState barrier = soloBarrier(s, c);
+		return s.getMaxPower() > 0 && s.powerPercent() >= RUMBLE_PERCENT && s.getGuardiansActive() > 0 && barrier != null
+			&& (barrier.getHealthPercent() < 0 || barrier.getHealthPercent() >= CRITICAL_PERCENT)
+			&& needed <= s.essenceTotal() + Math.min(s.getFragments(), s.capacity());
 	}
 
 	/**
@@ -701,7 +743,7 @@ public class Planner
 	private static AltarChoice soloUsefulAltar(Snapshot s, PlannerSettings c)
 	{
 		if (c.getStrategy() != Strategy.SOLO || s.getChargedCell() != null || s.getUnchargedCells() == 0
-			|| (!guardianMissing(s, c) && soloDone(s, soloBarrierRank(s, c)) && s.powerPercent() >= SOLO_NEARLY_WON_PERCENT))
+			|| (!guardianMissing(s, c) && soloDone(s, soloBarrierRank(s, c)) && s.powerPercent() >= SOLO_NEARLY_WON_PERCENT) || soloOneLoadLeft(s, c))
 		{
 			return null;
 		}
