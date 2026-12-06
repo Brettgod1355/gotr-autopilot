@@ -620,7 +620,7 @@ public interface GotrAutopilotConfig extends Config
 	)
 	default boolean hidePowerUp()
 	{
-		return false;
+		return true;
 	}
 
 	@ConfigItem(

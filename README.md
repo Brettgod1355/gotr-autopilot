@@ -14,7 +14,7 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 - Leaves out portals and altars you cannot reach in time.
 - Optionally tends the closest barrier, and always prefers or avoids the altars you choose.
 - Highlights Magic Imbue for combination runes, and Astral Contact and the Dark Mage for pouch repairs.
-- Optionally guards against two mis-clicks: Power-up without guardian stones, and Craft-rune when you mean to make combination runes.
+- Guards against two mis-clicks: Power-up without guardian stones, and optionally Craft-rune when you mean to make combination runes.
 
 ## Strategies
 
