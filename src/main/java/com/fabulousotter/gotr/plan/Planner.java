@@ -388,17 +388,21 @@ public class Planner
 	private static boolean soloSkipsPortal(Snapshot s, PlannerSettings c)
 	{
 		int elapsed = s.getSecondsSinceStart();
-		if (c.getStrategy() != Strategy.SOLO || elapsed < 0 || elapsed > FIRST_PORTAL_OVER_SECONDS)
+		// Once sent to the portal the player is on the way: an essence more does not turn them back.
+		if (c.getStrategy() != Strategy.SOLO || elapsed < 0 || elapsed > FIRST_PORTAL_OVER_SECONDS
+			|| s.getLastStep() == Step.ENTER_PORTAL)
 		{
 			return false;
 		}
-		return (s.getChargedCell() != null && !soloHolds(s, c)) || soloCellRun(s, c) != null;
+		AltarChoice run = soloCellRun(s, c);
+		return (s.getChargedCell() != null && !soloHolds(s, c))
+			|| (run != null && (!soloHolds(s, c) || run.getAltar().getCellTier() == CellTier.OVERCHARGED));
 	}
 
 	/**
 	 * Solo: an altar worth going to for its cell alone, with whatever essence there is. Until
-	 * the opening defence holds that is any cell that improves it, then an overcharged one until
-	 * the defence is fit to finish the game.
+	 * the opening defence holds that is any cell that improves it, then one that brings it nearer
+	 * to finishing the game: strong for the barrier, overcharged for a guardian.
 	 */
 	@Nullable
 	private static AltarChoice soloCellRun(Snapshot s, PlannerSettings c)
@@ -413,8 +417,9 @@ public class Planner
 		{
 			return null;
 		}
-		CellTier worth = soloHolds(s, c) ? CellTier.OVERCHARGED
-			: soloBarrierRank(s, c) < CellTier.MEDIUM.getRank() ? CellTier.MEDIUM : CellTier.STRONG;
+		int barrier = soloBarrierRank(s, c);
+		CellTier worth = soloHolds(s, c) ? barrier < CellTier.STRONG.getRank() ? CellTier.STRONG : CellTier.OVERCHARGED
+			: barrier < CellTier.MEDIUM.getRank() ? CellTier.MEDIUM : CellTier.STRONG;
 		if (!choice.getAltar().getCellTier().isAtLeast(worth))
 		{
 			return null;
@@ -422,7 +427,8 @@ public class Planner
 		Integer tiles = s.getGuardianTravelTicks().get(choice.getAltar());
 		int walk = tiles == null ? 10 : (int) Math.round(tiles / 2.0 * 0.6);
 		int left = s.getAltarSecondsRemaining();
-		return choice.isViaTalisman() || left < 0 || left > walk ? choice : null;
+		// A trip under way goes on for as long as the altar is open.
+		return choice.isViaTalisman() || left < 0 || left > walk + 3 || s.getLastStep() == Step.GO_TO_ALTAR ? choice : null;
 	}
 
 	/**
@@ -432,7 +438,7 @@ public class Planner
 	 */
 	private static boolean soloHoldsStones(Snapshot s, PlannerSettings c)
 	{
-		if (s.getMaxPower() <= 0 || s.powerPercent() >= RUMBLE_PERCENT)
+		if (s.getMaxPower() <= 0 || s.powerPercent() >= RUMBLE_PERCENT || s.getLastStep() == Step.POWER_UP)
 		{
 			return false;
 		}

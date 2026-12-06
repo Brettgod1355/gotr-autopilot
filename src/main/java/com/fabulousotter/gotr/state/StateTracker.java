@@ -262,7 +262,7 @@ public class StateTracker
 	@Getter
 	private final Map<Integer, NPC> barrierNpcs = new HashMap<>();
 	private final GuardianRoster guardianRoster = new GuardianRoster();
-	private final Map<WorldPoint, Integer> barrierHealth = new HashMap<>();
+	private final BarrierMemory barrierMemory = new BarrierMemory();
 
 	// Inventory and equipment.
 	private Item[] inventoryItems;
@@ -348,6 +348,7 @@ public class StateTracker
 		hudPortalTicks = -1;
 		hudMaxPower = 0;
 		guardianRoster.clear();
+		barrierMemory.clear();
 		questCheckedTick = -1;
 	}
 
@@ -372,7 +373,6 @@ public class StateTracker
 		cordelia = null;
 		cellTiles.clear();
 		barrierNpcs.clear();
-		barrierHealth.clear();
 		guardianRoster.outOfView();
 	}
 
@@ -600,7 +600,7 @@ public class StateTracker
 			altarVisitedThisGame = false;
 			portalOpen = false;
 			portalClosesTick = -1;
-			barrierHealth.clear();
+			barrierMemory.forgetHealth();
 			return;
 		}
 		if (msg.contains("The Portal Guardians will keep their rifts open for another 30 seconds"))
@@ -755,6 +755,7 @@ public class StateTracker
 		if (isCellTile(object.getId()))
 		{
 			cellTiles.put(object.getWorldLocation(), object);
+			barrierMemory.tile(object.getWorldLocation(), object.getId());
 		}
 	}
 
@@ -884,7 +885,7 @@ public class StateTracker
 		else if (CellTier.fromBarrierNpc(id) != null)
 		{
 			barrierNpcs.put(npc.getIndex(), npc);
-			barrierHealth.remove(npc.getWorldLocation());
+			barrierMemory.appeared(cellTileNear(npc.getWorldLocation()), client.getTickCount());
 		}
 		else if (CellTier.fromGuardianNpc(id) != null)
 		{
@@ -908,11 +909,7 @@ public class StateTracker
 		{
 			cordelia = null;
 		}
-		else if (barrierNpcs.remove(npc.getIndex()) != null)
-		{
-			barrierHealth.remove(npc.getWorldLocation());
-		}
-		else if (CellTier.fromGuardianNpc(npc.getId()) != null)
+		else if (barrierNpcs.remove(npc.getIndex()) == null && CellTier.fromGuardianNpc(npc.getId()) != null)
 		{
 			guardianRoster.outOfView(npc.getIndex(), npc.isDead());
 		}
@@ -1130,10 +1127,7 @@ public class StateTracker
 		{
 			int ratio = npc.getHealthRatio();
 			int scale = npc.getHealthScale();
-			if (ratio >= 0 && scale > 0)
-			{
-				barrierHealth.put(npc.getWorldLocation(), ratio * 100 / scale);
-			}
+			barrierMemory.inView(cellTileNear(npc.getWorldLocation()), ratio >= 0 && scale > 0 ? ratio * 100 / scale : -1, tick);
 		}
 		Widget text = client.getWidget(InterfaceID.Messagebox.TEXT);
 		if (text != null && text.getText() != null)
@@ -1390,12 +1384,25 @@ public class StateTracker
 			pouches.add(new PouchState(type, stored, pouchCapacity(type, rc, degraded, stored), degraded));
 		}
 
+		// Going by the barriers in view alone, one out of view would seem to be gone.
 		List<BarrierState> barriers = new ArrayList<>();
+		for (GroundObject tile : cellTiles.values())
+		{
+			CellTier tier = CellTier.fromTileObject(tile.getId());
+			if (tier != null)
+			{
+				WorldPoint at = tile.getWorldLocation();
+				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick)));
+			}
+		}
 		for (NPC npc : barrierNpcs.values())
 		{
+			WorldPoint at = cellTileNear(npc.getWorldLocation());
 			CellTier tier = CellTier.fromBarrierNpc(npc.getId());
-			WorldPoint at = npc.getWorldLocation();
-			barriers.add(new BarrierState(cellTileNear(at), tier, barrierHealth.getOrDefault(at, -1)));
+			if (tier != null && !cellTiles.containsKey(at))
+			{
+				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick)));
+			}
 		}
 		List<WorldPoint> emptyTiles = new ArrayList<>();
 		List<WorldPoint> brokenTiles = new ArrayList<>();
