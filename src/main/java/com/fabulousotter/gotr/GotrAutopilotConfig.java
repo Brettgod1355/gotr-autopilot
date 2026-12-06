@@ -141,7 +141,8 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "maxImbalance",
 		name = "Max energy imbalance",
 		description = "Skip a high tier altar when it would put one<br>"
-			+ "energy type this far ahead of the other",
+			+ "energy type this far ahead of the other.<br>"
+			+ "Solo always takes the strongest cell instead",
 		section = strategySection,
 		position = 5
 	)

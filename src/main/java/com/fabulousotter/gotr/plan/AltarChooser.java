@@ -63,7 +63,8 @@ class AltarChooser
 			{
 				continue;
 			}
-			if (s.energy(altar.getAlignment()) >= 1000)
+			// Solo still needs the stones and the cell once the energy itself is maxed.
+			if (c.getStrategy() != Strategy.SOLO && s.energy(altar.getAlignment()) >= 1000)
 			{
 				continue;
 			}
@@ -133,6 +134,13 @@ class AltarChooser
 
 	private static boolean better(AltarChoice a, AltarChoice b, Snapshot s, PlannerSettings c, int essence)
 	{
+		// Solo lives off its cells: the strongest one wins, and balance only breaks a tie.
+		int cellA = a.getAltar().getCellTier().getRank();
+		int cellB = b.getAltar().getCellTier().getRank();
+		if (c.getStrategy() == Strategy.SOLO && cellA != cellB)
+		{
+			return cellA > cellB;
+		}
 		int tierA = effectiveTier(a);
 		int tierB = effectiveTier(b);
 		boolean aStrong = tierA >= CellTier.STRONG.getRank() && imbalanceAfter(a, s, c, essence) <= c.getMaxImbalance();
