@@ -35,7 +35,9 @@ import net.runelite.api.gameval.InterfaceID;
 @Getter
 public enum Spell
 {
-	MAGIC_IMBUE(InterfaceID.MagicSpellbook.MAGIC_IMBUE);
+	MAGIC_IMBUE(InterfaceID.MagicSpellbook.MAGIC_IMBUE),
+	/** Called NPC Contact until the game renamed it. */
+	ASTRAL_CONTACT(InterfaceID.MagicSpellbook.NPC_CONTACT);
 
 	private final int widgetId;
 }

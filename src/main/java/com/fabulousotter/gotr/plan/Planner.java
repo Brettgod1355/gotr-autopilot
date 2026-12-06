@@ -188,11 +188,10 @@ public class Planner
 		}
 		if (s.anyPouchDegraded())
 		{
-			String how = s.isLunarSpellbook() && s.isRunePouch()
-				? "Cast NPC Contact: Dark Mage (Astral Contact)"
-				: "Right-click Apprentice Cordelia and choose Repair";
+			boolean contact = s.canCastAstralContact();
 			return Instruction.builder().step(Step.PRE_REPAIR_POUCHES).headline("Repair your pouches")
-				.detail(how).target(Target.APPRENTICE_CORDELIA).items(degradedPouches(s)).build();
+				.detail(contact ? "Cast Astral Contact and choose the Dark Mage" : "Right-click Apprentice Cordelia and choose Repair")
+				.target(Target.APPRENTICE_CORDELIA).items(degradedPouches(s)).spell(contact ? Spell.ASTRAL_CONTACT : null).build();
 		}
 		if (s.getUnchargedCells() < 10)
 		{

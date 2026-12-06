@@ -92,7 +92,13 @@ public class SpellOverlay extends Overlay
 
 	private boolean enabled(Spell spell)
 	{
-		return config.highlightMagicImbue();
+		if (spell == Spell.MAGIC_IMBUE)
+		{
+			return config.highlightMagicImbue();
+		}
+		// Once cast, the list of contacts and the dialogue are outlined instead.
+		return config.highlightPouchRepair() && client.getWidget(InterfaceID.LunarContactNpc.UNIVERSE) == null
+			&& client.getWidget(InterfaceID.Chatmenu.OPTIONS) == null;
 	}
 
 	// A side panel tab in the layout on screen: fixed, classic resizable or modern resizable.

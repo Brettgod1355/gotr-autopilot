@@ -426,4 +426,17 @@ public interface GotrAutopilotConfig extends Config
 	{
 		return true;
 	}
+
+	@ConfigItem(
+		keyName = "highlightPouchRepair",
+		name = "Highlight pouch repair",
+		description = "When your pouches need repair, outline Astral Contact, the<br>"
+			+ "Dark Mage in its list and what to say to him",
+		section = displaySection,
+		position = 12
+	)
+	default boolean highlightPouchRepair()
+	{
+		return true;
+	}
 }

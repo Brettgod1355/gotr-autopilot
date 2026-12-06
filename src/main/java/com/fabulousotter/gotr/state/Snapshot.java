@@ -49,6 +49,7 @@ public class Snapshot
 {
 	public static final Snapshot OUTSIDE = Snapshot.builder().build();
 	private static final int MAGIC_IMBUE_LEVEL = 82;
+	private static final int ASTRAL_CONTACT_LEVEL = 67;
 
 	@Builder.Default
 	Location location = Location.OUTSIDE;
@@ -250,6 +251,12 @@ public class Snapshot
 	public boolean canCastMagicImbue()
 	{
 		return lunarSpellbook && magicLevel >= MAGIC_IMBUE_LEVEL;
+	}
+
+	// The runes for it are taken to be in the rune pouch.
+	public boolean canCastAstralContact()
+	{
+		return lunarSpellbook && runePouch && magicLevel >= ASTRAL_CONTACT_LEVEL;
 	}
 
 	public boolean energyCapped()
