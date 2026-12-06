@@ -47,8 +47,8 @@ import com.google.common.collect.ImmutableSet;
 import com.google.inject.Provides;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -915,7 +915,7 @@ public class GotrAutopilotPlugin extends Plugin
 
 	private PlannerSettings settingsFor(Snapshot s)
 	{
-		boolean combo = s.isBindingNecklaceWorn() && s.getBaseRuneCount() > 0;
+		boolean combo = config.combinationRunes() && s.isBindingNecklaceWorn() && s.getBaseRuneCount() > 0;
 		return PlannerSettings.builder()
 			.strategy(config.strategy())
 			.openingFragmentTarget(config.openingFragments())

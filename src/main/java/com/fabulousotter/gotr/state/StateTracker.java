@@ -1431,7 +1431,8 @@ public class StateTracker
 		for (Map.Entry<Integer, Integer> stack : runeStacks.entrySet())
 		{
 			String name = runeNames.get(stack.getKey());
-			if (baseRune != null && stack.getKey() == baseRune.getRuneItemId())
+			// With combination runes turned off the base runes are runes like any other.
+			if (config.combinationRunes() && baseRune != null && stack.getKey() == baseRune.getRuneItemId())
 			{
 				baseCount = stack.getValue();
 				if (keep.contains(name))

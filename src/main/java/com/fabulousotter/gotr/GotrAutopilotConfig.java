@@ -283,6 +283,20 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "combinationRunes",
+		name = "Combination runes",
+		description = "Suggest combination runes when you wear a binding necklace,<br>"
+			+ "carry air or water runes, and can cast Magic Imbue or have<br>"
+			+ "their talisman. Off: always craft the altar's own runes",
+		section = strategySection,
+		position = 14
+	)
+	default boolean combinationRunes()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "altarAir",
 		name = "Air",
 		description = ALTAR_DESCRIPTION,
