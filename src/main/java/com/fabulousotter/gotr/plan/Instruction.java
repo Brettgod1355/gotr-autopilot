@@ -48,6 +48,8 @@ public class Instruction
 	WorldPoint location;
 	@Builder.Default
 	Set<Integer> items = ImmutableSet.of();
+	@Nullable
+	Spell spell;
 	@Builder.Default
 	Urgency urgency = Urgency.NORMAL;
 }

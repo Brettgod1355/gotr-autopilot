@@ -1399,6 +1399,8 @@ public class Planner
 		StringBuilder detail = new StringBuilder();
 		String headline;
 		CombinationRune combo = AltarChooser.combinationAt(altar, s, c);
+		// Not while the essence is still in the pouches: the spell lasts only twelve seconds.
+		Spell spell = combo != null && s.getEssence() > 0 && !s.isMagicImbueActive() && s.canCastMagicImbue() ? Spell.MAGIC_IMBUE : null;
 		if (combo != null)
 		{
 			headline = "Craft " + combo.getLabel().toLowerCase() + " runes";
@@ -1436,7 +1438,7 @@ public class Planner
 			detail.append(detail.length() > 0 ? " - " : "").append(s.pouchStored()).append(" more in pouches");
 		}
 		return Instruction.builder().step(Step.CRAFT_RUNES).headline(headline).detail(detail.toString())
-			.target(Target.RUNIC_ALTAR).altar(altar).items(items).build();
+			.target(Target.RUNIC_ALTAR).altar(altar).items(items).spell(spell).build();
 	}
 
 	/**

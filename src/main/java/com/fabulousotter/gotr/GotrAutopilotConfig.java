@@ -413,4 +413,17 @@ public interface GotrAutopilotConfig extends Config
 	{
 		return false;
 	}
+
+	@ConfigItem(
+		keyName = "highlightMagicImbue",
+		name = "Highlight Magic Imbue",
+		description = "Outline Magic Imbue, or the magic tab while your spellbook<br>"
+			+ "is closed, when you are about to craft combination runes",
+		section = displaySection,
+		position = 11
+	)
+	default boolean highlightMagicImbue()
+	{
+		return true;
+	}
 }

@@ -29,6 +29,7 @@ import com.fabulousotter.gotr.overlay.InstructionOverlay;
 import com.fabulousotter.gotr.overlay.ItemHighlightOverlay;
 import com.fabulousotter.gotr.overlay.Pathfinder;
 import com.fabulousotter.gotr.overlay.SceneOverlay;
+import com.fabulousotter.gotr.overlay.SpellOverlay;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Planner;
 import com.fabulousotter.gotr.plan.PlannerSettings;
@@ -166,6 +167,9 @@ public class GotrAutopilotPlugin extends Plugin
 	@Inject
 	private ItemHighlightOverlay itemHighlightOverlay;
 
+	@Inject
+	private SpellOverlay spellOverlay;
+
 	private final Planner planner = new Planner();
 
 	@Getter
@@ -203,6 +207,7 @@ public class GotrAutopilotPlugin extends Plugin
 		overlayManager.add(instructionOverlay);
 		overlayManager.add(sceneOverlay);
 		overlayManager.add(itemHighlightOverlay);
+		overlayManager.add(spellOverlay);
 		eventBus.register(tracker);
 		renderCallbackManager.register(drawListener);
 		clientThread.invokeLater(tracker::primeFromClient);
@@ -217,6 +222,7 @@ public class GotrAutopilotPlugin extends Plugin
 		overlayManager.remove(instructionOverlay);
 		overlayManager.remove(sceneOverlay);
 		overlayManager.remove(itemHighlightOverlay);
+		overlayManager.remove(spellOverlay);
 		tracker.reset();
 		clearInstruction();
 		pathfinder = null;
