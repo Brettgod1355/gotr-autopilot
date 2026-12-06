@@ -49,6 +49,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 {
 	private static final Stroke STROKE = new BasicStroke(2f);
 	private static final String DROP_LABEL = "DROP";
+	private static final String DESTROY_LABEL = "DESTROY";
 
 	private final Client client;
 	private final GotrAutopilotPlugin plugin;
@@ -87,15 +88,25 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 			{
 				return;
 			}
-			outline(graphics, bounds, Color.RED);
-			FontMetrics metrics = graphics.getFontMetrics();
-			int x = bounds.x + (bounds.width - metrics.stringWidth(DROP_LABEL)) / 2;
-			int y = bounds.y + (bounds.height + metrics.getAscent()) / 2 - 1;
-			OverlayUtil.renderTextLocation(graphics, new Point(x, y), DROP_LABEL, Color.RED);
+			warn(graphics, bounds, DROP_LABEL);
+			return;
+		}
+		if (instruction.getStep() == Step.DESTROY_STONES)
+		{
+			warn(graphics, bounds, DESTROY_LABEL);
 			return;
 		}
 		Color color = instruction.getUrgency() == Urgency.HIGH ? config.urgentColor() : config.highlightColor();
 		outline(graphics, bounds, color);
+	}
+
+	private static void warn(Graphics2D graphics, Rectangle bounds, String label)
+	{
+		outline(graphics, bounds, Color.RED);
+		FontMetrics metrics = graphics.getFontMetrics();
+		int x = bounds.x + (bounds.width - metrics.stringWidth(label)) / 2;
+		int y = bounds.y + (bounds.height + metrics.getAscent()) / 2 - 1;
+		OverlayUtil.renderTextLocation(graphics, new Point(x, y), label, Color.RED);
 	}
 
 	private static void outline(Graphics2D graphics, Rectangle bounds, Color color)
