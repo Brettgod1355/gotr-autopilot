@@ -88,6 +88,8 @@ public class Snapshot
 	boolean anyPortalThisGame;
 	// Whether the player has been inside an altar this game: the opening run is over.
 	boolean altarVisitedThisGame;
+	// Cells give no more energy this game: the game allows 450 for them.
+	boolean cellEnergyCapped;
 	int guardiansActive;
 	// Tiers of the guardians seen so far that still stand; may be fewer than guardiansActive.
 	@Builder.Default

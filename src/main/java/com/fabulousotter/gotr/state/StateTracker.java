@@ -210,6 +210,7 @@ public class StateTracker
 	private int lastPortalSpawnTick = -1;
 	private boolean anyPortalThisGame;
 	private boolean altarVisitedThisGame;
+	private boolean cellEnergyCapped;
 	private boolean portalOpen;
 	// The tick the open portal closes on. The HUD drops the portal once the rift closes,
 	// but the portal itself stays open for the rest of its time.
@@ -341,6 +342,7 @@ public class StateTracker
 		lastPortalSpawnTick = -1;
 		anyPortalThisGame = false;
 		altarVisitedThisGame = false;
+		cellEnergyCapped = false;
 		portalOpen = false;
 		portalClosesTick = -1;
 		portalDirection = null;
@@ -600,9 +602,15 @@ public class StateTracker
 			lastPortalSpawnTick = -1;
 			anyPortalThisGame = false;
 			altarVisitedThisGame = false;
+			cellEnergyCapped = false;
 			portalOpen = false;
 			portalClosesTick = -1;
 			barrierMemory.forgetHealth();
+			return;
+		}
+		if (msg.contains("points for using cells this game"))
+		{
+			cellEnergyCapped = true;
 			return;
 		}
 		if (msg.contains("The Portal Guardians will keep their rifts open for another 30 seconds"))
@@ -1506,6 +1514,7 @@ public class StateTracker
 			.secondsToNextPortal(toNextPortal)
 			.anyPortalThisGame(anyPortalThisGame)
 			.altarVisitedThisGame(altarVisitedThisGame)
+			.cellEnergyCapped(cellEnergyCapped)
 			.guardiansActive(hudGuardians)
 			.guardianTiers(guardianRoster.standing(hudGuardians))
 			.guardianHealth(guardianRoster.lowestHealth())

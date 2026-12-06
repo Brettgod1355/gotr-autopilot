@@ -338,7 +338,8 @@ public class Planner
 	private Instruction soloLastCell(Snapshot s, PlannerSettings c)
 	{
 		CellTier tier = s.getChargedCell();
-		if (c.getStrategy() != Strategy.SOLO || tier == null || s.getLocation() != Location.TEMPLE || s.getMaxPower() <= 0 || s.getPower() < s.getMaxPower())
+		if (c.getStrategy() != Strategy.SOLO || tier == null || s.getLocation() != Location.TEMPLE || s.isCellEnergyCapped() || s.energyCapped()
+			|| s.getMaxPower() <= 0 || s.getPower() < s.getMaxPower())
 		{
 			return null;
 		}
@@ -432,6 +433,10 @@ public class Planner
 			String low = "Your barrier was last seen at " + soloBarrier(s, c).getHealthPercent() + "%";
 			next = next.toBuilder().detail(next.getDetail().isEmpty() ? low : low + " - " + next.getDetail()).build();
 		}
+		if (next.getStep() == Step.CRAFT_ESSENCE && soloOneLoadLeft(s, c))
+		{
+			next = next.toBuilder().headline("Craft your last load: it wins the game").urgency(Urgency.HIGH).build();
+		}
 		boolean keeps = soloKeepsCell(s, c);
 		if (soloGuardianLow(s, c))
 		{
@@ -514,26 +519,25 @@ public class Planner
 	private static boolean soloWinsWithEssence(Snapshot s, PlannerSettings c)
 	{
 		return c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.essenceTotal() > 0
-			&& s.getPower() + s.essenceTotal() >= s.getMaxPower() + 3;
+			&& s.getPower() + s.stonesTotal() + s.essenceTotal() >= s.getMaxPower() + 3;
 	}
 
 	/**
-	 * Solo: one load from the fragments in hand wins the game, which comes before another cell while
-	 * a guardian and the barrier still stand.
+	 * Solo: one load from the fragments in hand wins the game. It is crafted sooner than a portal
+	 * fills it, and with a guardian and the barrier still standing, however low, it comes before
+	 * another cell.
 	 */
 	private static boolean soloOneLoadLeft(Snapshot s, PlannerSettings c)
 	{
 		int needed = s.getMaxPower() - s.getPower() - s.stonesTotal() + 3;
-		BarrierState barrier = soloBarrier(s, c);
-		return s.getMaxPower() > 0 && s.powerPercent() >= RUMBLE_PERCENT && s.getGuardiansActive() > 0 && barrier != null
-			&& (barrier.getHealthPercent() < 0 || barrier.getHealthPercent() >= CRITICAL_PERCENT)
+		return c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.powerPercent() >= RUMBLE_PERCENT
 			&& needed <= s.essenceTotal() + Math.min(s.getFragments(), s.capacity());
 	}
 
 	/**
 	 * Solo: with a portal about to open, essence crafted now only takes the room the portal fills
 	 * for nothing, so a load is not begun and the wait is spent mining nearby. One already begun is
-	 * finished.
+	 * finished, which essence left in the pouches is not.
 	 */
 	@Nullable
 	private Instruction soloBeforePortal(Snapshot s, PlannerSettings c)
@@ -542,7 +546,9 @@ public class Planner
 		// Already mining, a little longer is not spent walking to the bench and back.
 		int soon = SOLO_PORTAL_SOON_SECONDS + (s.getLastStep() == Step.MINE_FRAGMENTS ? 8 : 0);
 		if (c.getStrategy() != Strategy.SOLO || s.isPortalOpen() || eta < 0 || eta > soon || !pastOpening(s)
-			|| (!s.isAnyPortalThisGame() && !soloHolds(s, c)) || s.essenceTotal() > 0 || s.getFreeSlots() == 0)
+			|| (!s.isAnyPortalThisGame() && !soloHolds(s, c)) || s.getEssence() > 0 || s.getFreeSlots() == 0
+			// Already waiting by the altars, with nothing to mine for.
+			|| s.getLastStep() == Step.WAIT_FOR_ALTAR)
 		{
 			return null;
 		}
@@ -647,6 +653,10 @@ public class Planner
 		if (c.getStrategy() != Strategy.SOLO || elapsed < 0 || s.getLastStep() == Step.ENTER_PORTAL)
 		{
 			return false;
+		}
+		if (soloOneLoadLeft(s, c))
+		{
+			return true;
 		}
 		if (elapsed > FIRST_PORTAL_OVER_SECONDS)
 		{
@@ -773,7 +783,8 @@ public class Planner
 	private static AltarChoice soloUsefulAltar(Snapshot s, PlannerSettings c)
 	{
 		if (c.getStrategy() != Strategy.SOLO || s.getChargedCell() != null || s.getUnchargedCells() == 0
-			|| (!guardianMissing(s, c) && soloDone(s, soloBarrierRank(s, c)) && s.powerPercent() >= SOLO_NEARLY_WON_PERCENT) || soloOneLoadLeft(s, c))
+			|| (!guardianMissing(s, c) && soloDone(s, soloBarrierRank(s, c)) && s.powerPercent() >= SOLO_NEARLY_WON_PERCENT)
+			|| (soloOneLoadLeft(s, c) && s.getGuardiansActive() > 0 && soloBarrier(s, c) != null))
 		{
 			return null;
 		}
@@ -1733,6 +1744,11 @@ public class Planner
 		if ((stay || noAltarYet) && s.getFreeSlots() <= 1 && s.pouchSpace() == 0 && s.getFragments() == 0)
 		{
 			return done;
+		}
+		if (!stay && c.getStrategy() == Strategy.SOLO && guardianMissing(s, c) && s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG))
+		{
+			return done.toBuilder().headline("Leave now and make a guardian")
+				.detail("One has fallen, and you have the cell for it").urgency(Urgency.HIGH).build();
 		}
 		if (!stay && soloLeavesPortal(s, c))
 		{
