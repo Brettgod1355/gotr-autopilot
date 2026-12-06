@@ -211,10 +211,12 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "keepRunes",
 		name = "Runes to keep",
-		description = "With Deposit runes on, runes never to deposit,<br>"
+		description = "With Deposit runes on, runes you are not sent to deposit,<br>"
 			+ "separated by commas (for example: earth, law, astral).<br>"
-			+ "Your larger stack of air or water runes is always kept,<br>"
-			+ "for combination runes",
+			+ "Your larger stack of air or water runes always counts,<br>"
+			+ "for combination runes. The pool still takes them unless<br>"
+			+ "you lock their slots: right-click it, choose Deposit items,<br>"
+			+ "then right-click the runes and choose Lock slot",
 		section = strategySection,
 		position = 10
 	)

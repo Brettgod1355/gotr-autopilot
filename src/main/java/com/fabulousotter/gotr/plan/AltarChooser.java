@@ -125,7 +125,7 @@ class AltarChooser
 		{
 			return null;
 		}
-		if (!s.isLunarSpellbook() && !s.getTalismans().contains(s.getBaseRune()))
+		if (!s.isMagicImbueActive() && !s.canCastMagicImbue() && !s.getCombinationTalismans().contains(s.getBaseRune()))
 		{
 			return null;
 		}

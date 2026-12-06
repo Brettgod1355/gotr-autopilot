@@ -278,6 +278,7 @@ public class StateTracker
 	private boolean pickaxeWorn;
 	private int freeSlots = INVENTORY_SIZE;
 	private final Set<Altar> talismans = new HashSet<>();
+	private final Set<Altar> combinationTalismans = new HashSet<>();
 	private final Map<Integer, Integer> runeStacks = new HashMap<>();
 	// Lower-case rune names without the " rune", matched against the runes to keep.
 	private final Map<Integer, String> runeNames = new HashMap<>();
@@ -953,6 +954,7 @@ public class StateTracker
 		pickaxeInInventory = false;
 		runePouch = false;
 		talismans.clear();
+		combinationTalismans.clear();
 		runeStacks.clear();
 		runeNames.clear();
 		pouchesPresent.clear();
@@ -996,6 +998,12 @@ public class StateTracker
 					continue;
 				case ItemID.CHISEL:
 					chisel = true;
+					continue;
+				case ItemID.AIR_TALISMAN:
+					combinationTalismans.add(Altar.AIR);
+					continue;
+				case ItemID.WATER_TALISMAN:
+					combinationTalismans.add(Altar.WATER);
 					continue;
 				default:
 					break;
@@ -1478,6 +1486,7 @@ public class StateTracker
 			.pickaxe(pickaxeInInventory || pickaxeWorn)
 			.freeSlots(freeSlots)
 			.talismans(ImmutableSet.copyOf(talismans))
+			.combinationTalismans(ImmutableSet.copyOf(combinationTalismans))
 			.depositableRunes(depositable)
 			.keptRunes(kept)
 			.baseRune(baseRune)

@@ -48,6 +48,7 @@ import net.runelite.api.coords.WorldPoint;
 public class Snapshot
 {
 	public static final Snapshot OUTSIDE = Snapshot.builder().build();
+	private static final int MAGIC_IMBUE_LEVEL = 82;
 
 	@Builder.Default
 	Location location = Location.OUTSIDE;
@@ -104,6 +105,9 @@ public class Snapshot
 	int freeSlots;
 	@Builder.Default
 	Set<Altar> talismans = ImmutableSet.of();
+	// Base runes whose ordinary talisman is carried, for combination runes without Magic Imbue.
+	@Builder.Default
+	Set<Altar> combinationTalismans = ImmutableSet.of();
 	int depositableRunes;
 	// Runes carried that the settings say to keep, by lower-case name ("earth", "astral").
 	@Builder.Default
@@ -238,6 +242,11 @@ public class Snapshot
 	public int powerPercent()
 	{
 		return maxPower <= 0 ? 0 : (int) Math.round(100.0 * power / maxPower);
+	}
+
+	public boolean canCastMagicImbue()
+	{
+		return lunarSpellbook && magicLevel >= MAGIC_IMBUE_LEVEL;
 	}
 
 	public boolean energyCapped()

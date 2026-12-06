@@ -847,8 +847,7 @@ public class GotrAutopilotPlugin extends Plugin
 
 	private PlannerSettings settingsFor(Snapshot s)
 	{
-		boolean combo = s.isBindingNecklaceWorn() && s.getMagicLevel() >= 82 && s.getBaseRuneCount() > 0
-			&& (s.isLunarSpellbook() || (s.getBaseRune() != null && s.getTalismans().contains(s.getBaseRune())));
+		boolean combo = s.isBindingNecklaceWorn() && s.getBaseRuneCount() > 0;
 		return PlannerSettings.builder()
 			.strategy(config.strategy())
 			.openingFragmentTarget(config.openingFragments())

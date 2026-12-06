@@ -59,6 +59,15 @@ public enum CombinationRune
 		return null;
 	}
 
+	/**
+	 * The ordinary talisman that combines a carried base rune at another altar. The minigame's
+	 * portal talismans only open portal guardians.
+	 */
+	public static int talismanFor(Altar baseRune)
+	{
+		return baseRune == Altar.WATER ? ItemID.WATER_TALISMAN : ItemID.AIR_TALISMAN;
+	}
+
 	@Nullable
 	public static CombinationRune fromRune(int itemId)
 	{

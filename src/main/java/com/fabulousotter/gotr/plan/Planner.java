@@ -409,7 +409,7 @@ public class Planner
 		if (s.getDepositableRunes() > 0 && errandFits(s, Target.DEPOSIT_POOL, 10, 2, left))
 		{
 			return Instruction.builder().step(Step.DEPOSIT_RUNES).headline("Deposit your runes, then enter the portal")
-				.detail("").target(Target.DEPOSIT_POOL).urgency(Urgency.HIGH).build();
+				.detail(runesToKeep(s)).target(Target.DEPOSIT_POOL).urgency(Urgency.HIGH).build();
 		}
 		// Once the portal is open it comes first, and cells are fetched only when none are left,
 		// as during a round. Until it opens, the wait is spent topping them up.
@@ -835,7 +835,8 @@ public class Planner
 			.target(Target.DEPOSIT_POOL).build();
 	}
 
-	// The combination base rune and any runes the settings keep, as "Keep your air and law runes".
+	// The combination base rune and any runes the settings keep. The pool takes every rune whose
+	// slot is not locked, so the advice is to lock them.
 	private static String runesToKeep(Snapshot s)
 	{
 		List<String> names = new ArrayList<>();
@@ -848,8 +849,10 @@ public class Planner
 		{
 			return "";
 		}
+		String slots = names.size() == 1 ? "slot" : "slots";
 		String last = names.remove(names.size() - 1);
-		return "Keep your " + (names.isEmpty() ? "" : String.join(", ", names) + " and ") + last + " runes";
+		return "Lock the " + slots + " of your " + (names.isEmpty() ? "" : String.join(", ", names) + " and ") + last
+			+ " runes first - The pool takes every unlocked rune";
 	}
 
 	private static Set<Integer> degradedPouches(Snapshot s)
@@ -931,16 +934,17 @@ public class Planner
 		if (combo != null)
 		{
 			headline = "Craft " + combo.getLabel().toLowerCase() + " runes";
-			items.add(s.getBaseRune().getRuneItemId());
-			if (!s.isMagicImbueActive() && s.isLunarSpellbook())
+			String base = s.getBaseRune().getLabel().toLowerCase();
+			if (s.isMagicImbueActive() || s.canCastMagicImbue())
 			{
-				detail.append("Cast Magic Imbue, then use ");
+				items.add(s.getBaseRune().getRuneItemId());
+				detail.append(s.isMagicImbueActive() ? "Use " : "Cast Magic Imbue, then use ").append(base).append(" runes on the altar");
 			}
 			else
 			{
-				detail.append("Use ");
+				items.add(CombinationRune.talismanFor(s.getBaseRune()));
+				detail.append("Use your ").append(base).append(" talisman on the altar");
 			}
-			detail.append(s.getBaseRune().getLabel().toLowerCase()).append(" runes on the altar");
 		}
 		else
 		{
@@ -961,7 +965,7 @@ public class Planner
 		}
 		else if (s.pouchStored() > 0)
 		{
-			detail.append(s.pouchStored()).append(" more in pouches");
+			detail.append(detail.length() > 0 ? " - " : "").append(s.pouchStored()).append(" more in pouches");
 		}
 		return Instruction.builder().step(Step.CRAFT_RUNES).headline(headline).detail(detail.toString())
 			.target(Target.RUNIC_ALTAR).altar(altar).items(items).build();
