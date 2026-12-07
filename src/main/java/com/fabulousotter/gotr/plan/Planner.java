@@ -96,6 +96,8 @@ public class Planner
 	private static final int SOLO_AT_THE_BARRIER_TILES = 6;
 	/** Solo: the table of uncharged cells is on the way when no further than this. */
 	private static final int SOLO_TABLE_NEAR_SECONDS = 3;
+	/** Solo: more essence than this left in the pouches is more power than a defence not yet ready should get at once. */
+	private static final int SOLO_BIG_POUCHES = 20;
 	/** Solo: with this few uncharged cells left more are fetched while the player is by the table anyway. */
 	private static final int SOLO_FEW_CELLS = 2;
 	/** Solo: altars this close to changing are waited for beside them. */
@@ -767,6 +769,13 @@ public class Planner
 	{
 		BarrierState barrier = soloBarrier(s, c);
 		return barrier != null && barrier.getHealthPercent() >= 0 && barrier.getHealthPercent() < percent;
+	}
+
+	// Solo: a guardian or the barrier needs the cell in hand, or is about to.
+	private static boolean soloUrgent(Snapshot s, PlannerSettings c)
+	{
+		return guardianMissing(s, c) || soloGuardianLow(s, c) || soloBarrier(s, c) == null
+			|| soloBarrierUnder(s, c, SOLO_BARRIER_LOW_PERCENT) || soloBarrierPoints(s, c) < SOLO_BARRIER_FRAIL_POINTS;
 	}
 
 	// Solo: a guardian is missing and none is overcharged, so any cell makes one until a better one can be had.
@@ -1739,7 +1748,8 @@ public class Planner
 				.items(ImmutableSet.of(ItemID.GOTR_CELL_UNCHARGED)).build();
 		}
 		if (altar != null && c.getStrategy() == Strategy.SOLO && s.getChargedCell() != null && s.getEssence() == 0 && s.pouchStored() > 0
-			&& s.powerPercent() < SOLO_NEARLY_WON_PERCENT && !soloReady(s, c, soloBarrierRank(s, c)) && !soloWinsWithEssence(s, c))
+			&& s.powerPercent() < SOLO_NEARLY_WON_PERCENT && !soloReady(s, c, soloBarrierRank(s, c)) && !soloWinsWithEssence(s, c)
+			&& (s.pouchStored() > SOLO_BIG_POUCHES || soloUrgent(s, c)))
 		{
 			return Instruction.builder().step(Step.LEAVE_ALTAR).headline("Leave through the portal now")
 				.detail("Your cell is needed - Keep the essence in your pouches for later").target(Target.ALTAR_EXIT).urgency(Urgency.HIGH).build();
