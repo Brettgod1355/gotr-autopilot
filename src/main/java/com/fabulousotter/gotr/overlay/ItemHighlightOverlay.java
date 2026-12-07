@@ -49,7 +49,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 {
 	private static final Stroke STROKE = new BasicStroke(2f);
 	private static final String DROP_LABEL = "DROP";
-	private static final String DESTROY_LABEL = "DESTROY";
+	private static final String KEEP_LABEL = "KEEP";
 
 	private final Client client;
 	private final GotrAutopilotPlugin plugin;
@@ -72,13 +72,19 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 	public void renderItemOverlay(Graphics2D graphics, int itemId, WidgetItem item)
 	{
 		Instruction instruction = plugin.getInstruction();
-		if (!instruction.getItems().contains(itemId))
+		boolean keep = instruction.getKeep().contains(itemId);
+		if (!keep && !instruction.getItems().contains(itemId))
 		{
 			return;
 		}
 		Rectangle bounds = item.getCanvasBounds();
 		if (bounds == null)
 		{
+			return;
+		}
+		if (keep)
+		{
+			warn(graphics, bounds, KEEP_LABEL);
 			return;
 		}
 		if (instruction.getStep() == Step.DROP_ESSENCE)
@@ -89,11 +95,6 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 				return;
 			}
 			warn(graphics, bounds, DROP_LABEL);
-			return;
-		}
-		if (instruction.getStep() == Step.DESTROY_STONES)
-		{
-			warn(graphics, bounds, DESTROY_LABEL);
 			return;
 		}
 		Color color = instruction.getUrgency() == Urgency.HIGH ? config.urgentColor() : config.highlightColor();

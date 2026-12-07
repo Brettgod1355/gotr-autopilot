@@ -48,6 +48,12 @@ public class Instruction
 	WorldPoint location;
 	@Builder.Default
 	Set<Integer> items = ImmutableSet.of();
+	// Items to hold on to for now, whatever the step.
+	@Builder.Default
+	Set<Integer> keep = ImmutableSet.of();
+	// Where to stand for the step, when it matters.
+	@Nullable
+	WorldPoint standAt;
 	@Nullable
 	Spell spell;
 	// The step is to craft a combination rune.

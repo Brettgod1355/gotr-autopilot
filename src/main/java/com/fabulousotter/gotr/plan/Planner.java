@@ -79,8 +79,6 @@ public class Planner
 	private static final int SOLO_LEAVE_PORTAL_SECONDS = 13;
 	/** Solo: from here the game is nearly won, and a portal's load is worth more than an overcharged cell. */
 	private static final int SOLO_NEARLY_WON_PERCENT = 80;
-	/** Solo: how far past the limit stones are still handed in on the way to an altar rather than destroyed. */
-	private static final int SOLO_LIMIT_SLACK_PERCENT = 6;
 	/** Solo: the cell and the stones after an altar trip, before the portal can be entered. */
 	private static final int SOLO_AFTER_TRIP_SECONDS = 12;
 	/** Solo: a guardian last seen with no more health than this is about to fall. */
@@ -95,6 +93,8 @@ public class Planner
 	private static final int SOLO_FINISH_PERCENT = 40;
 	/** Solo: a portal this close is not left for the far remains. */
 	private static final int SOLO_STAY_FOR_PORTAL_SECONDS = 35;
+	/** Solo: handing in the stones on the way to an altar, which lets nobody in with them. */
+	private static final int SOLO_HAND_IN_SECONDS = 4;
 	/** Solo: how close the next altars must be to wait for them with a strong cell in hand. */
 	private static final int STRONG_CELL_WAIT_SECONDS = 8;
 	/** Solo: time before the first altars in which a cell kept through the opening is placed. */
@@ -295,8 +295,11 @@ public class Planner
 			WorldPoint right = weakRightTile(s, c, s.getChargedCell());
 			if (right != null)
 			{
+				// Placed from its east side, the new barrier pushes the player through, towards the shortcut to the large remains.
+				boolean shortcut = miningTarget(s, SOLO_OPENING_FRAGMENTS) == Target.LARGE_REMAINS;
 				return Instruction.builder().step(Step.PRE_BUILD_BARRIER).headline("Build a weak barrier on the far right")
-					.detail(KEEP_WEAK).target(Target.CELL_TILE).location(right).items(cell).build();
+					.detail(shortcut ? "From the tile east of it, it pushes you towards the shortcut - " + KEEP_WEAK : KEEP_WEAK)
+					.target(Target.CELL_TILE).location(right).standAt(shortcut ? right.dx(1) : null).items(cell).build();
 			}
 			return null;
 		}
@@ -454,23 +457,23 @@ public class Planner
 		}
 		if (solo)
 		{
-			// The altars let nobody in with stones, so they are held only until the next trip.
+			// The altars let nobody in with stones, so they are held only until the next trip. The
+			// solo guide would sometimes destroy them instead, which wins hardly more games.
 			if (next.getStep() == Step.GO_TO_ALTAR)
 			{
-				return soloDestroysStones(s, c)
-					? Instruction.builder().step(Step.DESTROY_STONES).headline("Destroy your stones, then go to the altar")
-						.detail("Altars let nobody in with stones, and their power would overrun your defences")
-						.items(STONE_ITEMS).build()
-					: powerUp("You cannot enter an altar with stones");
+				String altar = next.getAltar() == null ? "" : next.getAltar().getLabel().toLowerCase() + " ";
+				return powerUp("You cannot enter an altar with stones").toBuilder()
+					.headline("Power up now, then go to the " + altar + "altar").build();
 			}
 			String why = "Do not power up yet: your defences are too weak for it";
+			Instruction.InstructionBuilder held = next.toBuilder().keep(STONE_ITEMS);
 			if (next.getStep() == Step.MINE_FRAGMENTS || next.getStep() == Step.WAIT_FOR_ALTAR)
 			{
 				// Easily missed below the headline, with the stones in hand and nothing better to do.
-				return next.toBuilder().headline("Keep your stones, do not power up yet")
+				return held.headline("Keep your stones, do not power up yet")
 					.detail("Your defences are too weak for it - " + next.getHeadline()).build();
 			}
-			return next.toBuilder().detail(next.getDetail().isEmpty() ? why : why + " - " + next.getDetail()).build();
+			return held.detail(next.getDetail().isEmpty() ? why : why + " - " + next.getDetail()).build();
 		}
 		int wait = c.getGracePortalSeconds() - s.getSecondsSinceLastPortal();
 		if (next.getStep() == Step.IDLE_DEFEND)
@@ -632,8 +635,9 @@ public class Planner
 		}
 		if (s.getChargedCell() == null)
 		{
-			// One guardian does not last alone, and with none the barrier is gone within a minute.
-			return soloStopgap(s, c) && pastOpening(s) && canTakeWeakCell(s) && s.powerPercent() < RUMBLE_PERCENT && soloUsefulAltar(s, c) == null
+			// One guardian does not last alone, and with none the barrier is gone within a minute. Stones
+			// on their way to the Great Guardian are handed in first.
+			return (s.getLastStep() != Step.POWER_UP || !s.hasStones()) && soloStopgap(s, c) && pastOpening(s) && canTakeWeakCell(s) && s.powerPercent() < RUMBLE_PERCENT && soloUsefulAltar(s, c) == null
 				? takeWeakCell(s.getGuardiansActive() == 0 ? "Make a guardian with it: you have none" : "Make a second guardian with it", Urgency.HIGH) : null;
 		}
 		BarrierState barrier = soloBarrier(s, c);
@@ -691,16 +695,6 @@ public class Planner
 		return soloUsefulAltar(s, c);
 	}
 
-	/**
-	 * Solo: stones that would bring more creatures than the defence can take are given up for the
-	 * altar trip that makes it stronger, unless they are only a little too many.
-	 */
-	private static boolean soloDestroysStones(Snapshot s, PlannerSettings c)
-	{
-		return !soloReady(s, c, soloBarrierRank(s, c))
-			&& 100 * (s.getPower() + s.stonesTotal()) / s.getMaxPower() >= soloLimit(s) + SOLO_LIMIT_SLACK_PERCENT;
-	}
-
 	private static boolean guardianMissing(Snapshot s, PlannerSettings c)
 	{
 		return s.isChisel() && s.getGuardiansActive() < Math.min(c.getDesiredGuardians(), s.getGuardiansMax());
@@ -754,7 +748,9 @@ public class Planner
 		}
 		AltarChoice open = AltarChooser.choose(s, c);
 		int left = s.getAltarSecondsRemaining();
-		if (open != null && open.getAltar().getCellTier() == CellTier.OVERCHARGED && (left < 0 || left > STRONG_CELL_WAIT_SECONDS))
+		// On the way to the barrier the player does not turn round as the seconds run down.
+		boolean underway = s.getLastStep() == Step.CELL_BARRIER_UPGRADE || s.getLastStep() == Step.CELL_BARRIER_RECHARGE;
+		if (open != null && open.getAltar().getCellTier() == CellTier.OVERCHARGED && (left < 0 || left > STRONG_CELL_WAIT_SECONDS || underway))
 		{
 			return StrongCell.BARRIER;
 		}
@@ -808,7 +804,8 @@ public class Planner
 			return choice;
 		}
 		// A trip under way goes on for as long as the altar is open. From the huge remains the walk is not known.
-		return choice.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, choice) + 3
+		int handIn = s.hasStones() && s.getLastStep() != Step.POWER_UP ? SOLO_HAND_IN_SECONDS : 0;
+		return choice.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, choice) + 3 + handIn
 			|| s.getLastStep() == Step.GO_TO_ALTAR || s.getLocation() == Location.HUGE_REMAINS ? choice : null;
 	}
 
@@ -2249,8 +2246,10 @@ public class Planner
 			return !betterAsGuardian(s, c, tier);
 		}
 		BarrierState barrier = soloBarrier(s, c);
+		// A walk to a barrier nearly that low is not broken off to be taken up again a moment later.
+		int slack = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE ? 5 : 0;
 		return barrier != null && barrier.getHealthPercent() >= 0 && s.getGuardiansActive() > 0
-			&& barrier.getHealthPercent() < (s.powerPercent() >= RUMBLE_PERCENT ? SOLO_BARRIER_FIRST_LATE_PERCENT : SOLO_BARRIER_FIRST_PERCENT);
+			&& barrier.getHealthPercent() < slack + (s.powerPercent() >= RUMBLE_PERCENT ? SOLO_BARRIER_FIRST_LATE_PERCENT : SOLO_BARRIER_FIRST_PERCENT);
 	}
 
 	/**

@@ -111,6 +111,8 @@ public class SceneOverlay extends Overlay
 		TileObject countdownAt = drawStartCountdown(graphics, instruction);
 		drawSafeToLeave(graphics);
 		drawActiveAltarRunes(graphics);
+		drawDoNotPowerUp(graphics, instruction);
+		drawStandAt(graphics, instruction);
 		if (instruction.getTarget() == Target.NONE)
 		{
 			return null;
@@ -158,6 +160,33 @@ public class SceneOverlay extends Overlay
 			}
 		}
 		return null;
+	}
+
+	private void drawDoNotPowerUp(Graphics2D graphics, Instruction instruction)
+	{
+		NPC guardian = plugin.getTracker().getGreatGuardian();
+		if (guardian != null && !instruction.getKeep().isEmpty())
+		{
+			label(graphics, guardian.getLocalLocation(), "Do not power up yet", config.urgentColor(), guardian.getLogicalHeight() + 80);
+		}
+	}
+
+	private void drawStandAt(Graphics2D graphics, Instruction instruction)
+	{
+		Player player = client.getLocalPlayer();
+		if (instruction.getStandAt() == null || player == null)
+		{
+			return;
+		}
+		LocalPoint lp = LocalPoint.fromWorld(client, instruction.getStandAt());
+		Polygon poly = lp == null ? null : Perspective.getCanvasTilePoly(client, lp);
+		if (poly == null)
+		{
+			return;
+		}
+		boolean there = instruction.getStandAt().equals(player.getWorldLocation());
+		OverlayUtil.renderPolygon(graphics, poly, config.urgentColor());
+		label(graphics, lp, there ? "Now place the cell" : "Stand here first", config.urgentColor(), 0);
 	}
 
 	// The rune of each open altar over its portal guardian, so the pair can be read from the
