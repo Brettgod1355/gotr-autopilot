@@ -30,6 +30,7 @@ import com.fabulousotter.gotr.model.Altar;
 import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.model.CombinationRune;
 import com.fabulousotter.gotr.model.PouchType;
+import com.fabulousotter.gotr.plan.Strategy;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1398,6 +1399,11 @@ public class StateTracker
 		for (Map.Entry<PouchType, Boolean> entry : pouchesPresent.entrySet())
 		{
 			PouchType type = entry.getKey();
+			if (type.getLevelRequired() > rc)
+			{
+				// One that cannot be used yet holds nothing for the game, even with essence from before in it.
+				continue;
+			}
 			boolean degraded = entry.getValue();
 			int stored = client.getVarbitValue(type.getVarbitId());
 			pouches.add(new PouchState(type, stored, pouchCapacity(type, rc, degraded, stored), degraded));
@@ -1405,13 +1411,14 @@ public class StateTracker
 
 		// Going by the barriers in view alone, one out of view would seem to be gone.
 		List<BarrierState> barriers = new ArrayList<>();
+		boolean alone = config.strategy() == Strategy.SOLO;
 		for (GroundObject tile : cellTiles.values())
 		{
 			CellTier tier = CellTier.fromTileObject(tile.getId());
 			if (tier != null)
 			{
 				WorldPoint at = tile.getWorldLocation();
-				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick)));
+				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick, alone)));
 			}
 		}
 		for (NPC npc : barrierNpcs.values())
@@ -1420,7 +1427,7 @@ public class StateTracker
 			CellTier tier = CellTier.fromBarrierNpc(npc.getId());
 			if (tier != null && !cellTiles.containsKey(at))
 			{
-				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick)));
+				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick, alone)));
 			}
 		}
 		List<WorldPoint> emptyTiles = new ArrayList<>();

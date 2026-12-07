@@ -74,11 +74,11 @@ class BarrierMemory
 		seenTick.put(tile, tick);
 	}
 
-	// Percent, or -1 when not known.
-	int healthAt(WorldPoint tile, int tick)
+	// Percent, or -1 when not known. Alone, nobody else has healed the barrier since it was seen.
+	int healthAt(WorldPoint tile, int tick, boolean alone)
 	{
 		Integer seen = seenTick.get(tile);
-		return seen == null || tick - seen > KEEP_TICKS ? -1 : health.getOrDefault(tile, -1);
+		return seen == null || (!alone && tick - seen > KEEP_TICKS) ? -1 : health.getOrDefault(tile, -1);
 	}
 
 	void forgetHealth()

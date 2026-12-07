@@ -73,6 +73,12 @@ public enum CellTier
 	private final int rechargeEnergy;
 	private final int guardianEnergy;
 
+	/** Health of a full barrier of this tier, as measured in solo games: it doubles with each. */
+	public int getBarrierHealth()
+	{
+		return 25 << rank;
+	}
+
 	public boolean isAtLeast(CellTier other)
 	{
 		return rank >= other.rank;
