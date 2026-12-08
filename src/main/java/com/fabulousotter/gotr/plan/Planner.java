@@ -249,12 +249,19 @@ public class Planner
 			return Instruction.builder().step(Step.LEAVE_ALTAR).headline("Leave the altar")
 				.detail(when).target(Target.ALTAR_EXIT).build();
 		}
+		// Solo: the barrier and the first guardian are made before the game, which is worth more than a load at its start.
+		boolean solo = c.getStrategy() == Strategy.SOLO;
 		if (s.getLocation() == Location.HUGE_REMAINS)
 		{
+			if (solo && !s.hasStones())
+			{
+				return Instruction.builder().step(Step.LEAVE_HUGE_REMAINS).headline("Leave through the portal")
+					.detail("Set up your barrier and guardian for the next game").target(Target.PORTAL).build();
+			}
 			// Through the grace portal: fill up for the next round, then wait where you are.
 			return inHugeRemains(s, c, true);
 		}
-		if (s.isPortalOpen())
+		if (s.isPortalOpen() && !solo)
 		{
 			// A portal between rounds: only what fits before it closes, then wait inside.
 			Instruction prep = graceResupply(s);
@@ -301,7 +308,6 @@ public class Planner
 			}
 		}
 		// Use the opening target when positioning, not the current top-up size.
-		boolean solo = c.getStrategy() == Strategy.SOLO;
 		Target remains = miningTarget(s, solo ? SOLO_OPENING_FRAGMENTS : c.getOpeningFragmentTarget());
 		return Instruction.builder().step(Step.PRE_POSITION)
 			.headline(solo ? "Get ready to mine until the altars open"
@@ -494,7 +500,7 @@ public class Planner
 				return powerUp("");
 			}
 			// Without the altar it looks like something that can wait, and that one closes meanwhile.
-			return powerUp(after.getAltar().getCellTier().getLabel() + " cell there").toBuilder()
+			return powerUp(soloWinsWithEssence(s, c) ? "Your load wins the game" : after.getAltar().getCellTier().getLabel() + " cell there").toBuilder()
 				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").build();
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
