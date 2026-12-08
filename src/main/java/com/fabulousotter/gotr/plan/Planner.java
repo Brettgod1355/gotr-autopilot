@@ -958,7 +958,7 @@ public class Planner
 		boolean toCraft = loaded || over >= (s.getLastStep() == Step.CRAFT_ESSENCE ? -MIN_MINING_LEG : 0);
 		if (toCraft && s.capacity() > 0 && s.getFragments() > 0)
 		{
-			return craftEssence(s);
+			return craftEssence(s, c);
 		}
 		int rot = s.getAltarSecondsRemaining();
 		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS;
@@ -1246,7 +1246,7 @@ public class Planner
 
 		if (soloOneLoadLeft(s, c) && !soloWinsWithEssence(s, c) && s.getFragments() > 0 && s.capacity() > 0)
 		{
-			return craftEssence(s);
+			return craftEssence(s, c);
 		}
 		AltarChoice cellRun = soloCellRun(s, c);
 		if (cellRun != null)
@@ -1323,7 +1323,7 @@ public class Planner
 		{
 			if (craftingUnderway(s))
 			{
-				return craftEssence(s);
+				return craftEssence(s, c);
 			}
 			Instruction mine = openingMine(s, c);
 			if (mine == null)
@@ -1334,7 +1334,7 @@ public class Planner
 			{
 				return mine;
 			}
-			return craftEssence(s);
+			return craftEssence(s, c);
 		}
 		if (s.getFragments() > 0 && s.capacity() == 0)
 		{
@@ -1405,7 +1405,7 @@ public class Planner
 				// An in-progress top-up is interrupted only by the portal or close.
 				if (!missesPortal && !missesClose)
 				{
-					return craftEssence(s);
+					return craftEssence(s, c);
 				}
 				// A trip under way is not turned back for less than a real top-up.
 				int minWorth = craftingUnderway(s) ? 1 : s.getLastStep() == Step.GO_TO_ALTAR ? MIN_TOPUP : 3;
@@ -1424,7 +1424,7 @@ public class Planner
 					int affordable = (int) Math.floor(Math.max(0, close - trip - walkSeconds(s, Target.WORKBENCH, 10) - 3) / 0.6 * s.getCraftPerTick());
 					if (affordable >= minWorth)
 					{
-						return craftSome(s, Math.min(affordable, craftable), "then go", "Rift closes in ~" + close + "s");
+						return craftSome(s, c, Math.min(affordable, craftable), "then go", "Rift closes in ~" + close + "s");
 					}
 					if (essence < MIN_TOPUP)
 					{
@@ -1440,7 +1440,7 @@ public class Planner
 					int affordable = (int) Math.floor(Math.max(0, eta - walkSeconds(s, Target.WORKBENCH, 10) - 3) / 0.6 * s.getCraftPerTick());
 					if (affordable >= minWorth)
 					{
-						return craftSome(s, Math.min(affordable, craftable), "then take the portal", "Portal in ~" + eta + "s");
+						return craftSome(s, c, Math.min(affordable, craftable), "then take the portal", "Portal in ~" + eta + "s");
 					}
 					return portalPrep(s, c, eta);
 				}
@@ -1487,7 +1487,7 @@ public class Planner
 			}
 			if (fragments > 0 && room > 0 && craftSeconds <= portalEta)
 			{
-				return craftEssence(s);
+				return craftEssence(s, c);
 			}
 			return portalPrep(s, c, portalEta);
 		}
@@ -1496,7 +1496,7 @@ public class Planner
 		{
 			if (craftingUnderway(s))
 			{
-				return craftEssence(s);
+				return craftEssence(s, c);
 			}
 			int craftable = Math.min(fragments, room);
 			int craftSeconds = (int) Math.round(craftable / s.getCraftPerTick() * 0.6) + walkSeconds(s, Target.WORKBENCH, 10);
@@ -1521,14 +1521,14 @@ public class Planner
 				{
 					return stayForClose(s, c, close);
 				}
-				return craftSome(s, Math.min(affordable, craftable), "then go", "Rift closes in ~" + close + "s");
+				return craftSome(s, c, Math.min(affordable, craftable), "then go", "Rift closes in ~" + close + "s");
 			}
 			if (massOpeningRun(s, c))
 			{
 				// The opening run mines to its target whatever the altar clock says.
 				if (fragments >= c.getOpeningFragmentTarget())
 				{
-					return craftEssence(s);
+					return craftEssence(s, c);
 				}
 			}
 			else if (!altarsOpen(s) && !s.isAnyPortalThisGame())
@@ -1539,7 +1539,7 @@ public class Planner
 				boolean windowOpen = rot >= 0 && rot <= c.getCraftWindowSeconds() && rot <= craftSeconds + 8;
 				if (fragments >= c.getOpeningFragmentTarget() || (windowOpen && fragments >= c.getMinFragmentsToCraft()))
 				{
-					return craftEssence(s);
+					return craftEssence(s, c);
 				}
 			}
 			else
@@ -1552,7 +1552,7 @@ public class Planner
 					&& legSeconds(s, remaining) + craftOnlySeconds(s, craftable) + trip > s.getSecondsToNextPortal() + slack;
 				if (fragments >= room || (fragments >= c.getMinFragmentsToCraft() && portalTooSoon))
 				{
-					return craftEssence(s);
+					return craftEssence(s, c);
 				}
 			}
 		}
@@ -1575,13 +1575,13 @@ public class Planner
 			}
 			if (fragments >= 5 && affordable < MIN_MINING_LEG && room > 0)
 			{
-				return craftEssence(s);
+				return craftEssence(s, c);
 			}
 			target = opening ? Math.min(target, Math.max(5, fragments + affordable)) : Math.max(5, fragments + affordable);
 		}
 		if (fragments > 0 && room > 0 && (fragments >= target || !miningLegWorthIt(s, target - fragments)))
 		{
-			return craftEssence(s);
+			return craftEssence(s, c);
 		}
 		return mineFragments(s, c, target);
 	}
@@ -1650,7 +1650,7 @@ public class Planner
 		{
 			// A trip under way is not turned back for less than a real top-up.
 			int minWorth = s.getLastStep() == Step.GO_TO_ALTAR ? MIN_TOPUP : 1;
-			return crafted >= minWorth ? craftSome(s, crafted, "then go", "Portal in ~" + eta + "s") : null;
+			return crafted >= minWorth ? craftSome(s, c, crafted, "then go", "Portal in ~" + eta + "s") : null;
 		}
 		Instruction prep = graceResupply(s, eta + 30);
 		return prep != null ? prep : portalPrep(s, c, eta);
@@ -1735,9 +1735,9 @@ public class Planner
 	}
 
 	// Craft part of the load, filling pouches first when the inventory is full.
-	private Instruction craftSome(Snapshot s, int count, String then, String detail)
+	private Instruction craftSome(Snapshot s, PlannerSettings c, int count, String then, String detail)
 	{
-		Instruction craft = craftEssence(s);
+		Instruction craft = craftEssence(s, c);
 		if (craft.getStep() != Step.CRAFT_ESSENCE)
 		{
 			return craft;
@@ -1968,7 +1968,7 @@ public class Planner
 		}
 		if (s.getFragments() > 0 && s.capacity() > 0)
 		{
-			return craftEssence(s);
+			return craftEssence(s, c);
 		}
 		if (s.essenceTotal() > 0)
 		{
@@ -2183,7 +2183,7 @@ public class Planner
 			.target(remains).build();
 	}
 
-	private Instruction craftEssence(Snapshot s)
+	private Instruction craftEssence(Snapshot s, PlannerSettings c)
 	{
 		if (s.getFreeSlots() == 0 && s.pouchSpace() > 0)
 		{
@@ -2191,7 +2191,8 @@ public class Planner
 				.detail("").target(Target.WORKBENCH).items(pouchesWithSpace(s)).build();
 		}
 		int craftable = Math.min(s.getFragments(), s.capacity());
-		if (s.getDepositableRunes() > 0 && s.getFreeSlots() < craftable)
+		// The load that wins a solo game fits as it is, so it is not kept waiting for the pool.
+		if (s.getDepositableRunes() > 0 && s.getFreeSlots() < craftable && !soloOneLoadLeft(s, c))
 		{
 			return depositRunes(s);
 		}
