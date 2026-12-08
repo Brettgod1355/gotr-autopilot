@@ -233,19 +233,30 @@ public class SceneOverlay extends Overlay
 	private void drawSafeToLeave(Graphics2D graphics)
 	{
 		Snapshot s = plugin.getSnapshot();
+		boolean safe = safeToLeave(s);
+		GameObject barrier = plugin.getTracker().getEntranceBarrier();
+		if (barrier != null && (safe || losesPointsByLeaving(s)))
+		{
+			label(graphics, barrier.getLocalLocation(), safe ? "Safe to exit" : "Not safe to exit",
+				safe ? config.highlightColor() : config.urgentColor(), OBJECT_LABEL_HEIGHT);
+		}
+	}
+
+	static boolean safeToLeave(Snapshot s)
+	{
 		// Only while still inside: once through the barrier the question is answered.
 		// Points are credited when the rift closes, so a finished round counts even when the
 		// total message was filtered out of chat.
 		boolean credited = s.isPointsCredited() || s.getPhase() == GamePhase.ENDED;
-		if (!credited || s.getPhase() == GamePhase.ACTIVE || s.getLocation() != Location.TEMPLE)
-		{
-			return;
-		}
-		GameObject barrier = plugin.getTracker().getEntranceBarrier();
-		if (barrier != null)
-		{
-			label(graphics, barrier.getLocalLocation(), "Safe to exit", config.highlightColor(), OBJECT_LABEL_HEIGHT);
-		}
+		return credited && s.getPhase() != GamePhase.ACTIVE && s.getLocation() == Location.TEMPLE;
+	}
+
+	// The energy of a game still on, or whose rift has yet to close, is gone for a player who leaves.
+	static boolean losesPointsByLeaving(Snapshot s)
+	{
+		return s.getLocation() == Location.TEMPLE && !safeToLeave(s)
+			&& (s.getPhase() == GamePhase.ACTIVE || s.getPhase() == GamePhase.CLOSING)
+			&& s.getElementalEnergy() + s.getCatalyticEnergy() > 0;
 	}
 
 	/**
