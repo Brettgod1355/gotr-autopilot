@@ -93,6 +93,9 @@ public class Planner
 	private static final int SOLO_BARRIER_DANGER_PERCENT = 30;
 	/** Solo: the health points a barrier needs to be left for a portal, to take more power, and not to be raised before a second guardian is made. */
 	private static final int SOLO_BARRIER_PORTAL_POINTS = 80;
+	/** The same with two overcharged guardians at this health or better, before the rift burns. */
+	private static final int SOLO_BARRIER_GUARDED_POINTS = 40;
+	private static final int SOLO_GUARDED_PERCENT = 50;
 	private static final int SOLO_BARRIER_FRAIL_POINTS = 45;
 	private static final int SOLO_BARRIER_RAISE_POINTS = 30;
 	/** Solo: this close to the centre tile a lost barrier is rebuilt with the cell in hand, whatever it is. */
@@ -169,7 +172,7 @@ public class Planner
 		}
 		if (s.getLocation() == Location.LOBBY)
 		{
-			return lobby(s);
+			return withPouchWarning(s, lobby(s));
 		}
 		switch (s.getPhase())
 		{
@@ -179,8 +182,20 @@ public class Planner
 			case ENDED:
 				return ended(s, c);
 			default:
-				return preGame(s, c);
+				return withPouchWarning(s, preGame(s, c));
 		}
+	}
+
+	// A pouch that holds less from the middle of a game on costs more than a repair before it.
+	private static Instruction withPouchWarning(Snapshot s, Instruction next)
+	{
+		if (s.getPouchesWearing().isEmpty() || next.getStep() == Step.PRE_REPAIR_POUCHES)
+		{
+			return next;
+		}
+		boolean one = s.getPouchesWearing().size() == 1;
+		String warning = "Your " + names(s.getPouchesWearing()) + (one ? " pouch is" : " pouches are") + " nearly worn: repair " + (one ? "it" : "them") + " before the game if you can";
+		return next.toBuilder().detail(next.getDetail().isEmpty() ? warning : next.getDetail() + " - " + warning).build();
 	}
 
 	// Unknown times count as reachable, and a walk under way is given a little more, as both are rounded to seconds.
@@ -365,7 +380,7 @@ public class Planner
 				.detail("The rift is closing").target(Target.GREAT_GUARDIAN).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
 		}
 		Instruction last = soloLastCell(s, c);
-		return last != null ? last : preGame(s, c);
+		return last != null ? last : withPouchWarning(s, preGame(s, c));
 	}
 
 	/**
@@ -464,7 +479,18 @@ public class Planner
 		{
 			// Solo: the defence first, then the creatures the power brings.
 			Instruction first = solo && s.getChargedCell() != null && !soloCrosses(s) ? cellPlan(s, c) : null;
-			return first != null ? first : powerUp("");
+			if (first != null || !solo)
+			{
+				return first != null ? first : powerUp("");
+			}
+			Instruction after = afterStones(s, c);
+			if (after.getStep() != Step.GO_TO_ALTAR || after.getAltar() == null)
+			{
+				return powerUp("");
+			}
+			// Without the altar it looks like something that can wait, and that one closes meanwhile.
+			return powerUp(after.getAltar().getCellTier().getLabel() + " cell there").toBuilder()
+				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").build();
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
 		if (c.getStrategy() == Strategy.SOLO && pastOpening(s) && soloBarrierUnder(s, c, SOLO_BARRIER_LOW_PERCENT))
@@ -732,7 +758,9 @@ public class Planner
 			// with one about to fall and the cell for it in hand, and for an overcharged cell until
 			// the game is nearly won.
 			// Nearly won, the game may end before the barrier does.
-			if (soloBarrierPoints(s, c) < (s.powerPercent() >= SOLO_NEARLY_WON_PERCENT ? SOLO_BARRIER_FRAIL_POINTS : SOLO_BARRIER_PORTAL_POINTS))
+			int enough = s.powerPercent() >= SOLO_NEARLY_WON_PERCENT ? SOLO_BARRIER_FRAIL_POINTS
+				: soloGuarded(s, c) ? SOLO_BARRIER_GUARDED_POINTS : SOLO_BARRIER_PORTAL_POINTS;
+			if (soloBarrierPoints(s, c) < enough)
 			{
 				return true;
 			}
@@ -747,6 +775,15 @@ public class Planner
 		}
 		AltarChoice run = soloCellRun(s, c);
 		return run != null && run.getAltar().getCellTier() == CellTier.OVERCHARGED;
+	}
+
+	// Solo: before the rift burns, two overcharged guardians in fair health keep the creatures off for a portal visit.
+	private static boolean soloGuarded(Snapshot s, PlannerSettings c)
+	{
+		return !guardianMissing(s, c) && guardiansOf(s, CellTier.OVERCHARGED) >= 2 && s.powerPercent() < RUMBLE_PERCENT
+			&& (s.getGuardianHealth() < 0 || s.getGuardianHealth() >= SOLO_GUARDED_PERCENT)
+			// Far down, the creatures are at the barrier already.
+			&& !soloBarrierUnder(s, c, SOLO_BARRIER_LOW_PERCENT);
 	}
 
 	/**
@@ -1102,12 +1139,16 @@ public class Planner
 		{
 			return false;
 		}
-		int overcharged = guardiansOf(s, CellTier.OVERCHARGED);
+		// A guardian half gone falls soon after the rift burns, so it does not count towards going past
+		// 60%. Nobody on the way to an altar is turned back for what they see of it there.
+		int going = s.powerPercent() < RUMBLE_PERCENT && s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDED_PERCENT
+			&& s.getLastStep() != Step.GO_TO_ALTAR ? 1 : 0;
+		int overcharged = guardiansOf(s, CellTier.OVERCHARGED) - going;
 		if (overcharged >= 1 && barrierRank >= CellTier.OVERCHARGED.getRank() && s.powerPercent() >= SOLO_FINISH_PERCENT && soloShort(s) == 0)
 		{
 			return true;
 		}
-		return overcharged >= 1 && guardiansOf(s, CellTier.STRONG) >= Math.min(2, Math.min(c.getDesiredGuardians(), s.getGuardiansMax()))
+		return overcharged >= 1 && guardiansOf(s, CellTier.STRONG) - going >= Math.min(2, Math.min(c.getDesiredGuardians(), s.getGuardiansMax()))
 			&& barrierRank >= (overcharged >= 2 ? CellTier.STRONG : CellTier.OVERCHARGED).getRank();
 	}
 

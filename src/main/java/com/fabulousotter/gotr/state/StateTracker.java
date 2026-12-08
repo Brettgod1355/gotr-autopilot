@@ -1272,15 +1272,19 @@ public class StateTracker
 		pouchEssence = essence;
 	}
 
+	private int pouchWear(PouchType type)
+	{
+		return type.getDegradationVarp() >= 0 ? client.getVarpValue(type.getDegradationVarp())
+			: type.getDegradationVarbit() >= 0 ? client.getVarbitValue(type.getDegradationVarbit()) : 0;
+	}
+
 	private int pouchCapacity(PouchType type, int runecraftLevel, boolean degraded, int stored)
 	{
 		// The item says whether the pouch is degraded at all; the counter says how far.
 		int stage = 0;
 		if (degraded)
 		{
-			int counter = type.getDegradationVarp() >= 0 ? client.getVarpValue(type.getDegradationVarp())
-				: type.getDegradationVarbit() >= 0 ? client.getVarbitValue(type.getDegradationVarbit()) : 0;
-			stage = Math.max(1, type.stage(counter));
+			stage = Math.max(1, type.stage(pouchWear(type)));
 		}
 		int capacity = type.capacity(runecraftLevel, stage);
 		Integer full = pouchSeenFull.get(type);
@@ -1408,6 +1412,7 @@ public class StateTracker
 		int catalytic = hudTick >= 0 ? hudCatalytic : client.getVarbitValue(VarbitID.GOTR_CATALYTIC_EARNED_THIS_GAME);
 
 		List<PouchState> pouches = new ArrayList<>();
+		List<String> wearing = new ArrayList<>();
 		for (Map.Entry<PouchType, Boolean> entry : pouchesPresent.entrySet())
 		{
 			PouchType type = entry.getKey();
@@ -1419,6 +1424,11 @@ public class StateTracker
 			boolean degraded = entry.getValue();
 			int stored = client.getVarbitValue(type.getVarbitId());
 			pouches.add(new PouchState(type, stored, pouchCapacity(type, rc, degraded, stored), degraded));
+			// At 99 a worn skill cape keeps them from wearing.
+			if (!degraded && client.getRealSkillLevel(Skill.RUNECRAFT) < 99 && type.wearsOutSoon(pouchWear(type)))
+			{
+				wearing.add(type.name().toLowerCase(Locale.ROOT));
+			}
 		}
 
 		// Going by the barriers in view alone, one out of view would seem to be gone.
@@ -1576,6 +1586,7 @@ public class StateTracker
 			.baseRune(baseRune)
 			.baseRuneCount(baseCount)
 			.pouches(pouches)
+			.pouchesWearing(wearing)
 			.bindingNecklaceWorn(bindingNecklaceWorn)
 			.necklaceCharges(client.getVarpValue(VarPlayerID.NECKLACE_OF_BINDING))
 			.magicImbueActive(client.getVarbitValue(VarbitID.MAGIC_IMBUE_ACTIVE) > 0)

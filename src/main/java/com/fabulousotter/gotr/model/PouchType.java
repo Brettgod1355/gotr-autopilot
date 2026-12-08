@@ -70,6 +70,19 @@ public enum PouchType
 	@Getter(AccessLevel.NONE)
 	private final int[] stageThresholds;
 
+	/**
+	 * Whether an intact pouch may start to hold less within the next game. Each essence put in adds
+	 * 1.5 to the counter on average, so this is about ten fills, but never the first half of its life.
+	 */
+	public boolean wearsOutSoon(int counter)
+	{
+		if (stageThresholds.length == 0 || stage(counter) > 0)
+		{
+			return false;
+		}
+		return stageThresholds[0] - counter <= Math.min(stageThresholds[0] / 2, stageCapacities[0] * 15);
+	}
+
 	/** The degradation step for a counter value, 0 being intact. */
 	public int stage(int counter)
 	{

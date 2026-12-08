@@ -132,6 +132,9 @@ public class Snapshot
 	int baseRuneCount;
 	@Builder.Default
 	List<PouchState> pouches = ImmutableList.of();
+	// Pouches that may start to hold less during the next game, by lower-case name ("medium").
+	@Builder.Default
+	List<String> pouchesWearing = ImmutableList.of();
 
 	boolean bindingNecklaceWorn;
 	int necklaceCharges;
