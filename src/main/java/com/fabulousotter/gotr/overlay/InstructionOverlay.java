@@ -51,6 +51,8 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 public class InstructionOverlay extends OverlayPanel
 {
 	private static final Color INFO = new Color(200, 200, 200);
+	// The step to come, apart from the one to do now and its details.
+	private static final Color NEXT = new Color(110, 200, 255);
 	private static final Color NORMAL = new Color(120, 255, 200);
 	private static final Color HIGH = new Color(255, 120, 120);
 	private static final int LOW_BARRIER_PERCENT = 35;
@@ -110,7 +112,7 @@ public class InstructionOverlay extends OverlayPanel
 		{
 			String headline = then.getHeadline();
 			panelComponent.getChildren().add(LineComponent.builder()
-				.left("Then: " + headline.substring(0, 1).toLowerCase() + headline.substring(1)).leftColor(INFO).leftFont(small).build());
+				.left("Next: " + headline.substring(0, 1).toLowerCase() + headline.substring(1)).leftColor(NEXT).leftFont(small).build());
 		}
 		if (config.showTimers())
 		{
