@@ -150,6 +150,11 @@ public class Planner
 	private static final int MIN_PRE_PORTAL_TRIP = 15;
 	/** Shortest stint at the parts worth walking over for while the altars are closed. */
 	private static final int MIN_PARTS_STINT_SECONDS = 10;
+	// The least mining worth the walk to the parts before a portal opens.
+	private static final int MIN_PORTAL_STINT_SECONDS = 3;
+	// Mass, after the opening: with this many fragments, or any this close to a portal, no new run for more is begun.
+	private static final int MIN_LOAD_IN_HAND = 20;
+	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 40;
 	/** Seconds before the game starts at which the plan moves to the remains regardless of cells. */
 	private static final int POSITION_SECONDS = 10;
 	/** Portal cadence and the time one costs: the walk in, the 30 s inside and the altar trip for the essence. */
@@ -1604,7 +1609,8 @@ public class Planner
 			}
 			boolean weak = choice.getAltar().getCellTier() == CellTier.WEAK && choice.getCombination() == null;
 			int rot = s.getAltarSecondsRemaining();
-			if (weak && !choice.isViaTalisman() && rot >= 0 && rot <= c.getWeakAltarWaitSeconds())
+			// A walk to it under way goes on: turning round on it gains nothing.
+			if (weak && !choice.isViaTalisman() && rot >= 0 && rot <= c.getWeakAltarWaitSeconds() && s.getLastStep() != Step.GO_TO_ALTAR)
 			{
 				return weakAltarWait(s, choice, rot);
 			}
@@ -1701,7 +1707,13 @@ public class Planner
 				int slack = s.getLastStep() == Step.MINE_FRAGMENTS ? 5 : 0;
 				boolean portalTooSoon = s.getSecondsToNextPortal() >= 0
 					&& legSeconds(s, remaining) + craftOnlySeconds(s, craftable) + trip > s.getSecondsToNextPortal() + slack;
-				if (fragments >= room || (fragments >= c.getMinFragmentsToCraft() && portalTooSoon))
+				// What is in hand is crafted first: a walk back to the remains for the rest of a load is mostly
+				// cut short by the next portal, and any amount is worth crafting in the last seconds before one.
+				// A run under way is finished.
+				boolean beforePortal = s.getSecondsToNextPortal() >= 0 && s.getSecondsToNextPortal() <= CRAFT_BEFORE_PORTAL_SECONDS;
+				boolean enoughInHand = fragments >= MIN_LOAD_IN_HAND && s.getLastStep() != Step.MINE_FRAGMENTS;
+				if (fragments >= room || enoughInHand || beforePortal
+					|| (fragments >= c.getMinFragmentsToCraft() && portalTooSoon))
 				{
 					return craftEssence(s, c);
 				}
@@ -1890,14 +1902,21 @@ public class Planner
 
 	private Instruction portalPrep(Snapshot s, PlannerSettings c, int portalEta)
 	{
-		if (portalEta <= c.getPortalWarningSeconds())
+		// The portal is at most a few seconds further from the parts, so mining goes on until it opens.
+		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS && s.getLastTarget() == Target.GUARDIAN_REMAINS_ENTRANCE;
+		if (!mining && portalEta <= walkSeconds(s, Target.GUARDIAN_REMAINS_ENTRANCE, 10) + MIN_PORTAL_STINT_SECONDS)
 		{
-			return Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Portal opens in ~" + portalEta + "s")
-				.detail("Stay by the Great Guardian").urgency(Urgency.INFO).build();
+			return waitForPortal(portalEta);
 		}
 		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine the guardian parts by the entrance")
-			.detail("Portal in ~" + portalEta + "s")
+			.detail(portalEta > 0 ? "Portal in ~" + portalEta + "s" : "The portal opens any moment")
 			.target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
+	}
+
+	private static Instruction waitForPortal(int eta)
+	{
+		return Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Portal opens in ~" + eta + "s")
+			.detail("Stay by the Great Guardian").target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
 	}
 
 	// Craft part of the load, filling pouches first when the inventory is full.
@@ -2066,7 +2085,7 @@ public class Planner
 		boolean solo = c.getStrategy() == Strategy.SOLO;
 		boolean weak = choice.getAltar().getCellTier() == CellTier.WEAK && (solo || choice.getCombination() == null);
 		int rot = s.getAltarSecondsRemaining();
-		if (weak && !choice.isViaTalisman() && rot >= 0 && (solo ? soloWaitsOutWeak(s, c) : rot <= c.getWeakAltarWaitSeconds()))
+		if (weak && !choice.isViaTalisman() && rot >= 0 && (solo ? soloWaitsOutWeak(s, c) : rot <= c.getWeakAltarWaitSeconds() && s.getLastStep() != Step.GO_TO_ALTAR))
 		{
 			return weakAltarWait(s, choice, rot);
 		}
@@ -2143,8 +2162,7 @@ public class Planner
 		int eta = s.getSecondsToNextPortal();
 		if (eta >= 0)
 		{
-			return Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Portal opens in ~" + eta + "s")
-				.detail("Stay by the Great Guardian").urgency(Urgency.INFO).build();
+			return waitForPortal(eta);
 		}
 		return Instruction.builder().step(Step.IDLE_DEFEND).headline("Nothing left to craft")
 			.detail("Keep barriers and guardians up").urgency(Urgency.INFO).build();
@@ -2377,8 +2395,7 @@ public class Planner
 		{
 			return null;
 		}
-		return Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Portal opens in ~" + eta + "s")
-			.detail("").urgency(Urgency.INFO).build();
+		return portalPrep(s, c, eta);
 	}
 
 	private boolean shouldHoldStones(Snapshot s, PlannerSettings c)
