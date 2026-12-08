@@ -139,6 +139,7 @@ public class SceneOverlay extends Overlay
 				if (config.showTargetLabel())
 				{
 					label(graphics, object.getLocalLocation(), instruction.getHeadline(), color, height);
+					labelBelow(graphics, object.getLocalLocation(), instruction.getHow(), color, height);
 				}
 			}
 			return null;
@@ -375,6 +376,16 @@ public class SceneOverlay extends Overlay
 		double dx = apx - t * abx;
 		double dy = apy - t * aby;
 		return Math.sqrt(dx * dx + dy * dy);
+	}
+
+	// A second line for the label at the same place and height.
+	private void labelBelow(Graphics2D graphics, @Nullable LocalPoint at, String text, Color color, int height)
+	{
+		Point p = at == null || text.isEmpty() ? null : Perspective.getCanvasTextLocation(client, graphics, at, text, height);
+		if (p != null)
+		{
+			OverlayUtil.renderTextLocation(graphics, new Point(p.getX(), p.getY() + graphics.getFontMetrics().getHeight()), text, color);
+		}
 	}
 
 	private void label(Graphics2D graphics, @Nullable LocalPoint at, String text, Color color, int height)

@@ -51,6 +51,12 @@ public class Instruction
 	// Items to hold on to for now, whatever the step.
 	@Builder.Default
 	Set<Integer> keep = ImmutableSet.of();
+	// Items whose inventory slots are to be locked.
+	@Builder.Default
+	Set<Integer> lock = ImmutableSet.of();
+	// What to click, below the headline at the target, when that is not plain from the headline.
+	@Builder.Default
+	String how = "";
 	// Where to stand for the step, when it matters.
 	@Nullable
 	WorldPoint standAt;

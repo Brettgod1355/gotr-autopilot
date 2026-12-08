@@ -198,7 +198,8 @@ public class Planner
 			// Outside there is time for it, and the bank chest is at hand.
 			return Instruction.builder().step(Step.LOCK_RUNES).headline("Lock your " + names(s.getRunesToLock().values()) + " runes at the bank")
 				.detail("Open the bank chest - Then right-click the runes in your inventory and choose Lock-slot")
-				.target(Target.BANK_CHEST).keep(s.getRunesToLock().keySet()).build();
+				.how("Open the bank, then right-click the runes")
+				.target(Target.BANK_CHEST).lock(s.getRunesToLock().keySet()).build();
 		}
 		String detail;
 		switch (s.getPhase())
@@ -1687,7 +1688,8 @@ public class Planner
 			return Instruction.builder().step(Step.DEPOSIT_RUNES)
 				.headline("Lock your " + names(s.getRunesToLock().values()) + " runes" + (s.getDepositableRunes() > 0 ? ", then deposit the rest" : ""))
 				.detail("Right-click the pool and choose Deposit-items - Then right-click the runes and choose Lock-slot")
-				.target(Target.DEPOSIT_POOL).keep(s.getRunesToLock().keySet()).build();
+				.how("Right-click the pool and choose Deposit-items")
+				.target(Target.DEPOSIT_POOL).lock(s.getRunesToLock().keySet()).build();
 		}
 		return Instruction.builder().step(Step.DEPOSIT_RUNES).headline("Deposit your runes")
 			.detail(depositDetail(s))

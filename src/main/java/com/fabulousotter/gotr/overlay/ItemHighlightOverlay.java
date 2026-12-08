@@ -35,13 +35,17 @@ import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Stroke;
+import javax.annotation.Nullable;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Point;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetItem;
+import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.ui.overlay.OverlayUtil;
 import net.runelite.client.ui.overlay.WidgetItemOverlay;
 
@@ -51,6 +55,8 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 	private static final String DROP_LABEL = "DROP";
 	private static final String KEEP_LABEL = "KEEP";
 	private static final String LOCK_LABEL = "LOCK";
+	private static final String LOCK_HOW = "Right-click: Lock-slot";
+	private static final Color LOCK_HOW_BACKGROUND = new Color(0, 0, 0, 190);
 
 	private final Client client;
 	private final GotrAutopilotPlugin plugin;
@@ -74,7 +80,8 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 	{
 		Instruction instruction = plugin.getInstruction();
 		boolean keep = instruction.getKeep().contains(itemId);
-		if (!keep && !instruction.getItems().contains(itemId))
+		boolean lock = instruction.getLock().contains(itemId);
+		if (!keep && !lock && !instruction.getItems().contains(itemId))
 		{
 			return;
 		}
@@ -83,9 +90,19 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		{
 			return;
 		}
+		if (lock)
+		{
+			warn(graphics, bounds, LOCK_LABEL);
+			// Once, by the first of them.
+			if (itemId == instruction.getLock().iterator().next())
+			{
+				lockHow(graphics, bounds, item.getWidget());
+			}
+			return;
+		}
 		if (keep)
 		{
-			warn(graphics, bounds, plugin.getSnapshot().getRunesToLock().containsKey(itemId) ? LOCK_LABEL : KEEP_LABEL);
+			warn(graphics, bounds, KEEP_LABEL);
 			return;
 		}
 		if (instruction.getStep() == Step.DROP_ESSENCE)
@@ -100,6 +117,30 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		}
 		Color color = instruction.getUrgency() == Urgency.HIGH ? config.urgentColor() : config.highlightColor();
 		outline(graphics, bounds, color);
+	}
+
+	// Slots can be locked only beside an open bank or on the pool's deposit screen.
+	private static void lockHow(Graphics2D graphics, Rectangle bounds, @Nullable Widget slot)
+	{
+		int group = slot == null ? -1 : WidgetUtil.componentToInterface(slot.getId());
+		Widget inventory = group == InterfaceID.BANKSIDE || group == InterfaceID.BANK_DEPOSITBOX ? slot.getParent() : null;
+		if (inventory == null || inventory.getBounds() == null)
+		{
+			return;
+		}
+		FontMetrics metrics = graphics.getFontMetrics();
+		Rectangle text = beside(bounds, inventory.getBounds(), metrics.stringWidth(LOCK_HOW) + 4, metrics.getHeight() + 2);
+		graphics.setColor(LOCK_HOW_BACKGROUND);
+		graphics.fill(text);
+		OverlayUtil.renderTextLocation(graphics, new Point(text.x + 2, text.y + metrics.getAscent() + 1), LOCK_HOW, Color.WHITE);
+	}
+
+	// Below the slot, or above it in the last row, and never past the sides of the inventory.
+	static Rectangle beside(Rectangle slot, Rectangle inventory, int width, int height)
+	{
+		int x = Math.max(inventory.x, Math.min(slot.x, inventory.x + inventory.width - width));
+		int below = slot.y + slot.height + 2;
+		return new Rectangle(x, below + height <= inventory.y + inventory.height ? below : slot.y - height - 2, width, height);
 	}
 
 	private static void warn(Graphics2D graphics, Rectangle bounds, String label)
