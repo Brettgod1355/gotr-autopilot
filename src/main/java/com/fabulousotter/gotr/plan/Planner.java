@@ -33,8 +33,10 @@ import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.PouchState;
 import com.fabulousotter.gotr.state.Snapshot;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -144,15 +146,17 @@ public class Planner
 	/** Portal cadence and the time one costs: the walk in, the 30 s inside and the altar trip for the essence. */
 	private static final int PORTAL_INTERVAL_SECONDS = 140;
 	private static final int PORTAL_VISIT_SECONDS = 40;
+	/** Seconds before the game starts under which runes are no longer locked just for later. */
+	private static final int LOCK_RUNES_SECONDS = 40;
 	private static final String NO_CHISEL = "no chisel to make a guardian";
 	private static final String KEEP_WEAK = "Never recharge it: the 60% explosion then does it little harm";
 
 	public Instruction plan(Snapshot s, PlannerSettings c)
 	{
-		if (!c.isDepositRunes() && s.getDepositableRunes() > 0)
+		if (!c.isDepositRunes() && (s.getDepositableRunes() > 0 || !s.getRunesToLock().isEmpty()))
 		{
 			// The runes stay where they are and simply take their inventory slots.
-			s = s.toBuilder().depositableRunes(0).build();
+			s = s.toBuilder().depositableRunes(0).runesToLock(ImmutableMap.of()).build();
 		}
 		if (s.isPortalOpen() && s.getLocation() == Location.TEMPLE && !portalReachable(s))
 		{
@@ -232,7 +236,9 @@ public class Planner
 			return Instruction.builder().step(Step.ENTER_PORTAL).headline("Enter the portal and wait inside" + direction(s))
 				.detail("Wait inside for the next game").target(Target.PORTAL).urgency(Urgency.HIGH).build();
 		}
-		if (s.getDepositableRunes() > 0)
+		// With nothing to deposit yet, runes to keep are locked while there is time, for the deposits to come.
+		boolean timeToLock = t < 0 || t >= (s.getLastStep() == Step.DEPOSIT_RUNES ? LOCK_RUNES_SECONDS / 2 : LOCK_RUNES_SECONDS);
+		if (s.getDepositableRunes() > 0 || (!s.getRunesToLock().isEmpty() && timeToLock))
 		{
 			return depositRunes(s);
 		}
@@ -1188,10 +1194,10 @@ public class Planner
 			return Instruction.builder().step(Step.POWER_UP).headline("Hand in your stones, then enter the portal")
 				.detail("").target(Target.GREAT_GUARDIAN).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
 		}
-		if (s.getDepositableRunes() > 0 && errandFits(s, Target.DEPOSIT_POOL, 10, 2, left))
+		// Not with a slot to lock first: there is time for that after the portal.
+		if (s.getDepositableRunes() > 0 && s.getRunesToLock().isEmpty() && errandFits(s, Target.DEPOSIT_POOL, 10, 2, left))
 		{
-			return Instruction.builder().step(Step.DEPOSIT_RUNES).headline("Deposit your runes, then enter the portal")
-				.detail(lockReminder(s)).target(Target.DEPOSIT_POOL).urgency(Urgency.HIGH).build();
+			return depositRunes(s).toBuilder().headline("Deposit your runes, then enter the portal").urgency(Urgency.HIGH).build();
 		}
 		// Once the portal is open it comes first, and cells are fetched only when none are left,
 		// as during a round. Until it opens, the wait is spent topping them up.
@@ -1664,22 +1670,36 @@ public class Planner
 
 	private static Instruction depositRunes(Snapshot s)
 	{
+		if (!s.getRunesToLock().isEmpty())
+		{
+			return Instruction.builder().step(Step.DEPOSIT_RUNES)
+				.headline("Lock your " + names(s.getRunesToLock().values()) + " runes" + (s.getDepositableRunes() > 0 ? ", then deposit the rest" : ""))
+				.detail("Right-click the pool and choose Deposit-items - Then right-click the runes and choose Lock-slot")
+				.target(Target.DEPOSIT_POOL).keep(s.getRunesToLock().keySet()).build();
+		}
 		return Instruction.builder().step(Step.DEPOSIT_RUNES).headline("Deposit your runes")
-			.detail(lockReminder(s))
+			.detail(depositDetail(s))
 			.target(Target.DEPOSIT_POOL).build();
 	}
 
-	// The pool takes every rune whose slot is not locked, the combination base rune included,
-	// so say to lock it unless the settings list it as locked already.
-	private static String lockReminder(Snapshot s)
+	// The pool takes every rune whose slot is not locked, the combination base rune included.
+	private static String depositDetail(Snapshot s)
 	{
-		if (s.getBaseRuneCount() <= 0)
+		String base = s.getBaseRuneCount() <= 0 ? "" : s.getBaseRune().getLabel().toLowerCase();
+		if (!base.isEmpty() && !s.getLockedRunes().contains(base))
 		{
-			return "";
+			return "To keep your " + base + " runes, lock their slot first - The pool takes every unlocked rune";
 		}
-		String base = s.getBaseRune().getLabel().toLowerCase();
-		return s.getKeptRunes().contains(base) ? ""
-			: "To keep your " + base + " runes, lock their slot first - The pool takes every unlocked rune";
+		return s.getLockedRunes().isEmpty() || s.getRunesToDeposit().isEmpty() ? ""
+			: "Your " + names(s.getRunesToDeposit()) + " runes are not locked";
+	}
+
+	// "air", "air and law", "air, law and astral".
+	private static String names(Collection<String> runes)
+	{
+		List<String> all = new ArrayList<>(runes);
+		String last = all.remove(all.size() - 1);
+		return all.isEmpty() ? last : String.join(", ", all) + " and " + last;
 	}
 
 	private static Set<Integer> degradedPouches(Snapshot s)

@@ -213,8 +213,9 @@ public interface GotrAutopilotConfig extends Config
 		name = "Deposit runes",
 		description = "Send you to the deposit pool, which banks your runes,<br>"
 			+ "to free inventory space. The pool takes every rune unless<br>"
-			+ "you lock its slot in the game. Leave off to keep all your<br>"
-			+ "runes, or if you cannot bank (Ultimate Ironman)",
+			+ "you lock its slot in the game, and you are not sent there<br>"
+			+ "for locked ones. Leave off to keep all your runes, or if you<br>"
+			+ "cannot bank (Ultimate Ironman)",
 		section = strategySection,
 		position = 9
 	)
@@ -225,13 +226,11 @@ public interface GotrAutopilotConfig extends Config
 
 	@ConfigItem(
 		keyName = "keepRunes",
-		name = "Runes in locked slots",
-		description = "Runes whose slots you have locked, separated by commas<br>"
-			+ "(for example: air, law, astral), so you are not sent to<br>"
-			+ "deposit them. This does not lock them for you, and the pool<br>"
-			+ "takes any rune that is not locked. To lock one, right-click<br>"
-			+ "the pool, choose Deposit items, then right-click the rune<br>"
-			+ "and choose Lock-slot",
+		name = "Keep these runes (slot lock)",
+		description = "Runes to keep when you deposit, separated by commas (for<br>"
+			+ "example: air, law, astral). You are told to lock their slots<br>"
+			+ "before the pool can take them, as the plugin cannot do that<br>"
+			+ "for you. Runes already in locked slots need not be listed",
 		section = strategySection,
 		position = 10
 	)

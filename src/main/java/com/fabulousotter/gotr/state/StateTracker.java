@@ -82,7 +82,6 @@ import net.runelite.api.gameval.NpcID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
-import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.GroundObject;
 import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
@@ -290,7 +289,9 @@ public class StateTracker
 	private int freeSlots = INVENTORY_SIZE;
 	private final Set<Altar> talismans = new HashSet<>();
 	private final Set<Altar> combinationTalismans = new HashSet<>();
-	private final Map<Integer, Integer> runeStacks = new HashMap<>();
+	private final Map<Integer, Integer> runeStacks = new LinkedHashMap<>();
+	// The inventory slots of each rune, a bit per slot as in the game's own list of locked ones.
+	private final Map<Integer, Integer> runeSlots = new HashMap<>();
 	// Lower-case rune names without the " rune", matched against the runes to keep.
 	private final Map<Integer, String> runeNames = new HashMap<>();
 	private String keepRunesSetting;
@@ -984,6 +985,7 @@ public class StateTracker
 		talismans.clear();
 		combinationTalismans.clear();
 		runeStacks.clear();
+		runeSlots.clear();
 		runeNames.clear();
 		pouchesPresent.clear();
 		int used = 0;
@@ -992,10 +994,10 @@ public class StateTracker
 			freeSlots = INVENTORY_SIZE;
 			return;
 		}
-		for (Item item : items)
+		for (int slot = 0; slot < items.length; slot++)
 		{
-			int id = item.getId();
-			int qty = item.getQuantity();
+			int id = items[slot].getId();
+			int qty = items[slot].getQuantity();
 			if (id <= 0 || qty <= 0)
 			{
 				continue;
@@ -1064,6 +1066,7 @@ public class StateTracker
 			if (rune != null || combination != null)
 			{
 				runeStacks.merge(id, qty, Integer::sum);
+				runeSlots.merge(id, 1 << slot, (a, b) -> a | b);
 				runeNames.put(id, (rune != null ? rune.getLabel() : combination.getLabel()).toLowerCase(Locale.ROOT));
 				continue;
 			}
@@ -1071,6 +1074,7 @@ public class StateTracker
 			if (name.endsWith(" rune"))
 			{
 				runeStacks.merge(id, qty, Integer::sum);
+				runeSlots.merge(id, 1 << slot, (a, b) -> a | b);
 				runeNames.put(id, name.substring(0, name.length() - " rune".length()));
 			}
 			else if (name.contains("pickaxe"))
@@ -1471,30 +1475,33 @@ public class StateTracker
 			templeGuardianPoints = guardianPoints;
 		}
 
-		int depositable = 0;
+		List<String> depositable = new ArrayList<>();
 		int baseCount = 0;
 		Altar baseRune = baseRuneCarried();
 		Set<String> keep = runesToKeep();
-		List<String> kept = new ArrayList<>();
+		List<String> locked = new ArrayList<>();
+		ImmutableMap.Builder<Integer, String> toLock = ImmutableMap.builder();
+		int lockedSlots = client.getVarpValue(VarPlayerID.BANK_LOCKED_SLOTS);
 		for (Map.Entry<Integer, Integer> stack : runeStacks.entrySet())
 		{
 			String name = runeNames.get(stack.getKey());
 			// With combination runes turned off the base runes are runes like any other.
-			if (config.combinationRunes() && baseRune != null && stack.getKey() == baseRune.getRuneItemId())
+			boolean base = config.combinationRunes() && baseRune != null && stack.getKey() == baseRune.getRuneItemId();
+			if (base)
 			{
 				baseCount = stack.getValue();
-				if (keep.contains(name))
-				{
-					kept.add(name);
-				}
+			}
+			if ((runeSlots.get(stack.getKey()) & ~lockedSlots) == 0)
+			{
+				locked.add(name);
 			}
 			else if (keep.contains(name))
 			{
-				kept.add(name);
+				toLock.put(stack.getKey(), name);
 			}
-			else
+			else if (!base)
 			{
-				depositable++;
+				depositable.add(name);
 			}
 		}
 
@@ -1561,8 +1568,10 @@ public class StateTracker
 			.freeSlots(freeSlots)
 			.talismans(ImmutableSet.copyOf(talismans))
 			.combinationTalismans(ImmutableSet.copyOf(combinationTalismans))
-			.depositableRunes(depositable)
-			.keptRunes(kept)
+			.depositableRunes(depositable.size())
+			.runesToDeposit(depositable)
+			.lockedRunes(locked)
+			.runesToLock(toLock.build())
 			.baseRune(baseRune)
 			.baseRuneCount(baseCount)
 			.pouches(pouches)
@@ -1602,7 +1611,7 @@ public class StateTracker
 		return portal;
 	}
 
-	// The runes listed as locked, as lower-case names without " rune", parsed when the setting changes.
+	// The runes listed to keep, as lower-case names without " rune", parsed when the setting changes.
 	private Set<String> runesToKeep()
 	{
 		String setting = config.keepRunes();

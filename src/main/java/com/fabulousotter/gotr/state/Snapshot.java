@@ -118,9 +118,15 @@ public class Snapshot
 	@Builder.Default
 	Set<Altar> combinationTalismans = ImmutableSet.of();
 	int depositableRunes;
-	// Runes carried that the settings say are in locked slots, by lower-case name ("earth", "astral").
+	// The same runes by lower-case name ("earth", "astral").
 	@Builder.Default
-	List<String> keptRunes = ImmutableList.of();
+	List<String> runesToDeposit = ImmutableList.of();
+	// Runes carried whose inventory slots are locked in the game, by name: the deposit pool leaves them.
+	@Builder.Default
+	List<String> lockedRunes = ImmutableList.of();
+	// Runes carried that the settings say to keep, whose slots are not locked yet: name by item id.
+	@Builder.Default
+	Map<Integer, String> runesToLock = ImmutableMap.of();
 	@Nullable
 	Altar baseRune;
 	int baseRuneCount;
