@@ -236,7 +236,7 @@ public class SceneOverlay extends Overlay
 		Snapshot s = plugin.getSnapshot();
 		boolean safe = safeToLeave(s);
 		GameObject barrier = plugin.getTracker().getEntranceBarrier();
-		if (barrier != null && (safe || losesPointsByLeaving(s)))
+		if (barrier != null && (safe || (config.warnNotSafeToExit() && losesPointsByLeaving(s))))
 		{
 			label(graphics, barrier.getLocalLocation(), safe ? "Safe to exit" : "Not safe to exit",
 				safe ? config.highlightColor() : config.urgentColor(), OBJECT_LABEL_HEIGHT);
