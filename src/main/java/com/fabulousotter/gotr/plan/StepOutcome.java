@@ -28,6 +28,7 @@ import com.fabulousotter.gotr.model.Alignment;
 import com.fabulousotter.gotr.model.Altar;
 import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.state.BarrierState;
+import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.PouchState;
 import com.fabulousotter.gotr.state.Snapshot;
@@ -63,7 +64,8 @@ final class StepOutcome
 			case LEAVE_ALTAR:
 				return s.getAltarRoom() == null ? null : outOfAltar(s, now.getStep() == Step.CRAFT_RUNES, after);
 			case POWER_UP:
-				return after.power(Math.min(s.getMaxPower(), s.getPower() + s.stonesTotal())).elementalStones(0).catalyticStones(0)
+				boolean won = s.getMaxPower() > 0 && s.getPower() + s.stonesTotal() >= s.getMaxPower();
+				return after.phase(won ? GamePhase.CLOSING : s.getPhase()).power(Math.min(s.getMaxPower(), s.getPower() + s.stonesTotal())).elementalStones(0).catalyticStones(0)
 					.polyElementalStones(0).polyCatalyticStones(0).freeSlots(s.getFreeSlots() + 1).build();
 			case PRE_TAKE_CELLS:
 				return after.unchargedCells(10).build();
