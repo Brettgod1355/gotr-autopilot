@@ -50,6 +50,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 	private static final Stroke STROKE = new BasicStroke(2f);
 	private static final String DROP_LABEL = "DROP";
 	private static final String KEEP_LABEL = "KEEP";
+	private static final String LOCK_LABEL = "LOCK";
 
 	private final Client client;
 	private final GotrAutopilotPlugin plugin;
@@ -84,7 +85,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		}
 		if (keep)
 		{
-			warn(graphics, bounds, KEEP_LABEL);
+			warn(graphics, bounds, plugin.getSnapshot().getRunesToLock().containsKey(itemId) ? LOCK_LABEL : KEEP_LABEL);
 			return;
 		}
 		if (instruction.getStep() == Step.DROP_ESSENCE)

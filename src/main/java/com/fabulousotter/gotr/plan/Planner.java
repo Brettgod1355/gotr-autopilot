@@ -193,6 +193,13 @@ public class Planner
 
 	private Instruction lobby(Snapshot s)
 	{
+		if (!s.getRunesToLock().isEmpty())
+		{
+			// Outside there is time for it, and the bank chest is at hand.
+			return Instruction.builder().step(Step.LOCK_RUNES).headline("Lock your " + names(s.getRunesToLock().values()) + " runes at the bank")
+				.detail("Open the bank chest - Then right-click the runes in your inventory and choose Lock-slot")
+				.target(Target.BANK_CHEST).keep(s.getRunesToLock().keySet()).build();
+		}
 		String detail;
 		switch (s.getPhase())
 		{
@@ -206,6 +213,11 @@ public class Planner
 			default:
 				detail = "";
 				break;
+		}
+		if (s.getDepositableRunes() > 0 && !s.getRunesToDeposit().isEmpty())
+		{
+			String unlocked = "Your " + names(s.getRunesToDeposit()) + " runes are not locked: the deposit pool will take them";
+			detail = detail.isEmpty() ? unlocked : detail + " - " + unlocked;
 		}
 		return Instruction.builder().step(Step.IDLE_LOBBY).headline("Waiting for the next game")
 			.detail(detail).urgency(Urgency.INFO).build();

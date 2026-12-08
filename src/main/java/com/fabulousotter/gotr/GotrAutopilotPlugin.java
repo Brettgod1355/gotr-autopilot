@@ -1077,6 +1077,8 @@ public class GotrAutopilotPlugin extends Plugin
 				return tracker.getLandmarks().get(ObjectID.GOTR_WORKBENCH);
 			case DEPOSIT_POOL:
 				return tracker.getLandmarks().get(ObjectID.GOTR_DEPOSITCHEST);
+			case BANK_CHEST:
+				return tracker.getLandmarks().get(ObjectID.GOTR_BANKCHEST);
 			case UNCHARGED_CELL_TABLE:
 				return tracker.getLandmarks().get(ObjectID.GOTR_UNCHARGED_CELLS);
 			case WEAK_CELL_TABLE:

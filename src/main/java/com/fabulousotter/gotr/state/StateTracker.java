@@ -155,6 +155,7 @@ public class StateTracker
 	private static final Set<Integer> LANDMARK_OBJECTS = ImmutableSet.of(
 		ObjectID.GOTR_WORKBENCH,
 		ObjectID.GOTR_DEPOSITCHEST,
+		ObjectID.GOTR_BANKCHEST,
 		ObjectID.GOTR_UNCHARGED_CELLS,
 		ObjectID.GOTR_WEAK_CELLS,
 		ObjectID.GOTR_GUARDIAN_SPAWN_EAST,

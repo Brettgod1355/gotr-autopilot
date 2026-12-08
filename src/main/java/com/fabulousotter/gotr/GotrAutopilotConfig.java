@@ -228,9 +228,10 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "keepRunes",
 		name = "Keep these runes (slot lock)",
 		description = "Runes to keep when you deposit, separated by commas (for<br>"
-			+ "example: air, law, astral). You are told to lock their slots<br>"
-			+ "before the pool can take them, as the plugin cannot do that<br>"
-			+ "for you. Runes already in locked slots need not be listed",
+			+ "example: air, law, astral). With Deposit runes on you are told<br>"
+			+ "to lock their slots, at the bank chest outside or at the pool,<br>"
+			+ "as the plugin cannot do that for you. Runes already in locked<br>"
+			+ "slots need not be listed",
 		section = strategySection,
 		position = 10
 	)
