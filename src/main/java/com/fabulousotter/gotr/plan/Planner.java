@@ -134,6 +134,8 @@ public class Planner
 	/** The first portal opens 160 s into the game and closes within half a minute. */
 	private static final int FIRST_PORTAL_OVER_SECONDS = 200;
 	private static final int CRITICAL_PERCENT = 25;
+	/** How many tiles a cell is carried further for each energy it gives more there, of both types. */
+	private static final int TILES_PER_CELL_ENERGY = 3;
 	private static final int MIN_TRIP_ESSENCE = 10;
 	// Hysteresis prevents close-time jitter from alternating mine and craft instructions.
 	private static final int MIN_MINING_LEG = 8;
@@ -2622,8 +2624,10 @@ public class Planner
 	}
 
 	/**
-	 * The nearest barrier that is not overcharged or is at 70% or less, and with none in need the
-	 * nearest of all. One about to break comes first wherever it is, the nearest of them if several.
+	 * The barrier with the shortest walk, on to the workbench as well when there is no essence to
+	 * take to an altar: a recharge gives the same energy at each of them. One the cell strengthens
+	 * gives more, and is worth some tiles further. One about to break comes first wherever it is,
+	 * the nearest of them if several.
 	 */
 	@Nullable
 	private static BarrierState closestBarrierToTend(Snapshot s)
@@ -2634,9 +2638,15 @@ public class Planner
 		for (BarrierState barrier : s.getBarriers())
 		{
 			int hp = barrier.getHealthPercent();
-			int need = hp >= 0 && hp < CRITICAL_PERCENT ? 2
-				: barrier.getTier() != CellTier.OVERCHARGED || (hp >= 0 && hp <= 70) ? 1 : 0;
-			int distance = s.getPlayerLocation() == null ? 0 : barrier.getLocation().distanceTo2D(s.getPlayerLocation());
+			int need = hp >= 0 && hp < CRITICAL_PERCENT ? 1 : 0;
+			int straight = s.getPlayerLocation() == null ? 0 : barrier.getLocation().distanceTo2D(s.getPlayerLocation());
+			int distance = s.getBarrierTicks().getOrDefault(barrier.getLocation(), straight)
+				+ (s.essenceTotal() == 0 ? s.getBarrierReturnTicks().getOrDefault(barrier.getLocation(), 0) : 0);
+			CellTier cell = s.getChargedCell();
+			if (cell != null && barrier.getTier().getRank() < cell.getRank())
+			{
+				distance -= TILES_PER_CELL_ENERGY * (cell.getStrengthenEnergy() - cell.getRechargeEnergy());
+			}
 			if (need > bestNeed || (need == bestNeed && distance < bestDistance))
 			{
 				best = barrier;

@@ -272,15 +272,16 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "barrierPriority",
 		name = "Barrier to tend",
 		description = "Lowest health: the barrier that needs your cell the most.<br>"
-			+ "Closest: the nearest one that needs work, unless another<br>"
-			+ "is about to break. Not used by Solo, which keeps to its<br>"
-			+ "one barrier in the middle",
+			+ "Closest: the one with the shortest walk, there and on to the<br>"
+			+ "workbench, unless another is about to break or your cell can<br>"
+			+ "strengthen one a little further on. Not used by Solo, which<br>"
+			+ "keeps to its one barrier in the middle",
 		section = strategySection,
 		position = 13
 	)
 	default BarrierPriority barrierPriority()
 	{
-		return BarrierPriority.LOWEST_HEALTH;
+		return BarrierPriority.CLOSEST;
 	}
 
 	@ConfigItem(

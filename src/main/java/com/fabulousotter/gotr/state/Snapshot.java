@@ -192,6 +192,11 @@ public class Snapshot
 	Map<Target, Integer> travelTicks = ImmutableMap.of();
 	@Builder.Default
 	Map<Altar, Integer> guardianTravelTicks = ImmutableMap.of();
+	// Distance in tiles to each barrier's cell tile, and from there to the workbench, with a cell in hand.
+	@Builder.Default
+	Map<WorldPoint, Integer> barrierTicks = ImmutableMap.of();
+	@Builder.Default
+	Map<WorldPoint, Integer> barrierReturnTicks = ImmutableMap.of();
 	// Remains-to-workbench distance in tiles.
 	@Builder.Default
 	Map<Target, Integer> returnTicks = ImmutableMap.of();

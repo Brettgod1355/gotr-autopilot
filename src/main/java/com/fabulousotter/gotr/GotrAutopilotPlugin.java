@@ -50,6 +50,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -324,6 +325,8 @@ public class GotrAutopilotPlugin extends Plugin
 				.travelTicks(travelTicks())
 				.guardianTravelTicks(guardianTravelTicks())
 				.returnTicks(returnTicks())
+				.barrierTicks(barrierTicks(s, null))
+				.barrierReturnTicks(barrierTicks(s, tracker.getLandmarks().get(ObjectID.GOTR_WORKBENCH)))
 				.portalTicks(s.isPortalOpen() ? portalTicks() : Collections.emptyMap())
 				.chosenTile(lastTile)
 				.lastStep(lastStep)
@@ -662,6 +665,35 @@ public class GotrAutopilotPlugin extends Plugin
 			if (d >= 0)
 			{
 				out.put(Target.GREAT_GUARDIAN, d);
+			}
+		}
+		return out;
+	}
+
+	// From the player, or from the object given, while there is a cell to take to one of them.
+	private Map<WorldPoint, Integer> barrierTicks(Snapshot s, @Nullable GameObject from)
+	{
+		Map<WorldPoint, Integer> out = new HashMap<>();
+		Player player = client.getLocalPlayer();
+		if (s.getChargedCell() == null || config.strategy() == Strategy.SOLO || player == null)
+		{
+			return out;
+		}
+		for (BarrierState barrier : s.getBarriers())
+		{
+			LocalPoint at = LocalPoint.fromWorld(player.getWorldView(), barrier.getLocation());
+			if (at == null)
+			{
+				continue;
+			}
+			int x = at.getSceneX();
+			int y = at.getSceneY();
+			int d = from == null ? pathfinder.distanceTo(x, y, x, y, transports)
+				: pathfinder.distanceBetween(from.getSceneMinLocation().getX(), from.getSceneMinLocation().getY(),
+					from.getSceneMaxLocation().getX(), from.getSceneMaxLocation().getY(), x, y, x, y, transports);
+			if (d >= 0)
+			{
+				out.put(barrier.getLocation(), d);
 			}
 		}
 		return out;
