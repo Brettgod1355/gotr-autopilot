@@ -87,9 +87,10 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "openingFragments",
 		name = "Opening fragment target",
 		description = "Fragments to mine before the first crafting run<br>"
-			+ "(wiki: ~120 team, 165 mass). General stops sooner if the<br>"
-			+ "craft window opens first. Not used by Solo, which mines<br>"
-			+ "until the first altars open",
+			+ "(wiki: ~120 team, 165 mass with a colossal pouch). Mass<br>"
+			+ "stops sooner when it is time to be back for the first<br>"
+			+ "altars, General if the craft window opens first. Not used<br>"
+			+ "by Solo, which mines until the first altars open",
 		section = strategySection,
 		position = 1
 	)

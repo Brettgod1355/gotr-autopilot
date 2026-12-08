@@ -154,7 +154,11 @@ public class Planner
 	private static final int MIN_PORTAL_STINT_SECONDS = 3;
 	// Mass, after the opening: with this many fragments, or any this close to a portal, no new run for more is begun.
 	private static final int MIN_LOAD_IN_HAND = 20;
+	// Mass, the opening run: what there should be time to craft before the first altars open, and the notice given.
+	private static final int OPENING_LOAD = 15;
+	private static final int OPENING_NOTICE_SECONDS = 20;
 	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 40;
+	private static final int STAY_NEAR_PORTAL_SECONDS = 45;
 	/** Seconds before the game starts at which the plan moves to the remains regardless of cells. */
 	private static final int POSITION_SECONDS = 10;
 	/** Portal cadence and the time one costs: the walk in, the 30 s inside and the altar trip for the essence. */
@@ -1642,7 +1646,8 @@ public class Planner
 				craftSeconds += walkSeconds(s, Target.DEPOSIT_POOL, 10) + 3;
 			}
 			// Once begun it goes on until the portal opens, instead of sending the player off again as the seconds run down.
-			if (fragments > 0 && room > 0 && (craftSeconds <= portalEta || craftingUnderway(s)))
+			// Nor is mining by the entrance broken off for the few fragments it gives.
+			if (fragments > 0 && room > 0 && !miningByEntrance(s) && (craftSeconds <= portalEta || craftingUnderway(s)))
 			{
 				return craftEssence(s, c);
 			}
@@ -1682,8 +1687,8 @@ public class Planner
 			}
 			if (massOpeningRun(s, c))
 			{
-				// The opening run mines to its target whatever the altar clock says.
-				if (fragments >= c.getOpeningFragmentTarget())
+				// The opening run mines to its target, or until it is time to be back for the first altars.
+				if (fragments >= c.getMinFragmentsToCraft() && openingSecondsLeft(s, c) == 0)
 				{
 					return craftEssence(s, c);
 				}
@@ -1742,11 +1747,39 @@ public class Planner
 			}
 			target = opening ? Math.min(target, Math.max(5, fragments + affordable)) : Math.max(5, fragments + affordable);
 		}
+		// The large remains are too far to be back from in time for the portal.
+		boolean atLarge = s.getLastStep() == Step.MINE_FRAGMENTS && s.getLastTarget() == Target.LARGE_REMAINS;
+		if (!opening && !atLarge && portalEta >= 0 && portalEta <= STAY_NEAR_PORTAL_SECONDS && room >= c.getPortalMinCapacity()
+			&& (close < 0 || close > portalEta + 30))
+		{
+			return portalPrep(s, c, portalEta);
+		}
 		if (fragments > 0 && room > 0 && (fragments >= target || !miningLegWorthIt(s, target - fragments)))
 		{
 			return craftEssence(s, c);
 		}
-		return mineFragments(s, c, target);
+		Instruction mine = mineFragments(s, c, target);
+		int left = massOpeningRun(s, c) ? openingSecondsLeft(s, c) : -1;
+		return left > 0 && left <= OPENING_NOTICE_SECONDS ? mine.toBuilder().detail(mine.getDetail() + " - Leave in " + left + "s").build() : mine;
+	}
+
+	/**
+	 * Mass: how long the opening run can still go on, to be back at the bench with a small load crafted as
+	 * the first altars open; -1 if unknown. The walk is measured from the remains, so it holds on the way back.
+	 */
+	private static int openingSecondsLeft(Snapshot s, PlannerSettings c)
+	{
+		if (altarsOpen(s))
+		{
+			return 0;
+		}
+		int rot = s.getAltarSecondsRemaining();
+		if (rot < 0)
+		{
+			return -1;
+		}
+		Target remains = miningTarget(s, c.getOpeningFragmentTarget() - s.getFragments());
+		return Math.max(0, rot - returnSeconds(s, remains, 15) - craftOnlySeconds(s, Math.min(s.capacity(), OPENING_LOAD)));
 	}
 
 	private static boolean preppingForClose(Snapshot s)
@@ -1903,14 +1936,18 @@ public class Planner
 	private Instruction portalPrep(Snapshot s, PlannerSettings c, int portalEta)
 	{
 		// The portal is at most a few seconds further from the parts, so mining goes on until it opens.
-		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS && s.getLastTarget() == Target.GUARDIAN_REMAINS_ENTRANCE;
-		if (!mining && portalEta <= walkSeconds(s, Target.GUARDIAN_REMAINS_ENTRANCE, 10) + MIN_PORTAL_STINT_SECONDS)
+		if (!miningByEntrance(s) && portalEta <= walkSeconds(s, Target.GUARDIAN_REMAINS_ENTRANCE, 10) + MIN_PORTAL_STINT_SECONDS)
 		{
 			return waitForPortal(portalEta);
 		}
 		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine the guardian parts by the entrance")
 			.detail(portalEta > 0 ? "Portal in ~" + portalEta + "s" : "The portal opens any moment")
 			.target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
+	}
+
+	private static boolean miningByEntrance(Snapshot s)
+	{
+		return s.getLastStep() == Step.MINE_FRAGMENTS && s.getLastTarget() == Target.GUARDIAN_REMAINS_ENTRANCE;
 	}
 
 	private static Instruction waitForPortal(int eta)
@@ -2182,9 +2219,9 @@ public class Planner
 
 	/**
 	 * Mass: mining the opening load, with no essence made yet and short of the opening target.
-	 * It runs to its target whatever the altar clock says, as mass worlds open with one long
-	 * run. Solo and general cut it at the craft window instead, to be crafting as the first
-	 * altars open, which their shorter games reward.
+	 * It runs to its target, or until {@link #openingSecondsLeft} is up, as mass worlds open with
+	 * one long run. General cuts it at the craft window instead, to be crafting as the first
+	 * altars open, which its shorter games reward.
 	 */
 	private static boolean massOpeningRun(Snapshot s, PlannerSettings c)
 	{
