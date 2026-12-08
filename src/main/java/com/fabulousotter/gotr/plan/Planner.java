@@ -484,8 +484,12 @@ public class Planner
 				return first != null ? first : powerUp("");
 			}
 			Instruction after = afterStones(s, c);
-			if (after.getStep() != Step.GO_TO_ALTAR || after.getAltar() == null)
+			AltarChoice altar = after.getStep() == Step.GO_TO_ALTAR ? AltarChooser.choose(s, c) : null;
+			int left = s.getAltarSecondsRemaining();
+			if (altar == null || altar.getAltar() != after.getAltar()
+				|| (!altar.isViaTalisman() && left >= 0 && left <= altarWalkSeconds(s, altar) + SOLO_HAND_IN_SECONDS))
 			{
+				// Nor is one named that is closed by then.
 				return powerUp("");
 			}
 			// Without the altar it looks like something that can wait, and that one closes meanwhile.
