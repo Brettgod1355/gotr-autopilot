@@ -26,6 +26,7 @@ package com.fabulousotter.gotr;
 
 import com.fabulousotter.gotr.plan.AltarPreference;
 import com.fabulousotter.gotr.plan.BarrierPriority;
+import com.fabulousotter.gotr.plan.LeaveAfterGame;
 import com.fabulousotter.gotr.plan.Strategy;
 import java.awt.Color;
 import net.runelite.client.config.Alpha;
@@ -297,17 +298,17 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "leaveAfterGame",
+		keyName = "leaveGame",
 		name = "Leave after each game",
 		description = "When a game is over, send you to the entrance barrier to<br>"
 			+ "wait there until it is safe to exit, instead of getting you<br>"
-			+ "ready for the next game",
+			+ "ready for the next game. Solo only: just with the Solo strategy",
 		section = strategySection,
 		position = 15
 	)
-	default boolean leaveAfterGame()
+	default LeaveAfterGame leaveAfterGame()
 	{
-		return false;
+		return LeaveAfterGame.OFF;
 	}
 
 	@ConfigItem(
