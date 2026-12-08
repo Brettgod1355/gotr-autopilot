@@ -13,7 +13,9 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 - Hides The Great Guardian when a cell is to be placed on a tile to avoid mis-clicks.
 - Leaves out portals and altars you cannot reach in time.
 - Optionally tends the closest barrier, and always prefers or avoids the altars you choose.
+- Optionally sends you to the deposit pool when runes take up space. Runes in locked slots are left alone, and you are shown how to lock the ones you want to keep.
 - Highlights Magic Imbue for combination runes, and Astral Contact and the Dark Mage for pouch repairs.
+- Warns you before a game when a pouch is nearly worn.
 - Guards against two mis-clicks: Power-up without guardian stones, and optionally Craft-rune when you mean to make combination runes.
 
 ## Strategies
@@ -22,4 +24,4 @@ Selectable in the Strategy settings:
 
 - **Mass** (default): Perfect for mass worlds, best for adapting to larger groups of players.
 - **General / team**: Uses the Wiki strategy as a base for what you should be doing and when.
-- **Solo**: Single-barrier strat that leaves the right-most barrier weak. It fetches good cells first, keeps a spare one, and only powers up The Great Guardian as far as your guardians and barrier can take.
+- **Solo**: Single-barrier strat that leaves the right-most barrier weak. It fetches good cells first, keeps a spare one, and only powers up The Great Guardian as far as your guardians and barrier can take. The panel shows the health of your barrier and of your weakest guardian.
