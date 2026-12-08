@@ -543,8 +543,10 @@ public class Planner
 			if (next.getStep() == Step.MINE_FRAGMENTS || next.getStep() == Step.WAIT_FOR_ALTAR)
 			{
 				// Easily missed below the headline, with the stones in hand and nothing better to do.
+				boolean going = s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDED_PERCENT;
 				return held.headline("Keep your stones, do not power up yet")
-					.detail("Your defences are too weak for it - " + next.getHeadline()).build();
+					.detail((going ? "A guardian is down to " + s.getGuardianHealth() + "%" + (keeps ? ": your cell replaces it once it falls" : "")
+						: "Your defences are too weak for it") + " - " + next.getHeadline()).build();
 			}
 			return held.detail(next.getDetail().isEmpty() ? why : why + " - " + next.getDetail()).build();
 		}
