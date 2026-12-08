@@ -98,6 +98,8 @@ public class Planner
 	private static final int SOLO_BARRIER_GUARDED_POINTS = 40;
 	private static final int SOLO_GUARDED_PERCENT = 50;
 	private static final int SOLO_BARRIER_FRAIL_POINTS = 45;
+	/** Solo: the health points with which it lasts a portal visit even if a guardian falls meanwhile. */
+	private static final int SOLO_BARRIER_STANDS_POINTS = 100;
 	private static final int SOLO_BARRIER_RAISE_POINTS = 30;
 	/** Solo: this close to the centre tile a lost barrier is rebuilt with the cell in hand, whatever it is. */
 	private static final int SOLO_AT_THE_BARRIER_TILES = 6;
@@ -828,8 +830,8 @@ public class Planner
 		if (elapsed > FIRST_PORTAL_OVER_SECONDS)
 		{
 			// Later ones for a guardian, as with one missing the barrier does not last the visit, or
-			// with one about to fall and the cell for it in hand, and for an overcharged cell until
-			// the game is nearly won.
+			// with one about to fall, the cell for it in hand and a barrier that would not stand it
+			// meanwhile, and for an overcharged cell until the game is nearly won.
 			// Nearly won, the game may end before the barrier does.
 			int enough = s.powerPercent() >= SOLO_NEARLY_WON_PERCENT ? SOLO_BARRIER_FRAIL_POINTS
 				: soloGuarded(s, c) ? SOLO_BARRIER_GUARDED_POINTS : SOLO_BARRIER_PORTAL_POINTS;
@@ -839,7 +841,8 @@ public class Planner
 			}
 			AltarChoice useful = soloUsefulAltar(s, c);
 			return (guardianMissing(s, c) && (s.getChargedCell() != null || useful != null))
-				|| (soloGuardianLow(s, c) && s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG))
+				|| (soloGuardianLow(s, c) && s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG)
+					&& soloBarrierPoints(s, c) < SOLO_BARRIER_STANDS_POINTS)
 				|| (useful != null && useful.getAltar().getCellTier() == CellTier.OVERCHARGED && s.powerPercent() < SOLO_NEARLY_WON_PERCENT);
 		}
 		if (soloBarrierRank(s, c) < CellTier.MEDIUM.getRank())
@@ -2472,17 +2475,19 @@ public class Planner
 		}
 		if (target != null)
 		{
-			if (target.getTier().getRank() < tier.getRank())
-			{
-				return Instruction.builder().step(Step.CELL_BARRIER_UPGRADE)
-					.headline("Strengthen the " + target.getTier().getLabel().toLowerCase() + " barrier")
-					.detail(note)
-					.target(Target.CELL_TILE).location(target.getLocation()).items(cell).build();
-			}
-			return Instruction.builder().step(Step.CELL_BARRIER_RECHARGE)
-				.headline("Recharge the " + target.getTier().getLabel().toLowerCase() + " barrier")
+			boolean raises = target.getTier().getRank() < tier.getRank();
+			Instruction.InstructionBuilder tend = Instruction.builder().step(raises ? Step.CELL_BARRIER_UPGRADE : Step.CELL_BARRIER_RECHARGE)
+				.headline((raises ? "Strengthen the " : "Recharge the ") + target.getTier().getLabel().toLowerCase() + " barrier")
 				.detail(note)
-				.target(Target.CELL_TILE).location(target.getLocation()).items(cell).build();
+				.target(Target.CELL_TILE).location(target.getLocation()).items(cell);
+			if (c.getStrategy() == Strategy.SOLO && !guardianMissing(s, c) && s.getPhase() == GamePhase.ACTIVE && soloSwapsCell(s, c, target))
+			{
+				// Only one charged cell can be carried. Without the altar it looks like something that can wait.
+				AltarChoice open = AltarChooser.choose(s, c);
+				tend.headline((raises ? "Strengthen" : "Recharge") + " the barrier, then run to the " + open.getAltar().getLabel().toLowerCase() + " altar")
+					.detail(open.getAltar().getCellTier().getLabel() + " cell there, and you can carry only one");
+			}
+			return tend.build();
 		}
 		if (slotFree && s.isChisel() && tier.isAtLeast(CellTier.STRONG))
 		{
@@ -2562,7 +2567,7 @@ public class Planner
 		// Once on the way to the barrier the player does not turn round as the seconds run down. A talisman has none.
 		boolean underway = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
 		return open != null && open.getAltar().getCellTier() == CellTier.OVERCHARGED
-			&& (left < 0 || left >= SOLO_SWAP_CELL_SECONDS || underway || open.isViaTalisman());
+			&& (left < 0 || left >= SOLO_SWAP_CELL_SECONDS || (underway && left > altarWalkSeconds(s, open)) || open.isViaTalisman());
 	}
 
 	// The solo barrier while it stands; with its place unknown, any barrier not left weak on purpose.
