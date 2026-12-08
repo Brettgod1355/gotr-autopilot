@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import javax.annotation.Nullable;
 import net.runelite.api.coords.WorldPoint;
@@ -152,6 +153,9 @@ public class Planner
 	private static final int PORTAL_VISIT_SECONDS = 40;
 	/** Seconds before the game starts under which runes are no longer locked just for later. */
 	private static final int LOCK_RUNES_SECONDS = 40;
+	// Solo: the steps that follow from the one before in at least 95 of 100 simulated games.
+	private static final Set<Step> CERTAIN_ENOUGH = ImmutableSet.of(Step.CELL_GUARDIAN, Step.CELL_BARRIER_BUILD, Step.CELL_BARRIER_UPGRADE,
+		Step.CELL_BARRIER_RECHARGE, Step.PRE_TAKE_WEAK_CELL, Step.PRE_BUILD_GUARDIAN, Step.PRE_BUILD_BARRIER);
 	private static final String NO_CHISEL = "no chisel to make a guardian";
 	private static final String KEEP_WEAK = "Never recharge it: the 60% explosion then does it little harm";
 
@@ -185,6 +189,37 @@ public class Planner
 			default:
 				return leaves(s, c) ? leaveGame(s, c) : withPouchWarning(s, preGame(s, c));
 		}
+	}
+
+	/**
+	 * Solo: the step after the current one, or null when it is not certain enough to say. What turns
+	 * out different looks like a change of mind.
+	 */
+	@Nullable
+	public Instruction next(Snapshot s, PlannerSettings c, Instruction now)
+	{
+		Snapshot after = c.getStrategy() == Strategy.SOLO ? StepOutcome.of(s, now) : null;
+		Instruction next = after == null ? null : plan(after, c);
+		// What a weak cell fetched in the middle of a game is for may have changed by the time it is in hand.
+		if (next == null || !CERTAIN_ENOUGH.contains(next.getStep())
+			|| (now.getStep() == Step.PRE_TAKE_WEAK_CELL && (next.getStep() == Step.CELL_GUARDIAN || next.getStep() == Step.CELL_BARRIER_RECHARGE)))
+		{
+			return null;
+		}
+		for (Snapshot other : StepOutcome.variations(after))
+		{
+			Instruction then = plan(other, c);
+			if (then.getStep() != next.getStep() || then.getTarget() != next.getTarget() || !Objects.equals(then.getLocation(), next.getLocation()))
+			{
+				return null;
+			}
+		}
+		return next;
+	}
+
+	private static String makeGuardian(CellTier tier, Alignment alignment)
+	{
+		return "Make " + (tier == CellTier.OVERCHARGED ? "an " : "a ") + tier.getLabel().toLowerCase() + " " + alignment.getLabel().toLowerCase() + " guardian";
 	}
 
 	private static boolean leaves(Snapshot s, PlannerSettings c)
@@ -358,7 +393,7 @@ public class Planner
 			{
 				Alignment alignment = shortAlignment(s, c);
 				return Instruction.builder().step(Step.PRE_BUILD_GUARDIAN)
-					.headline("Make a " + s.getChargedCell().getLabel().toLowerCase() + " " + alignment.getLabel().toLowerCase() + " guardian")
+					.headline(makeGuardian(s.getChargedCell(), alignment))
 					.detail("Use the cell on the essence pile")
 					.target(pileFor(alignment)).items(cell).build();
 			}
@@ -2412,7 +2447,7 @@ public class Planner
 					.target(pileFor(alignment)).items(cell).build();
 			}
 			return Instruction.builder().step(Step.CELL_GUARDIAN)
-				.headline("Make a " + tier.getLabel().toLowerCase() + " " + alignment.getLabel().toLowerCase() + " guardian")
+				.headline(makeGuardian(tier, alignment))
 				.detail("Use the cell on the essence pile")
 				.target(pileFor(alignment)).items(cell).build();
 		}
@@ -2453,7 +2488,7 @@ public class Planner
 		{
 			Alignment alignment = shortAlignment(s, c);
 			return Instruction.builder().step(Step.CELL_GUARDIAN)
-				.headline("Make a " + tier.getLabel().toLowerCase() + " " + alignment.getLabel().toLowerCase() + " guardian")
+				.headline(makeGuardian(tier, alignment))
 				.detail("Use the cell on the essence pile")
 				.target(pileFor(alignment)).items(cell).build();
 		}

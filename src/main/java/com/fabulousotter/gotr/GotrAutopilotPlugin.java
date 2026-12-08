@@ -204,6 +204,10 @@ public class GotrAutopilotPlugin extends Plugin
 
 	private Pathfinder pathfinder;
 	private List<Pathfinder.Transport> transports = Collections.emptyList();
+	// The step after the current one, when it can be told.
+	@Getter
+	@Nullable
+	private Instruction followUp;
 	private Step lastStep = Step.NOT_IN_GAME;
 	private Altar lastAltar;
 	private WorldPoint lastTile;
@@ -331,6 +335,7 @@ public class GotrAutopilotPlugin extends Plugin
 		soloBarrier = settings.getStrategy() == Strategy.SOLO ? Planner.soloBarrier(s, settings) : null;
 		Instruction next = planner.plan(s, settings);
 		next = holdThroughTalismanFade(s, next);
+		followUp = config.showNextStep() ? planner.next(s, settings, next) : null;
 		if (next.getTarget() == Target.CENTRE_WAIT)
 		{
 			// With no reachable wait tile, the guardian itself is the destination.

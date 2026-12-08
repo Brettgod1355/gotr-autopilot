@@ -105,6 +105,13 @@ public class InstructionOverlay extends OverlayPanel
 				panelComponent.getChildren().add(LineComponent.builder().left(part).leftFont(small).build());
 			}
 		}
+		Instruction then = plugin.getFollowUp();
+		if (then != null)
+		{
+			String headline = then.getHeadline();
+			panelComponent.getChildren().add(LineComponent.builder()
+				.left("Then: " + headline.substring(0, 1).toLowerCase() + headline.substring(1)).leftColor(INFO).leftFont(small).build());
+		}
 		if (config.showTimers())
 		{
 			Snapshot s = plugin.getSnapshot();

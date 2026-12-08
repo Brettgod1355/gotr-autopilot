@@ -562,12 +562,26 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "showNextStep",
+		name = "Solo: show the next step",
+		description = "A line with the step after the current one, when that is<br>"
+			+ "all but certain: where your cell goes once you are out of an<br>"
+			+ "altar, and setting up before a game",
+		section = displaySection,
+		position = 8
+	)
+	default boolean showNextStep()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "showTargetLabel",
 		name = "Label on target",
 		description = "Draw the current step's text above the object,<br>"
 			+ "NPC or tile it points at",
 		section = displaySection,
-		position = 8
+		position = 9
 	)
 	default boolean showTargetLabel()
 	{
@@ -580,7 +594,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Say so at the entrance barrier while leaving would lose<br>"
 			+ "you the points of the game. 'Safe to exit' shows either way",
 		section = displaySection,
-		position = 9
+		position = 10
 	)
 	default boolean warnNotSafeToExit()
 	{
@@ -593,7 +607,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Hide the Great Guardian while a cell is to be placed<br>"
 			+ "on a tile or barrier, so it cannot be clicked by mistake",
 		section = displaySection,
-		position = 10
+		position = 11
 	)
 	default boolean hideGuardianForCells()
 	{
@@ -605,7 +619,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Steps in chat",
 		description = "Also print each new step as a game message",
 		section = displaySection,
-		position = 11
+		position = 12
 	)
 	default boolean chatSteps()
 	{
@@ -618,7 +632,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Outline Magic Imbue, or the magic tab while your spellbook<br>"
 			+ "is closed, when you are about to craft combination runes",
 		section = displaySection,
-		position = 12
+		position = 13
 	)
 	default boolean highlightMagicImbue()
 	{
@@ -631,7 +645,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "When your pouches need repair, outline Astral Contact, the<br>"
 			+ "Dark Mage in its list and what to say to him",
 		section = displaySection,
-		position = 13
+		position = 14
 	)
 	default boolean highlightPouchRepair()
 	{
@@ -644,7 +658,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Remove Power-up from The Great Guardian while you carry no<br>"
 			+ "guardian stones, so a click on it does not stop you there",
 		section = displaySection,
-		position = 14
+		position = 15
 	)
 	default boolean hidePowerUp()
 	{
@@ -658,7 +672,7 @@ public interface GotrAutopilotConfig extends Config
 			+ "off the altar's left click, so you do not craft the plain runes<br>"
 			+ "by mistake. It stays in the right-click menu",
 		section = displaySection,
-		position = 15
+		position = 16
 	)
 	default boolean guardCraftRune()
 	{
