@@ -183,8 +183,28 @@ public class Planner
 			case ENDED:
 				return ended(s, c);
 			default:
-				return withPouchWarning(s, preGame(s, c));
+				return leaves(s, c) ? leaveGame(s, c) : withPouchWarning(s, preGame(s, c));
 		}
+	}
+
+	private static boolean leaves(Snapshot s, PlannerSettings c)
+	{
+		return c.isLeaveAfterGame() && s.isPlayedGame() && s.getLocation() == Location.TEMPLE;
+	}
+
+	// The points are credited when the rift closes, and lost to a player who is gone by then.
+	private Instruction leaveGame(Snapshot s, PlannerSettings c)
+	{
+		if (s.getDepositableRunes() > 0)
+		{
+			return depositRunes(s);
+		}
+		boolean safe = s.getPhase() != GamePhase.ACTIVE && (s.getPhase() != GamePhase.CLOSING || s.isPointsCredited());
+		return safe
+			? Instruction.builder().step(Step.LEAVE_GAME).headline("Safe to exit now")
+				.detail("Leave through the barrier").target(Target.ENTRANCE_BARRIER).build()
+			: Instruction.builder().step(Step.WAIT_TO_LEAVE).headline("Wait by the barrier, not safe to exit yet")
+				.detail("You get your points when the rift closes").target(Target.ENTRANCE_BARRIER).urgency(Urgency.HIGH).build();
 	}
 
 	// A pouch that holds less from the middle of a game on costs more than a repair before it.
@@ -253,15 +273,15 @@ public class Planner
 		boolean solo = c.getStrategy() == Strategy.SOLO;
 		if (s.getLocation() == Location.HUGE_REMAINS)
 		{
-			if (solo && !s.hasStones())
+			if ((solo || c.isLeaveAfterGame()) && !s.hasStones())
 			{
 				return Instruction.builder().step(Step.LEAVE_HUGE_REMAINS).headline("Leave through the portal")
-					.detail("Set up your barrier and guardian for the next game").target(Target.PORTAL).build();
+					.detail(c.isLeaveAfterGame() ? "" : "Set up your barrier and guardian for the next game").target(Target.PORTAL).build();
 			}
 			// Through the grace portal: fill up for the next round, then wait where you are.
 			return inHugeRemains(s, c, true);
 		}
-		if (s.isPortalOpen() && !solo)
+		if (s.isPortalOpen() && !solo && !c.isLeaveAfterGame())
 		{
 			// A portal between rounds: only what fits before it closes, then wait inside.
 			Instruction prep = graceResupply(s);
@@ -381,12 +401,16 @@ public class Planner
 	private Instruction ended(Snapshot s, PlannerSettings c)
 	{
 		// With a portal open the stones wait their turn among the errands that fit before it closes.
-		if (s.hasStones() && s.getLocation() == Location.TEMPLE && !s.isPortalOpen())
+		if (s.hasStones() && s.getLocation() == Location.TEMPLE && (!s.isPortalOpen() || c.isLeaveAfterGame()) && !(leaves(s, c) && s.getPhase() == GamePhase.ENDED))
 		{
 			return Instruction.builder().step(Step.POWER_UP).headline("Hand in your stones now")
 				.detail("The rift is closing").target(Target.GREAT_GUARDIAN).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
 		}
 		Instruction last = soloLastCell(s, c);
+		if (last == null && leaves(s, c))
+		{
+			return leaveGame(s, c);
+		}
 		return last != null ? last : withPouchWarning(s, preGame(s, c));
 	}
 
@@ -1199,7 +1223,7 @@ public class Planner
 	 */
 	private static boolean graceTime(Snapshot s, PlannerSettings c)
 	{
-		if (c.getStrategy() == Strategy.SOLO)
+		if (c.getStrategy() == Strategy.SOLO || c.isLeaveAfterGame())
 		{
 			return false;
 		}
@@ -1744,7 +1768,7 @@ public class Planner
 
 	private Instruction stayForClose(Snapshot s, PlannerSettings c, int close)
 	{
-		Instruction prep = preGame(s, c);
+		Instruction prep = c.isLeaveAfterGame() ? leaveGame(s, c) : preGame(s, c);
 		return prep.toBuilder().detail("Rift closes in ~" + close + "s").build();
 	}
 
@@ -2316,7 +2340,7 @@ public class Planner
 
 	private boolean shouldHoldStones(Snapshot s, PlannerSettings c)
 	{
-		if (!s.isAnyPortalThisGame() || s.getMaxPower() <= 0 || s.getSecondsSinceLastPortal() < 0)
+		if (c.isLeaveAfterGame() || !s.isAnyPortalThisGame() || s.getMaxPower() <= 0 || s.getSecondsSinceLastPortal() < 0)
 		{
 			return false;
 		}

@@ -945,6 +945,7 @@ public class GotrAutopilotPlugin extends Plugin
 			.barrierPriority(config.barrierPriority())
 			.portalMinCapacity(config.portalMinCapacity())
 			.depositRunes(config.depositRunes())
+			.leaveAfterGame(config.leaveAfterGame())
 			.takeWeakCell(config.takeWeakCell())
 			.mineAfterOpening(config.mineAfterOpening())
 			.build();
@@ -1080,6 +1081,8 @@ public class GotrAutopilotPlugin extends Plugin
 				return tracker.getLandmarks().get(ObjectID.GOTR_DEPOSITCHEST);
 			case BANK_CHEST:
 				return tracker.getLandmarks().get(ObjectID.GOTR_BANKCHEST);
+			case ENTRANCE_BARRIER:
+				return tracker.getEntranceBarrier();
 			case UNCHARGED_CELL_TABLE:
 				return tracker.getLandmarks().get(ObjectID.GOTR_UNCHARGED_CELLS);
 			case WEAK_CELL_TABLE:

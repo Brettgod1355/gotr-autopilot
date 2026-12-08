@@ -66,6 +66,9 @@ public class PlannerSettings
 	// On for players who bank their runes at the deposit pool for the inventory space.
 	@Builder.Default
 	boolean depositRunes = false;
+	// On for players who go after a game instead of getting ready for the next one.
+	@Builder.Default
+	boolean leaveAfterGame = false;
 	@Builder.Default
 	boolean takeWeakCell = true;
 	// Off: once the opening run is done, fragments come only from what is left and the portals.

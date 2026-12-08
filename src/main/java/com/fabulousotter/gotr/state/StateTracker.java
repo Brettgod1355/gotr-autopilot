@@ -314,6 +314,7 @@ public class StateTracker
 	private int savedElementalPoints = -1;
 	private int savedCatalyticPoints = -1;
 	private boolean pointsCredited;
+	private boolean playedGame;
 
 	private final RateTracker rates = new RateTracker();
 	private int lastFragments;
@@ -1138,6 +1139,7 @@ public class StateTracker
 		{
 			altarVisitedThisGame = true;
 		}
+		playedGame = location != Location.LOBBY && (playedGame || phase == GamePhase.ACTIVE);
 		// Poll once after container events, before sampling rates, to recover missed updates.
 		readInventory(client.getItemContainer(InventoryID.INV));
 		observePouches(tick);
@@ -1603,6 +1605,7 @@ public class StateTracker
 			.weakCellTablePresent(landmarks.containsKey(ObjectID.GOTR_WEAK_CELLS))
 			.savedElementalPoints(savedElementalPoints)
 			.pointsCredited(pointsCredited)
+			.playedGame(playedGame)
 			.savedCatalyticPoints(savedCatalyticPoints)
 			.fragmentsPerTick(rates.largePerTick())
 			.partsPerTick(rates.partsPerTick())

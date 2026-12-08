@@ -109,7 +109,10 @@ public class SceneOverlay extends Overlay
 			return null;
 		}
 		TileObject countdownAt = drawStartCountdown(graphics, instruction);
-		drawSafeToLeave(graphics);
+		if (instruction.getTarget() != Target.ENTRANCE_BARRIER)
+		{
+			drawSafeToLeave(graphics);
+		}
 		drawActiveAltarRunes(graphics);
 		drawDoNotPowerUp(graphics, instruction);
 		drawStandAt(graphics, instruction);

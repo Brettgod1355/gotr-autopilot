@@ -9,7 +9,7 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 - The current objective outlined, with a path drawn taking you there.
 - Item highlights for what the current step uses (essence, cells, pouches, runes).
 - A hint arrow and an optional notification when the step changes after a longer AFK stint.
-- Tells you when it's safe to exit after a game, and when it's not, to avoid losing points.
+- Tells you when it's safe to exit after a game, and when it's not, to avoid losing points. Optionally has you wait by the barrier and leave after each game.
 - Hides The Great Guardian when a cell is to be placed on a tile to avoid mis-clicks.
 - Leaves out portals and altars you cannot reach in time.
 - Optionally tends the closest barrier, and always prefers or avoids the altars you choose.

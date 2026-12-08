@@ -297,6 +297,20 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "leaveAfterGame",
+		name = "Leave after each game",
+		description = "When a game is over, send you to the entrance barrier to<br>"
+			+ "wait there until it is safe to exit, instead of getting you<br>"
+			+ "ready for the next game",
+		section = strategySection,
+		position = 15
+	)
+	default boolean leaveAfterGame()
+	{
+		return false;
+	}
+
+	@ConfigItem(
 		keyName = "altarAir",
 		name = "Air",
 		description = ALTAR_DESCRIPTION,

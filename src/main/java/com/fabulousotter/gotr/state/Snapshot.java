@@ -173,6 +173,8 @@ public class Snapshot
 	@Builder.Default
 	int savedCatalyticPoints = -1;
 	boolean pointsCredited;
+	// In the minigame since a game that has been played, as opposed to having come in after it.
+	boolean playedGame;
 
 	// Measured throughput (per game tick) and the crowd's projected rift close.
 	@Builder.Default
