@@ -775,6 +775,11 @@ public class Planner
 				|| (soloGuardianLow(s, c) && s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG))
 				|| (useful != null && useful.getAltar().getCellTier() == CellTier.OVERCHARGED && s.powerPercent() < SOLO_NEARLY_WON_PERCENT);
 		}
+		if (soloBarrierRank(s, c) < CellTier.MEDIUM.getRank())
+		{
+			// A weak barrier hardly lasts the visit, and the cell to raise it may open meanwhile.
+			return true;
+		}
 		if (!soloHolds(s, c))
 		{
 			return s.getChargedCell() != null || soloUsefulAltar(s, c) != null;
