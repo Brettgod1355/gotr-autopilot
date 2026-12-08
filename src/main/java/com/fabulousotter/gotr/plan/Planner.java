@@ -1633,7 +1633,8 @@ public class Planner
 			{
 				craftSeconds += walkSeconds(s, Target.DEPOSIT_POOL, 10) + 3;
 			}
-			if (fragments > 0 && room > 0 && craftSeconds <= portalEta)
+			// Once begun it goes on until the portal opens, instead of sending the player off again as the seconds run down.
+			if (fragments > 0 && room > 0 && (craftSeconds <= portalEta || craftingUnderway(s)))
 			{
 				return craftEssence(s, c);
 			}
@@ -2228,7 +2229,9 @@ public class Planner
 	// Keep crafting through close-time jitter; higher-priority interrupts still apply.
 	private static boolean craftingUnderway(Snapshot s)
 	{
-		return s.getLastStep() == Step.CRAFT_ESSENCE || s.getLastStep() == Step.FILL_POUCHES;
+		// Runes are deposited on the way to the bench, so with fragments in hand that is part of it.
+		return s.getLastStep() == Step.CRAFT_ESSENCE || s.getLastStep() == Step.FILL_POUCHES
+			|| (s.getLastStep() == Step.DEPOSIT_RUNES && s.getPhase() == GamePhase.ACTIVE && s.getFragments() > 0 && s.capacity() > 0);
 	}
 
 	private static boolean topUpWorthIt(Snapshot s, int essence)
