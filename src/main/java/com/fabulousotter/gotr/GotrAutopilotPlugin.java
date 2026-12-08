@@ -39,6 +39,7 @@ import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Strategy;
 import com.fabulousotter.gotr.plan.Target;
 import com.fabulousotter.gotr.plan.Urgency;
+import com.fabulousotter.gotr.state.BarrierState;
 import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
@@ -185,6 +186,10 @@ public class GotrAutopilotPlugin extends Plugin
 	private Snapshot snapshot = Snapshot.OUTSIDE;
 	@Getter
 	private Instruction instruction = NOT_IN_GAME;
+	// The one barrier a solo player keeps up, for its health on the panel.
+	@Getter
+	@Nullable
+	private BarrierState soloBarrier;
 	@Getter
 	@Nullable
 	private NPC targetNpc;
@@ -321,7 +326,9 @@ public class GotrAutopilotPlugin extends Plugin
 			// The guardian is counted a tick before its cell leaves the inventory.
 			s = s.toBuilder().chargedCell(null).build();
 		}
-		Instruction next = planner.plan(s, settingsFor(s));
+		PlannerSettings settings = settingsFor(s);
+		soloBarrier = settings.getStrategy() == Strategy.SOLO ? Planner.soloBarrier(s, settings) : null;
+		Instruction next = planner.plan(s, settings);
 		next = holdThroughTalismanFade(s, next);
 		if (next.getTarget() == Target.CENTRE_WAIT)
 		{

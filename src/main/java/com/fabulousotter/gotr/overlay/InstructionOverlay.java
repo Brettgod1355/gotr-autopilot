@@ -28,7 +28,9 @@ import com.fabulousotter.gotr.GotrAutopilotConfig;
 import com.fabulousotter.gotr.GotrAutopilotPlugin;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Step;
+import com.fabulousotter.gotr.plan.Strategy;
 import com.fabulousotter.gotr.plan.Urgency;
+import com.fabulousotter.gotr.state.BarrierState;
 import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
@@ -51,6 +53,8 @@ public class InstructionOverlay extends OverlayPanel
 	private static final Color INFO = new Color(200, 200, 200);
 	private static final Color NORMAL = new Color(120, 255, 200);
 	private static final Color HIGH = new Color(255, 120, 120);
+	private static final int LOW_BARRIER_PERCENT = 35;
+	private static final int LOW_GUARDIAN_PERCENT = 25;
 
 	private final GotrAutopilotPlugin plugin;
 	private final GotrAutopilotConfig config;
@@ -107,15 +111,51 @@ public class InstructionOverlay extends OverlayPanel
 			if (compact)
 			{
 				compactTimers(s);
+				soloHealth(s, true);
 			}
 			else
 			{
 				// A gap between the step's text and the figures below it.
 				panelComponent.getChildren().add(LineComponent.builder().left(" ").build());
 				timers(s);
+				soloHealth(s, false);
 			}
 		}
 		return super.render(graphics);
+	}
+
+	/**
+	 * Solo: the health of the barrier and of the weakest guardian, always in sight. With ~ the
+	 * barrier is out of view, and this is what may be left of it.
+	 */
+	private void soloHealth(Snapshot s, boolean compact)
+	{
+		BarrierState barrier = plugin.getSoloBarrier();
+		if (s.getPhase() != GamePhase.ACTIVE || config.strategy() != Strategy.SOLO)
+		{
+			return;
+		}
+		int left = barrier == null ? -1 : barrier.getEstimatedPercent();
+		if (left >= 0)
+		{
+			healthLine("Barrier", (left < barrier.getHealthPercent() ? "~" : "") + left + "%", left < LOW_BARRIER_PERCENT, compact);
+		}
+		if (s.getGuardianHealth() >= 0 && s.getGuardiansActive() > 0)
+		{
+			healthLine("Weakest guardian", s.getGuardianHealth() + "%", s.getGuardianHealth() <= LOW_GUARDIAN_PERCENT, compact);
+		}
+	}
+
+	private void healthLine(String name, String value, boolean low, boolean compact)
+	{
+		if (compact)
+		{
+			smallLine(name, value, low ? HIGH : null);
+		}
+		else
+		{
+			line(name, value, low ? HIGH : null);
+		}
 	}
 
 	/**

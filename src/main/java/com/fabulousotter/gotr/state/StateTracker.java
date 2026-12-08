@@ -31,6 +31,8 @@ import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.model.CombinationRune;
 import com.fabulousotter.gotr.model.PouchType;
 import com.fabulousotter.gotr.plan.Strategy;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -266,6 +268,11 @@ public class StateTracker
 	private final Map<Integer, NPC> guardianNpcs = new HashMap<>();
 	private final GuardianRoster guardianRoster = new GuardianRoster();
 	private final BarrierMemory barrierMemory = new BarrierMemory();
+	// As last seen in the temple.
+	private List<BarrierState> templeBarriers = ImmutableList.of();
+	private List<WorldPoint> templeEmptyTiles = ImmutableList.of();
+	private List<WorldPoint> templeBrokenTiles = ImmutableList.of();
+	private Map<Altar, WorldPoint> templeGuardianPoints = ImmutableMap.of();
 
 	// Inventory and equipment.
 	private Item[] inventoryItems;
@@ -766,7 +773,7 @@ public class StateTracker
 		if (isCellTile(object.getId()))
 		{
 			cellTiles.put(object.getWorldLocation(), object);
-			barrierMemory.tile(object.getWorldLocation(), object.getId());
+			barrierMemory.tile(object.getWorldLocation(), object.getId(), config.strategy() == Strategy.SOLO);
 		}
 	}
 
@@ -1418,7 +1425,7 @@ public class StateTracker
 			if (tier != null)
 			{
 				WorldPoint at = tile.getWorldLocation();
-				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick, alone)));
+				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick, alone), barrierMemory.estimateAt(at, tick, alone)));
 			}
 		}
 		for (NPC npc : barrierNpcs.values())
@@ -1427,7 +1434,7 @@ public class StateTracker
 			CellTier tier = CellTier.fromBarrierNpc(npc.getId());
 			if (tier != null && !cellTiles.containsKey(at))
 			{
-				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick, alone)));
+				barriers.add(new BarrierState(at, tier, barrierMemory.healthAt(at, tick, alone), barrierMemory.estimateAt(at, tick, alone)));
 			}
 		}
 		List<WorldPoint> emptyTiles = new ArrayList<>();
@@ -1447,6 +1454,21 @@ public class StateTracker
 		for (Map.Entry<Altar, GameObject> entry : portalGuardians.entrySet())
 		{
 			guardianPoints.put(entry.getKey(), entry.getValue().getWorldLocation());
+		}
+		if (alone && location == Location.ALTAR_ROOM)
+		{
+			// The temple is another scene: from in here its barriers would all seem to be gone.
+			barriers = templeBarriers;
+			emptyTiles = templeEmptyTiles;
+			brokenTiles = templeBrokenTiles;
+			guardianPoints = templeGuardianPoints;
+		}
+		else if (location == Location.TEMPLE)
+		{
+			templeBarriers = barriers;
+			templeEmptyTiles = emptyTiles;
+			templeBrokenTiles = brokenTiles;
+			templeGuardianPoints = guardianPoints;
 		}
 
 		int depositable = 0;

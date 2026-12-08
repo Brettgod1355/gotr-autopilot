@@ -25,16 +25,26 @@
 package com.fabulousotter.gotr.state;
 
 import com.fabulousotter.gotr.model.CellTier;
+import lombok.AllArgsConstructor;
 import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * healthPercent is -1 until a health bar has been observed.
+ * healthPercent is -1 until a health bar has been observed. estimatedPercent is what may be left of
+ * it by now, for the player to see: advice that went by it would turn round as the barrier comes
+ * back into view.
  */
 @Value
+@AllArgsConstructor
 public class BarrierState
 {
 	WorldPoint location;
 	CellTier tier;
 	int healthPercent;
+	int estimatedPercent;
+
+	public BarrierState(WorldPoint location, CellTier tier, int healthPercent)
+	{
+		this(location, tier, healthPercent, healthPercent);
+	}
 }

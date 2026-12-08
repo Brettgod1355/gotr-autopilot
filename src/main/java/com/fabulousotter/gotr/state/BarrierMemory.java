@@ -42,12 +42,20 @@ class BarrierMemory
 	private final Map<WorldPoint, Integer> health = new HashMap<>();
 	private final Map<WorldPoint, Integer> seenTick = new HashMap<>();
 	private final Map<WorldPoint, Integer> appearedTick = new HashMap<>();
+	// The tile's object as its health was last seen.
+	private final Map<WorldPoint, Integer> healthIds = new HashMap<>();
+	// Percent lost a tick, over the last minute or so in view.
+	private final Map<WorldPoint, Double> rates = new HashMap<>();
 
-	// A tile that changes has had its barrier built, raised or broken.
-	void tile(WorldPoint tile, int objectId)
+	/**
+	 * A tile that changes has had its barrier built, raised or broken. Alone the health is kept all
+	 * the same, for when it changes back: back from an altar the scene loads with the tiles empty,
+	 * and the barriers follow.
+	 */
+	void tile(WorldPoint tile, int objectId, boolean alone)
 	{
 		Integer before = tileIds.put(tile, objectId);
-		if (before != null && before != objectId)
+		if (before != null && before != objectId && !alone)
 		{
 			health.remove(tile);
 		}
@@ -63,6 +71,8 @@ class BarrierMemory
 	{
 		if (percent >= 0)
 		{
+			observeRate(tile, percent, tick);
+			healthIds.put(tile, tileIds.getOrDefault(tile, -1));
 			health.put(tile, percent);
 			appearedTick.remove(tile);
 		}
@@ -78,12 +88,45 @@ class BarrierMemory
 	int healthAt(WorldPoint tile, int tick, boolean alone)
 	{
 		Integer seen = seenTick.get(tile);
-		return seen == null || (!alone && tick - seen > KEEP_TICKS) ? -1 : health.getOrDefault(tile, -1);
+		if (seen == null || (alone ? !sameBarrier(tile) : tick - seen > KEEP_TICKS))
+		{
+			return -1;
+		}
+		return health.getOrDefault(tile, -1);
+	}
+
+	// What is left by now if it goes on as it did, or -1 when not known. One still standing has something left.
+	int estimateAt(WorldPoint tile, int tick, boolean alone)
+	{
+		int last = healthAt(tile, tick, alone);
+		return last < 0 ? -1 : (int) Math.max(1, Math.round(last - rates.getOrDefault(tile, 0.0) * (tick - seenTick.get(tile))));
+	}
+
+	private boolean sameBarrier(WorldPoint tile)
+	{
+		return healthIds.getOrDefault(tile, -1).equals(tileIds.getOrDefault(tile, -1));
+	}
+
+	private void observeRate(WorldPoint tile, int percent, int tick)
+	{
+		Integer before = health.get(tile);
+		int ticks = tick - seenTick.getOrDefault(tile, tick);
+		if (before == null || !sameBarrier(tile))
+		{
+			rates.remove(tile);
+		}
+		else if (ticks > 0 && percent <= before)
+		{
+			double keep = Math.exp(-ticks / (double) KEEP_TICKS);
+			rates.put(tile, rates.getOrDefault(tile, 0.0) * keep + (1 - keep) * (before - percent) / ticks);
+		}
 	}
 
 	void forgetHealth()
 	{
 		health.clear();
+		healthIds.clear();
+		rates.clear();
 		seenTick.clear();
 		appearedTick.clear();
 	}

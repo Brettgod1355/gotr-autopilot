@@ -72,7 +72,7 @@ public class Planner
 	private static final int SOLO_BARRIER_FIRST_PERCENT = 15;
 	private static final int SOLO_BARRIER_FIRST_LATE_PERCENT = 10;
 	/** Solo: barrier health above which a good cell is kept for the next guardian. */
-	private static final int SOLO_KEEP_CELL_PERCENT = 20;
+	private static final int SOLO_KEEP_CELL_PERCENT = 25;
 	/** Solo: barrier health up to which an overcharged cell is not wasted on an overcharged barrier, which it gives a quarter. */
 	private static final int SOLO_HEAL_PERCENT = 75;
 	/** Solo: time the altars must have left to place the cell in hand and still fetch an overcharged one. */
@@ -89,7 +89,8 @@ public class Planner
 	private static final int SOLO_BARRIER_LOW_PERCENT = 35;
 	/** Solo: below this no power is added, and early in the game a better cell raises it, to half health, before it makes a second guardian. */
 	private static final int SOLO_BARRIER_DANGER_PERCENT = 30;
-	/** Solo: the health points of a barrier that does not outlast a portal visit or more power, and of one to raise before a second guardian. */
+	/** Solo: the health points a barrier needs to be left for a portal, to take more power, and not to be raised before a second guardian is made. */
+	private static final int SOLO_BARRIER_PORTAL_POINTS = 80;
 	private static final int SOLO_BARRIER_FRAIL_POINTS = 45;
 	private static final int SOLO_BARRIER_RAISE_POINTS = 30;
 	/** Solo: this close to the centre tile a lost barrier is rebuilt with the cell in hand, whatever it is. */
@@ -449,7 +450,9 @@ public class Planner
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
 		if (c.getStrategy() == Strategy.SOLO && pastOpening(s) && soloBarrierUnder(s, c, SOLO_BARRIER_LOW_PERCENT))
 		{
-			String low = "Your barrier was last seen at " + soloBarrier(s, c).getHealthPercent() + "%";
+			BarrierState barrier = soloBarrier(s, c);
+			String low = "Your barrier was last seen at " + barrier.getHealthPercent() + "%"
+				+ (barrier.getEstimatedPercent() < barrier.getHealthPercent() ? ", now about " + barrier.getEstimatedPercent() + "%" : "");
 			next = next.toBuilder().detail(next.getDetail().isEmpty() ? low : low + " - " + next.getDetail()).build();
 		}
 		if (next.getStep() == Step.CRAFT_ESSENCE && soloOneLoadLeft(s, c))
@@ -709,7 +712,8 @@ public class Planner
 			// Later ones for a guardian, as with one missing the barrier does not last the visit, or
 			// with one about to fall and the cell for it in hand, and for an overcharged cell until
 			// the game is nearly won.
-			if (soloBarrierPoints(s, c) < SOLO_BARRIER_FRAIL_POINTS)
+			// Nearly won, the game may end before the barrier does.
+			if (soloBarrierPoints(s, c) < (s.powerPercent() >= SOLO_NEARLY_WON_PERCENT ? SOLO_BARRIER_FRAIL_POINTS : SOLO_BARRIER_PORTAL_POINTS))
 			{
 				return true;
 			}
@@ -851,7 +855,9 @@ public class Planner
 	private static AltarChoice soloUsefulAltar(Snapshot s, PlannerSettings c)
 	{
 		if (c.getStrategy() != Strategy.SOLO || s.getChargedCell() != null || s.getUnchargedCells() == 0
-			|| (!guardianMissing(s, c) && soloDone(s, soloBarrierRank(s, c)) && s.powerPercent() >= SOLO_NEARLY_WON_PERCENT)
+			// The stones in hand count, as they go in on the way.
+			|| (!guardianMissing(s, c) && soloDone(s, soloBarrierRank(s, c))
+				&& s.getMaxPower() > 0 && 100 * (s.getPower() + s.stonesTotal()) / s.getMaxPower() >= SOLO_NEARLY_WON_PERCENT)
 			|| soloOneLoadLeft(s, c))
 		{
 			return null;
@@ -946,14 +952,16 @@ public class Planner
 		{
 			return null;
 		}
-		if (loaded && s.capacity() > 0 && s.getFragments() > 0)
+		// With the fragments to finish the game there is nothing to mine for, give or take what stray creatures cost.
+		int over = s.getFragments() + s.stonesTotal() + s.essenceTotal() + s.getPower() - s.getMaxPower() - SOLO_SPARE_FRAGMENTS;
+		// The wait is spent on a load then, which brings no creatures until it is taken to an altar.
+		boolean toCraft = loaded || over >= (s.getLastStep() == Step.CRAFT_ESSENCE ? -MIN_MINING_LEG : 0);
+		if (toCraft && s.capacity() > 0 && s.getFragments() > 0)
 		{
 			return craftEssence(s);
 		}
 		int rot = s.getAltarSecondsRemaining();
 		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS;
-		// With the fragments to finish the game there is nothing to mine for, give or take what stray creatures cost.
-		int over = s.getFragments() + s.stonesTotal() + s.essenceTotal() + s.getPower() - s.getMaxPower() - SOLO_SPARE_FRAGMENTS;
 		// A run to the remains is not begun for a few seconds, and one under way goes on through the change.
 		if (rot >= 0 && ((!mining && rot <= SOLO_WAIT_FOR_ALTARS_SECONDS) || over >= (mining ? 0 : -MIN_MINING_LEG)))
 		{
@@ -1848,6 +1856,13 @@ public class Planner
 				return Instruction.builder().step(Step.FILL_POUCHES).headline("Fill your pouches")
 					.detail("").items(pouchesWithSpace(s)).build();
 			}
+			if (betweenRounds && (s.getMaxPower() <= 0 || s.getPower() < s.getMaxPower()))
+			{
+				// From the moment the rift has closed until the next game the remains cannot be mined.
+				return Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait here, then mine as the game starts")
+					.detail(s.getSecondsToStart() >= 0 ? "Starts in " + s.getSecondsToStart() + "s" : "The remains cannot be mined before")
+					.target(Target.HUGE_REMAINS).urgency(Urgency.INFO).build();
+			}
 			return Instruction.builder().step(Step.MINE_HUGE_REMAINS).headline("Mine the huge remains")
 				.detail("").target(Target.HUGE_REMAINS).build();
 		}
@@ -2391,7 +2406,7 @@ public class Planner
 
 	// The solo barrier while it stands; with its place unknown, any barrier not left weak on purpose.
 	@Nullable
-	private static BarrierState soloBarrier(Snapshot s, PlannerSettings c)
+	public static BarrierState soloBarrier(Snapshot s, PlannerSettings c)
 	{
 		WorldPoint centre = soloCentre(s);
 		if (centre != null)
