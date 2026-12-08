@@ -317,6 +317,7 @@ public class GotrAutopilotPlugin extends Plugin
 				.portalTicks(s.isPortalOpen() ? portalTicks() : Collections.emptyMap())
 				.chosenTile(lastTile)
 				.lastStep(lastStep)
+				.lastTarget(instruction.getTarget())
 				.build();
 		}
 		if (config.strategy() == Strategy.SOLO && snapshot != null && s.getChargedCell() != null

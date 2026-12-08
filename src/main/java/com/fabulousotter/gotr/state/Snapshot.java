@@ -164,6 +164,8 @@ public class Snapshot
 	// Preserve in-progress actions when timing estimates fluctuate.
 	@Nullable
 	Step lastStep;
+	@Nullable
+	Target lastTarget;
 	boolean weakCellTablePresent;
 
 	@Builder.Default

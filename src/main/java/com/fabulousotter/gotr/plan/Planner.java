@@ -110,8 +110,9 @@ public class Planner
 	private static final int SOLO_WAIT_FOR_ALTARS_SECONDS = 10;
 	/** Solo: from here one overcharged guardian behind an overcharged barrier will do, with all the fragments to finish. */
 	private static final int SOLO_FINISH_PERCENT = 40;
-	/** Solo: a portal this close is not left for the far remains. */
-	private static final int SOLO_STAY_FOR_PORTAL_SECONDS = 35;
+	/** Solo: with a portal this close no run to the far remains is begun, and one begun goes on until this before it. */
+	private static final int SOLO_STAY_FOR_PORTAL_SECONDS = 50;
+	private static final int SOLO_LEAVE_REMAINS_SECONDS = 20;
 	/** Solo: closer to the Great Guardian than this the stones are handed in at once. */
 	private static final int SOLO_GUARDIAN_AWAY_SECONDS = 2;
 	/** Solo: handing in the stones on the way to an altar, which lets nobody in with them. */
@@ -749,8 +750,9 @@ public class Planner
 	private static boolean soloSkipsPortal(Snapshot s, PlannerSettings c)
 	{
 		int elapsed = s.getSecondsSinceStart();
-		// Once sent to the portal the player is on the way: an essence more does not turn them back.
-		if (c.getStrategy() != Strategy.SOLO || elapsed < 0 || s.getLastStep() == Step.ENTER_PORTAL)
+		// Once sent to the portal the player is on the way: an essence more does not turn them back. Only
+		// an altar does that they would be sent out again for.
+		if (c.getStrategy() != Strategy.SOLO || elapsed < 0 || (s.getLastStep() == Step.ENTER_PORTAL && !(soloLeavesPortal(s, c) && soloCellRun(s, c) != null)))
 		{
 			return false;
 		}
@@ -1122,7 +1124,14 @@ public class Planner
 		{
 			Instruction mine = mineFragments(s, c, s.getFragments() + missing);
 			int eta = s.getSecondsToNextPortal();
-			if (eta >= 0 && eta <= SOLO_STAY_FOR_PORTAL_SECONDS)
+			// The place is chosen with the walk there in mind, and then kept to: nobody is turned back on the way.
+			boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS;
+			boolean far = mining && (s.getLastTarget() == Target.LARGE_REMAINS || s.getLastTarget() == Target.GUARDIAN_REMAINS);
+			if (far)
+			{
+				mine = mine.toBuilder().headline(miningHeadline(s.getLastTarget())).target(s.getLastTarget()).build();
+			}
+			if (eta >= 0 && eta <= (far ? SOLO_LEAVE_REMAINS_SECONDS : SOLO_STAY_FOR_PORTAL_SECONDS))
 			{
 				mine = mine.toBuilder().headline("Mine here until the portal opens in ~" + eta + "s").target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
 			}
