@@ -208,6 +208,9 @@ public class GotrAutopilotPlugin extends Plugin
 	@Getter
 	@Nullable
 	private Instruction followUp;
+	@Getter
+	@Nullable
+	private TileObject followUpObject;
 	private Step lastStep = Step.NOT_IN_GAME;
 	private Altar lastAltar;
 	private WorldPoint lastTile;
@@ -261,6 +264,8 @@ public class GotrAutopilotPlugin extends Plugin
 		clearHintArrow();
 		snapshot = Snapshot.OUTSIDE;
 		instruction = NOT_IN_GAME;
+		followUp = null;
+		followUpObject = null;
 		targetNpc = null;
 		targetObject = null;
 		countdownObject = null;
@@ -288,6 +293,7 @@ public class GotrAutopilotPlugin extends Plugin
 		{
 			targetNpc = null;
 			targetObject = null;
+			followUpObject = null;
 			countdownObject = null;
 			path = Pathfinder.Path.EMPTY;
 		}
@@ -361,6 +367,9 @@ public class GotrAutopilotPlugin extends Plugin
 
 		targetNpc = resolveNpc(next);
 		targetObject = targetNpc == null ? resolveObject(next) : null;
+		// From inside an altar the temple is out of sight.
+		TileObject then = followUp != null && s.getLocation() == Location.TEMPLE ? resolveObject(followUp) : null;
+		followUpObject = then == targetObject ? null : then;
 		countdownObject = resolveCountdownObject(s, next);
 		updateHintArrow(next);
 		path = config.showPath() ? computePath(next) : Pathfinder.Path.EMPTY;

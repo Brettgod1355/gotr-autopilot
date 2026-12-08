@@ -564,9 +564,9 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "showNextStep",
 		name = "Solo: show the next step",
-		description = "A line with the step after the current one, when that is<br>"
-			+ "all but certain: where your cell goes once you are out of an<br>"
-			+ "altar, and setting up before a game",
+		description = "A line with the step after the current one, and a faint mark<br>"
+			+ "where it is, when that is all but certain: where your cell goes<br>"
+			+ "once you are out of an altar, and setting up before a game",
 		section = displaySection,
 		position = 8
 	)

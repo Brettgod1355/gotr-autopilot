@@ -72,6 +72,8 @@ public class SceneOverlay extends Overlay
 	private static final Stroke CLIMB_STROKE = new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10f,
 		new float[]{8f, 8f}, 0f);
 	private static final int PATH_ALPHA = 160;
+	// The colour of the next step in the panel, see-through.
+	private static final Color NEXT = new Color(110, 200, 255, 130);
 	private static final int PATH_RESYNC_TILES = 2;
 	private static final int TILE_LABEL_HEIGHT = 40;
 	private static final int OBJECT_LABEL_HEIGHT = 120;
@@ -116,6 +118,7 @@ public class SceneOverlay extends Overlay
 		drawActiveAltarRunes(graphics);
 		drawDoNotPowerUp(graphics, instruction);
 		drawStandAt(graphics, instruction);
+		drawNextSpot(graphics);
 		if (instruction.getTarget() == Target.NONE)
 		{
 			return null;
@@ -164,6 +167,21 @@ public class SceneOverlay extends Overlay
 			}
 		}
 		return null;
+	}
+
+	// Where the next step is, fainter than the current one and without a path.
+	private void drawNextSpot(Graphics2D graphics)
+	{
+		TileObject object = plugin.getFollowUpObject();
+		if (object == null)
+		{
+			return;
+		}
+		outline(object, NEXT);
+		if (config.showTargetLabel())
+		{
+			label(graphics, object.getLocalLocation(), "Next", NEXT, object instanceof GroundObject ? TILE_LABEL_HEIGHT : OBJECT_LABEL_HEIGHT);
+		}
 	}
 
 	private void drawDoNotPowerUp(Graphics2D graphics, Instruction instruction)
