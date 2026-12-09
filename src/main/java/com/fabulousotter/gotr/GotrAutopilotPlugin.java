@@ -983,7 +983,7 @@ public class GotrAutopilotPlugin extends Plugin
 		boolean combo = config.combinationRunes() && s.isBindingNecklaceWorn() && s.getBaseRuneCount() > 0;
 		return PlannerSettings.builder()
 			.strategy(config.strategy())
-			.openingFragmentTarget(config.openingFragments())
+
 			.craftWindowSeconds(config.craftWindow())
 			.minFragmentsToCraft(config.minFragmentsToCraft())
 			.desiredGuardians(config.desiredGuardians())

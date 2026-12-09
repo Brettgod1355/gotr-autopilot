@@ -79,26 +79,6 @@ public interface GotrAutopilotConfig extends Config
 		return Strategy.MASS;
 	}
 
-	@Range(
-		min = 0,
-		max = 300
-	)
-	@ConfigItem(
-		keyName = "openingRun",
-		name = "Opening fragment target",
-		description = "0 (best for most): mine until it is time to be back<br>"
-			+ "for the first altars, worked out from your walk, your<br>"
-			+ "pouches and your speed. A number (30 or more) also stops<br>"
-			+ "the run at that many fragments. General stops at its<br>"
-			+ "craft window.<br>"
-			+ "Not used by Solo, which mines until the altars open",
-		section = strategySection,
-		position = 1
-	)
-	default int openingFragments()
-	{
-		return 0;
-	}
 
 	@Range(
 		min = 20,
@@ -107,10 +87,10 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "craftWindow",
 		name = "Craft window (s)",
-		description = "In the opening, stop mining and craft essence this<br>"
-			+ "many seconds before the first altars open; later runs<br>"
-			+ "mine a full load. In the Mass strategy the opening<br>"
-			+ "run always mines to its target",
+		description = "General: in the opening, stop mining and craft essence<br>"
+			+ "this many seconds before the first altars open; later<br>"
+			+ "runs mine a full load. Mass works out when to stop from<br>"
+			+ "your walk, your pouches and your speed",
 		section = strategySection,
 		position = 2
 	)
