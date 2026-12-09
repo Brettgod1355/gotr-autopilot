@@ -162,6 +162,10 @@ public class Planner
 	/** From fully charged to the rift closing, and what crafting in an altar and handing in takes. */
 	public static final int FULL_TO_CLOSE_SECONDS = (int) Math.round(Snapshot.FULL_TO_CLOSE_TICKS * 0.6);
 	private static final int CRAFT_AND_HAND_IN_SECONDS = 9;
+	/** About how long a portal leaves for mining in the huge remains, after the walk in and the pouches. */
+	private static final int PORTAL_MINING_TICKS = 32;
+	/** The workbench never moves. */
+	private static final WorldPoint WORKBENCH = new WorldPoint(3611, 9486, 0);
 	/** Seconds before the game starts at which the plan moves to the remains regardless of cells. */
 	private static final int POSITION_SECONDS = 10;
 	/** Portal cadence and the time one costs: the walk in, the 30 s inside and the altar trip for the essence. */
@@ -1958,9 +1962,9 @@ public class Planner
 
 	private Instruction portalPrep(Snapshot s, PlannerSettings c, int portalEta)
 	{
-		// The pool is by the parts, and every rune kept takes a slot the portal's essence could have.
-		// With fragments to craft the bench sends the player there anyway; once begun, it is finished.
-		if (s.getDepositableRunes() > 0 && s.getFragments() == 0
+		// The pool is by the parts, and every rune kept takes a slot the portal's essence could have, if it
+		// fills them all: with more room than it fills, a slot is worth less than the walk. Once begun, it is finished.
+		if (s.getDepositableRunes() > 0 && (s.getFragments() == 0 || s.capacity() <= s.getHugePerTick() * PORTAL_MINING_TICKS)
 			&& (s.getLastStep() == Step.DEPOSIT_RUNES || portalEta >= walkSeconds(s, Target.DEPOSIT_POOL, 10) + 2))
 		{
 			return depositRunes(s).toBuilder().detail("Portal in ~" + portalEta + "s").build();
@@ -2730,6 +2734,7 @@ public class Planner
 		int bestNeed = -1;
 		int bestDistance = Integer.MAX_VALUE;
 		int bestBack = Integer.MAX_VALUE;
+		double bestBenchGap = Double.MAX_VALUE;
 		for (BarrierState barrier : s.getBarriers())
 		{
 			int hp = barrier.getHealthPercent();
@@ -2743,12 +2748,16 @@ public class Planner
 				distance -= TILES_PER_CELL_ENERGY * (cell.getStrengthenEnergy() - cell.getRechargeEnergy());
 			}
 			// Even, the one nearer the bench: the way back is the way the next errand starts.
-			if (need > bestNeed || (need == bestNeed && (distance < bestDistance || (distance == bestDistance && back < bestBack))))
+			// Even in steps, as diagonal ones count the same, the one nearer the bench as the crow flies, as it looks.
+			double benchGap = Math.hypot(barrier.getLocation().getX() - WORKBENCH.getX(), barrier.getLocation().getY() - WORKBENCH.getY());
+			if (need > bestNeed || (need == bestNeed && (distance < bestDistance || (distance == bestDistance
+				&& (back < bestBack || (back == bestBack && benchGap < bestBenchGap))))))
 			{
 				best = barrier;
 				bestNeed = need;
 				bestDistance = distance;
 				bestBack = back;
+				bestBenchGap = benchGap;
 			}
 		}
 		return best;

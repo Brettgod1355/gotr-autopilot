@@ -45,7 +45,8 @@ public class RateTracker
 	private static final double PRIOR_LARGE = 0.6;
 	private static final double PRIOR_PARTS = 0.4;
 	private static final double PRIOR_CRAFT = 1.0;
-	private static final double PRIOR_HUGE = 0.6;
+	// 13 recorded visits: the first essence 5 ticks after the click, then 4 every 3 ticks, pouches filled on the way.
+	private static final double PRIOR_HUGE = 1.3;
 	// Two minutes of samples: a small team hands in lumps of stones a minute or so apart.
 	private static final int POWER_WINDOW_TICKS = 200;
 	// How much of each tick's fresh slope goes into the smoothed rate.

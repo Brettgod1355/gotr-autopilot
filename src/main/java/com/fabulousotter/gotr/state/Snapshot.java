@@ -184,7 +184,7 @@ public class Snapshot
 	@Builder.Default
 	double craftPerTick = 1.0;
 	@Builder.Default
-	double hugePerTick = 0.6;
+	double hugePerTick = 1.3;
 	/** From fully charged to the rift closing: 32 ticks in every recorded game. Power-ups count until then. */
 	public static final int FULL_TO_CLOSE_TICKS = 32;
 
