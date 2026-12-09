@@ -52,6 +52,8 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 public class InstructionOverlay extends OverlayPanel
 {
 	private static final Color INFO = new Color(200, 200, 200);
+	/** Mass games last some ten minutes: an estimate far beyond is noise. */
+	private static final int MAX_CLOSE_SHOWN_SECONDS = 15 * 60;
 	// The step to come, apart from the one to do now and its details.
 	private static final Color NEXT = new Color(110, 200, 255);
 	private static final Color NORMAL = new Color(120, 255, 200);
@@ -186,7 +188,8 @@ public class InstructionOverlay extends OverlayPanel
 			}
 			// The rift closes some 19 s after fully charged.
 			int close = s.getSecondsToClose() >= 0 ? s.getSecondsToClose() + Planner.FULL_TO_CLOSE_SECONDS : s.getSecondsToRiftClose();
-			if (close >= 0)
+			// Early on, with little power gained yet, the estimate runs to hours: that is noise, not a time.
+			if (close >= 0 && close <= MAX_CLOSE_SHOWN_SECONDS)
 			{
 				sb.append(sb.length() > 0 ? "  " : "").append("closes ~").append(clock(close));
 			}
