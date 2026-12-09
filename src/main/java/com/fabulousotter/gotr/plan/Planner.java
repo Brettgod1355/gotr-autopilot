@@ -1549,6 +1549,27 @@ public class Planner
 
 	private Instruction massPlan(Snapshot s, PlannerSettings c)
 	{
+		AltarChoice choice = s.essenceTotal() > 0 ? AltarChooser.choose(s, c) : null;
+		int rot = s.getAltarSecondsRemaining();
+		// Mass: the only usable altar is the type already over the balance, the points of which buy nothing without the
+		// other. The next pair, at most 20 s away, often brings one of the other type: meanwhile the rest of the plan goes on.
+		if (c.getStrategy() == Strategy.MASS && choice != null && rot >= 0 && rot <= BALANCE_WAIT_SECONDS && s.getLastStep() != Step.GO_TO_ALTAR
+			&& !choice.isViaTalisman() && AltarChooser.overSupplied(choice, s, c, s.essenceTotal()) && !AltarChooser.otherUsable(choice, s))
+		{
+			Instruction without = massPlan(s, c, true);
+			String skip = "Skip " + choice.getAltar().getLabel().toLowerCase();
+			String why = "You are short of " + choice.getAltar().getAlignment().other().getLabel().toLowerCase() + " points";
+			if (without.getStep() == Step.WAIT_FOR_ALTAR)
+			{
+				return without.toBuilder().headline(skip + ", next altars in " + rot + "s").detail(why).build();
+			}
+			return without.getDetail().isEmpty() ? without.toBuilder().detail(skip + ": " + why.toLowerCase()).build() : without;
+		}
+		return massPlan(s, c, false);
+	}
+
+	private Instruction massPlan(Snapshot s, PlannerSettings c, boolean skipAltar)
+	{
 		int essence = s.essenceTotal();
 		int room = s.capacity();
 		int fragments = s.getFragments();
@@ -1564,8 +1585,8 @@ public class Planner
 				.target(Target.UNCHARGED_CELL_TABLE).build();
 		}
 
-		AltarChoice choice = essence > 0 ? AltarChooser.choose(s, c) : null;
-		if (essence >= MIN_TRIP_ESSENCE && choice == null && !topUpWorthIt(s, essence) && AltarChooser.tooFar(s, c))
+		AltarChoice choice = essence > 0 && !skipAltar ? AltarChooser.choose(s, c) : null;
+		if (essence >= MIN_TRIP_ESSENCE && choice == null && !topUpWorthIt(s, essence) && (skipAltar || AltarChooser.tooFar(s, c)))
 		{
 			return waitInCentre(s.getAltarSecondsRemaining());
 		}
@@ -1647,17 +1668,6 @@ public class Planner
 			boolean weak = choice.getAltar().getCellTier() == CellTier.WEAK && choice.getCombination() == null;
 			int rot = s.getAltarSecondsRemaining();
 			// A walk to it under way goes on: turning round on it gains nothing.
-			// Mass: the only usable altar is the type already over the balance, the points of which buy nothing without
-			// the other. The next pair, at most 20 s away, often brings one of the other type.
-			if (c.getStrategy() == Strategy.MASS && rot >= 0 && rot <= BALANCE_WAIT_SECONDS && s.getLastStep() != Step.GO_TO_ALTAR
-				&& !choice.isViaTalisman() && AltarChooser.overSupplied(choice, s, c, essence) && !AltarChooser.otherUsable(choice, s))
-			{
-				Alignment short_ = choice.getAltar().getAlignment().other();
-				return Instruction.builder().step(Step.WAIT_FOR_ALTAR)
-					.headline("Skip " + choice.getAltar().getLabel().toLowerCase() + ", next altars in " + rot + "s")
-					.detail("You are short of " + short_.getLabel().toLowerCase() + " points")
-					.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
-			}
 			if (weak && !choice.isViaTalisman() && rot >= 0 && rot <= c.getWeakAltarWaitSeconds() && s.getLastStep() != Step.GO_TO_ALTAR)
 			{
 				return weakAltarWait(s, choice, rot);
