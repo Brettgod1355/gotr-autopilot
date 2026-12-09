@@ -272,7 +272,8 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "barrierPriority",
 		name = "Barrier to tend",
-		description = "Lowest health: the barrier that needs your cell the most.<br>"
+		description = "Lowest health: one under 60% first, then one your cell<br>"
+			+ "strengthens (more energy), then the lowest below 90%.<br>"
 			+ "Closest: the one with the shortest walk, there and on to the<br>"
 			+ "workbench, unless another is about to break or your cell can<br>"
 			+ "strengthen one a little further on. Not used by Solo, which<br>"
