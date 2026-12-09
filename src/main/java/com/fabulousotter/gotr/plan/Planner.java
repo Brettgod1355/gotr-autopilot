@@ -1543,8 +1543,9 @@ public class Planner
 		int essence = s.essenceTotal();
 		int room = s.capacity();
 		int fragments = s.getFragments();
-		// Stones handed in after fully charged still count, until the rift closes.
-		int close = s.getSecondsToClose() < 0 ? -1 : s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
+		// Stones handed in after fully charged still count, until the rift closes. Before the first altars
+		// open nobody can power up, so an estimate then is no more than noise.
+		int close = s.getSecondsToClose() < 0 || (!altarsOpen(s) && !s.isAnyPortalThisGame()) ? -1 : s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
 
 		if (s.getUnchargedCells() == 0 && s.getChargedCell() == null && essence == 0
 			&& walkSeconds(s, Target.UNCHARGED_CELL_TABLE, 30) <= 12)

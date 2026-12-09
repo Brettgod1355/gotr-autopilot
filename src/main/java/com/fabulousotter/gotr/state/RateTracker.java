@@ -116,7 +116,13 @@ public class RateTracker
 		{
 			return;
 		}
-		if (lastPower >= 0 && tick <= ownUntilTick && power > lastPower)
+		// The bar shows 0% until a game starts, then its opening 10% at once: that is no one's power-up.
+		if (lastPower <= 0 && power > 0 || power < lastPower)
+		{
+			powerSamples.clear();
+			ownPower = 0;
+		}
+		else if (lastPower >= 0 && tick <= ownUntilTick && power > lastPower)
 		{
 			ownPower += power - lastPower;
 		}
