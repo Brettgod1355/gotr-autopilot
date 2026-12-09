@@ -170,6 +170,7 @@ public class StateTracker
 		ObjectID.GOTR_BARRIER_NOENTRY
 	);
 	private static final int CLOSING_SECONDS = 30;
+
 	// How far from the entrance barrier or the Rewards Guardian still counts as the lobby.
 	private static final int LOBBY_RADIUS = 40;
 	// Fallback until a complete intermission has been observed.
@@ -208,6 +209,8 @@ public class StateTracker
 	private int gameStartTick = -1;
 	private int startAtTick = -1;
 	private int closingTick = -1;
+	// When the Great Guardian was fully charged, until the rift has closed.
+	private int fullTick = -1;
 	private int gameEndTick = -1;
 	private int learnedBreakSeconds = -1;
 	private int lastPortalSpawnTick = -1;
@@ -348,6 +351,7 @@ public class StateTracker
 		gameStartTick = -1;
 		startAtTick = -1;
 		closingTick = -1;
+		fullTick = -1;
 		gameEndTick = -1;
 		loadBreak();
 		lastPortalSpawnTick = -1;
@@ -562,6 +566,7 @@ public class StateTracker
 			{
 				phase = GamePhase.CLOSING;
 				closingTick = client.getTickCount();
+				fullTick = complete ? closingTick : -1;
 			}
 		}
 		else if (closed)
@@ -609,6 +614,7 @@ public class StateTracker
 			gameStartTick = tick;
 			startAtTick = -1;
 			closingTick = -1;
+			fullTick = -1;
 			gameEndTick = -1;
 			lastPortalSpawnTick = -1;
 			anyPortalThisGame = false;
@@ -628,6 +634,7 @@ public class StateTracker
 		{
 			phase = GamePhase.CLOSING;
 			closingTick = tick;
+			fullTick = -1;
 			return;
 		}
 		if (msg.contains("You found some loot:"))
@@ -1612,7 +1619,18 @@ public class StateTracker
 			.craftPerTick(rates.craftPerTick())
 			.hugePerTick(rates.hugePerTick())
 			.secondsToClose(phase == GamePhase.ACTIVE ? rates.secondsToClose(hudPower, hudMaxPower) : -1)
+			.secondsToRiftClose(riftCloseSeconds())
 			.build();
+	}
+
+	// After fully charged, until the rift closes; -1 otherwise.
+	private int riftCloseSeconds()
+	{
+		if (phase != GamePhase.CLOSING || fullTick < 0)
+		{
+			return -1;
+		}
+		return Math.max(0, ticksToSeconds(Snapshot.FULL_TO_CLOSE_TICKS - (client.getTickCount() - fullTick)));
 	}
 
 	@Nullable

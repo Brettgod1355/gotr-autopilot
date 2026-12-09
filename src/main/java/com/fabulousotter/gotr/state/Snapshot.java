@@ -185,8 +185,15 @@ public class Snapshot
 	double craftPerTick = 1.0;
 	@Builder.Default
 	double hugePerTick = 0.6;
+	/** From fully charged to the rift closing: 32 ticks in every recorded game. Power-ups count until then. */
+	public static final int FULL_TO_CLOSE_TICKS = 32;
+
+	// Until fully charged, from the crowd's rate; the rift closes 19 s after that.
 	@Builder.Default
 	int secondsToClose = -1;
+	// Once fully charged: until the rift closes, as power-ups still count until then.
+	@Builder.Default
+	int secondsToRiftClose = -1;
 	// Walking distances are in tiles; absent entries are unknown.
 	@Builder.Default
 	Map<Target, Integer> travelTicks = ImmutableMap.of();

@@ -159,6 +159,9 @@ public class Planner
 	private static final int OPENING_NOTICE_SECONDS = 20;
 	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 40;
 	private static final int STAY_NEAR_PORTAL_SECONDS = 45;
+	/** From fully charged to the rift closing, and what crafting in an altar and handing in takes. */
+	public static final int FULL_TO_CLOSE_SECONDS = (int) Math.round(Snapshot.FULL_TO_CLOSE_TICKS * 0.6);
+	private static final int CRAFT_AND_HAND_IN_SECONDS = 9;
 	/** Seconds before the game starts at which the plan moves to the remains regardless of cells. */
 	private static final int POSITION_SECONDS = 10;
 	/** Portal cadence and the time one costs: the walk in, the 30 s inside and the altar trip for the essence. */
@@ -448,6 +451,25 @@ public class Planner
 
 	private Instruction ended(Snapshot s, PlannerSettings c)
 	{
+		// Fully charged, but the rift is still open: a load in an altar is crafted and handed in if there is time.
+		if (s.getLocation() == Location.ALTAR_ROOM && s.getAltarRoom() != null && s.essenceTotal() > 0
+			&& s.getSecondsToRiftClose() >= CRAFT_AND_HAND_IN_SECONDS)
+		{
+			Instruction craft = inAltar(s, c);
+			if (craft.getStep() == Step.CRAFT_RUNES)
+			{
+				return craft.toBuilder().detail("Then hand in your stones: the rift closes in ~" + s.getSecondsToRiftClose() + "s").urgency(Urgency.HIGH).build();
+			}
+		}
+		// A walk to an altar under way goes on if the stones can still be handed in.
+		if (s.getLocation() == Location.TEMPLE && s.getLastStep() == Step.GO_TO_ALTAR && s.essenceTotal() > 0 && !s.hasStones() && s.getSecondsToRiftClose() >= 0)
+		{
+			AltarChoice choice = AltarChooser.choose(s, c);
+			if (choice != null && altarWalkSeconds(s, choice) + CRAFT_AND_HAND_IN_SECONDS <= s.getSecondsToRiftClose())
+			{
+				return goToAltar(s, choice, "The rift closes in ~" + s.getSecondsToRiftClose() + "s");
+			}
+		}
 		// With a portal open the stones wait their turn among the errands that fit before it closes.
 		if (s.hasStones() && s.getLocation() == Location.TEMPLE && (!s.isPortalOpen() || c.isLeaveAfterGame()) && !(leaves(s, c) && s.getPhase() == GamePhase.ENDED))
 		{
@@ -1521,7 +1543,8 @@ public class Planner
 		int essence = s.essenceTotal();
 		int room = s.capacity();
 		int fragments = s.getFragments();
-		int close = s.getSecondsToClose();
+		// Stones handed in after fully charged still count, until the rift closes.
+		int close = s.getSecondsToClose() < 0 ? -1 : s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
 
 		if (s.getUnchargedCells() == 0 && s.getChargedCell() == null && essence == 0
 			&& walkSeconds(s, Target.UNCHARGED_CELL_TABLE, 30) <= 12)
@@ -1749,8 +1772,7 @@ public class Planner
 		}
 		// The large remains are too far to be back from in time for the portal.
 		boolean atLarge = s.getLastStep() == Step.MINE_FRAGMENTS && s.getLastTarget() == Target.LARGE_REMAINS;
-		if (!opening && !atLarge && portalEta >= 0 && portalEta <= STAY_NEAR_PORTAL_SECONDS && room >= c.getPortalMinCapacity()
-			&& (close < 0 || close > portalEta + 30))
+		if (!opening && !atLarge && portalEta >= 0 && portalEta <= STAY_NEAR_PORTAL_SECONDS && room >= c.getPortalMinCapacity())
 		{
 			return portalPrep(s, c, portalEta);
 		}
@@ -1935,6 +1957,13 @@ public class Planner
 
 	private Instruction portalPrep(Snapshot s, PlannerSettings c, int portalEta)
 	{
+		// The pool is by the parts, and every rune kept takes a slot the portal's essence could have.
+		// With fragments to craft the bench sends the player there anyway; once begun, it is finished.
+		if (s.getDepositableRunes() > 0 && s.getFragments() == 0
+			&& (s.getLastStep() == Step.DEPOSIT_RUNES || portalEta >= walkSeconds(s, Target.DEPOSIT_POOL, 10) + 2))
+		{
+			return depositRunes(s).toBuilder().detail("Portal in ~" + portalEta + "s").build();
+		}
 		// The portal is at most a few seconds further from the parts, so mining goes on until it opens.
 		if (!miningByEntrance(s) && portalEta <= walkSeconds(s, Target.GUARDIAN_REMAINS_ENTRANCE, 10) + MIN_PORTAL_STINT_SECONDS)
 		{
@@ -2689,23 +2718,26 @@ public class Planner
 		BarrierState best = null;
 		int bestNeed = -1;
 		int bestDistance = Integer.MAX_VALUE;
+		int bestBack = Integer.MAX_VALUE;
 		for (BarrierState barrier : s.getBarriers())
 		{
 			int hp = barrier.getHealthPercent();
 			int need = hp >= 0 && hp < CRITICAL_PERCENT ? 1 : 0;
 			int straight = s.getPlayerLocation() == null ? 0 : barrier.getLocation().distanceTo2D(s.getPlayerLocation());
-			int distance = s.getBarrierTicks().getOrDefault(barrier.getLocation(), straight)
-				+ (s.essenceTotal() == 0 ? s.getBarrierReturnTicks().getOrDefault(barrier.getLocation(), 0) : 0);
+			int back = s.getBarrierReturnTicks().getOrDefault(barrier.getLocation(), 0);
+			int distance = s.getBarrierTicks().getOrDefault(barrier.getLocation(), straight) + (s.essenceTotal() == 0 ? back : 0);
 			CellTier cell = s.getChargedCell();
 			if (cell != null && barrier.getTier().getRank() < cell.getRank())
 			{
 				distance -= TILES_PER_CELL_ENERGY * (cell.getStrengthenEnergy() - cell.getRechargeEnergy());
 			}
-			if (need > bestNeed || (need == bestNeed && distance < bestDistance))
+			// Even, the one nearer the bench: the way back is the way the next errand starts.
+			if (need > bestNeed || (need == bestNeed && (distance < bestDistance || (distance == bestDistance && back < bestBack))))
 			{
 				best = barrier;
 				bestNeed = need;
 				bestDistance = distance;
+				bestBack = back;
 			}
 		}
 		return best;

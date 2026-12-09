@@ -688,9 +688,14 @@ public class GotrAutopilotPlugin extends Plugin
 			}
 			int x = at.getSceneX();
 			int y = at.getSceneY();
-			int d = from == null ? pathfinder.distanceTo(x, y, x, y, transports)
-				: pathfinder.distanceBetween(from.getSceneMinLocation().getX(), from.getSceneMinLocation().getY(),
-					from.getSceneMaxLocation().getX(), from.getSceneMaxLocation().getY(), x, y, x, y, transports);
+			// The barriers in the gaps block every square beside their tile: then the nearest one a step further out.
+			int d = -1;
+			for (int r = 0; r <= 1 && d < 0; r++)
+			{
+				d = from == null ? pathfinder.distanceTo(x - r, y - r, x + r, y + r, transports)
+					: pathfinder.distanceBetween(from.getSceneMinLocation().getX(), from.getSceneMinLocation().getY(),
+						from.getSceneMaxLocation().getX(), from.getSceneMaxLocation().getY(), x - r, y - r, x + r, y + r, transports);
+			}
 			if (d >= 0)
 			{
 				out.put(barrier.getLocation(), d);

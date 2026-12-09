@@ -27,6 +27,7 @@ package com.fabulousotter.gotr.overlay;
 import com.fabulousotter.gotr.GotrAutopilotConfig;
 import com.fabulousotter.gotr.GotrAutopilotPlugin;
 import com.fabulousotter.gotr.plan.Instruction;
+import com.fabulousotter.gotr.plan.Planner;
 import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Strategy;
 import com.fabulousotter.gotr.plan.Urgency;
@@ -183,9 +184,11 @@ public class InstructionOverlay extends OverlayPanel
 			{
 				sb.append(clock(s.getSecondsSinceStart()));
 			}
-			if (s.getSecondsToClose() >= 0)
+			// The rift closes some 19 s after fully charged.
+			int close = s.getSecondsToClose() >= 0 ? s.getSecondsToClose() + Planner.FULL_TO_CLOSE_SECONDS : s.getSecondsToRiftClose();
+			if (close >= 0)
 			{
-				sb.append(sb.length() > 0 ? "  " : "").append("closes ~").append(clock(s.getSecondsToClose()));
+				sb.append(sb.length() > 0 ? "  " : "").append("closes ~").append(clock(close));
 			}
 			left = sb.toString();
 			if (!s.isPortalOpen() && s.getSecondsToNextPortal() >= 0)
