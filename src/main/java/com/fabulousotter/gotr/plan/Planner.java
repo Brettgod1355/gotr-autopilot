@@ -126,6 +126,8 @@ public class Planner
 	private static final int SOLO_PLACE_CELL_SECONDS = 25;
 	/** Solo: about what the opening yields, to choose between the large remains and the parts. */
 	private static final int SOLO_OPENING_FRAGMENTS = 120;
+	/** The first altars open two minutes into a game. */
+	private static final int FIRST_ALTARS_SECONDS = 120;
 	private static final int SOLO_GET_READY_SECONDS = 10;
 	/** Solo: too close to the next portal to begin crafting. Waiting any longer costs more than it saves. */
 	private static final int SOLO_PORTAL_SOON_SECONDS = 12;
@@ -2258,6 +2260,12 @@ public class Planner
 	// The first altars have opened: from here the altar countdown runs to the next pair, 20 s away at most.
 	private static boolean altarsOpen(Snapshot s)
 	{
+		// The HUD shows the first pair greyed out before they open, and that can read as open.
+		int since = s.getSecondsSinceStart();
+		if (since >= 0 && since < FIRST_ALTARS_SECONDS && !s.isAnyPortalThisGame() && !s.isAltarVisitedThisGame())
+		{
+			return false;
+		}
 		return s.getActiveElemental() != null || s.getActiveCatalytic() != null;
 	}
 
