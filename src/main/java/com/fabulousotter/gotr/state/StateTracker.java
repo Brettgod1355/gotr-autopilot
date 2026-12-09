@@ -117,6 +117,8 @@ public class StateTracker
 	private static final int HUGE_REMAINS_NORTH = 9516;
 	private static final int HUGE_REMAINS_SOUTH = 9496;
 	private static final int FIRST_PORTAL_SECONDS = 160;
+	// The creatures attack, and the first altars open, 201 ticks after "The rift becomes active!" in 26 recorded games.
+	private static final int FIRST_ALTARS_TICKS = 201;
 	private static final int PORTAL_INTERVAL_SECONDS = 140;
 	private static final int INVENTORY_SIZE = 28;
 	private static final int QUEST_REFRESH_TICKS = 100;
@@ -623,6 +625,12 @@ public class StateTracker
 			portalOpen = false;
 			portalClosesTick = -1;
 			barrierMemory.forgetHealth();
+			return;
+		}
+		// Two minutes in, every game. Joined during the opening, "The rift becomes active!" came on entering, not at the start.
+		if (msg.contains("Creatures from the Abyss begin their attack!") && phase == GamePhase.ACTIVE)
+		{
+			gameStartTick = tick - FIRST_ALTARS_TICKS;
 			return;
 		}
 		if (msg.contains("points for using cells this game"))
