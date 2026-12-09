@@ -46,9 +46,10 @@ public class PlannerSettings
 	@Builder.Default
 	int craftWindowSeconds = 50;
 
+	// A number below the smallest run worth crafting counts as that run: one fragment would be crafted and mined for again.
 	public int getOpeningFragmentTarget()
 	{
-		return openingFragmentTarget > 0 ? openingFragmentTarget : AUTOMATIC_OPENING;
+		return openingFragmentTarget > 0 ? Math.max(openingFragmentTarget, minFragmentsToCraft) : AUTOMATIC_OPENING;
 	}
 	@Builder.Default
 	int minFragmentsToCraft = 30;

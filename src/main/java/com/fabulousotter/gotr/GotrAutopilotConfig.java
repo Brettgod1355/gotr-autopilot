@@ -88,8 +88,9 @@ public interface GotrAutopilotConfig extends Config
 		name = "Opening fragment target",
 		description = "0 (best for most): mine until it is time to be back<br>"
 			+ "for the first altars, worked out from your walk, your<br>"
-			+ "pouches and your speed. A number also stops the run at<br>"
-			+ "that many fragments. General stops at its craft window.<br>"
+			+ "pouches and your speed. A number (30 or more) also stops<br>"
+			+ "the run at that many fragments. General stops at its<br>"
+			+ "craft window.<br>"
 			+ "Not used by Solo, which mines until the altars open",
 		section = strategySection,
 		position = 1
