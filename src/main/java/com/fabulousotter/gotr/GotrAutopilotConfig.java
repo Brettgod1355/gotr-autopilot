@@ -80,23 +80,23 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@Range(
-		min = 30,
+		min = 0,
 		max = 300
 	)
 	@ConfigItem(
-		keyName = "openingFragments",
+		keyName = "openingRun",
 		name = "Opening fragment target",
-		description = "Fragments to mine before the first crafting run<br>"
-			+ "(wiki: ~120 team, 165 mass with a colossal pouch). Mass<br>"
-			+ "stops sooner when it is time to be back for the first<br>"
-			+ "altars, General if the craft window opens first. Not used<br>"
-			+ "by Solo, which mines until the first altars open",
+		description = "0 (best for most): mine until it is time to be back<br>"
+			+ "for the first altars, worked out from your walk, your<br>"
+			+ "pouches and your speed. A number also stops the run at<br>"
+			+ "that many fragments. General stops at its craft window.<br>"
+			+ "Not used by Solo, which mines until the altars open",
 		section = strategySection,
 		position = 1
 	)
 	default int openingFragments()
 	{
-		return 120;
+		return 0;
 	}
 
 	@Range(

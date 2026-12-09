@@ -158,8 +158,10 @@ public class Planner
 	private static final int MIN_PORTAL_STINT_SECONDS = 3;
 	// Mass, after the opening: with this many fragments, or any this close to a portal, no new run for more is begun.
 	private static final int MIN_LOAD_IN_HAND = 20;
-	// Mass, the opening run: what there should be time to craft before the first altars open, and the notice given.
-	private static final int OPENING_LOAD = 15;
+	// Mass, the opening run: what there should be time to craft before the first altars open is what the pouches and
+	// inventory hold less this, but at least the floor; and the notice given.
+	private static final int OPENING_LOAD_LESS = 20;
+	private static final int OPENING_LOAD_FLOOR = 10;
 	private static final int OPENING_NOTICE_SECONDS = 20;
 	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 40;
 	private static final int STAY_NEAR_PORTAL_SECONDS = 45;
@@ -1832,7 +1834,7 @@ public class Planner
 			return -1;
 		}
 		Target remains = miningTarget(s, c.getOpeningFragmentTarget() - s.getFragments());
-		return Math.max(0, rot - returnSeconds(s, remains, 15) - craftOnlySeconds(s, Math.min(s.capacity(), OPENING_LOAD)));
+		return Math.max(0, rot - returnSeconds(s, remains, 15) - craftOnlySeconds(s, Math.min(s.capacity(), Math.max(OPENING_LOAD_FLOOR, s.capacity() - OPENING_LOAD_LESS))));
 	}
 
 	private static boolean preppingForClose(Snapshot s)
@@ -2472,7 +2474,7 @@ public class Planner
 
 	private Instruction mineFragments(Snapshot s, PlannerSettings c, int target)
 	{
-		StringBuilder detail = new StringBuilder(s.getFragments() + " / " + target + " fragments");
+		StringBuilder detail = new StringBuilder(target >= PlannerSettings.AUTOMATIC_OPENING ? s.getFragments() + " fragments" : s.getFragments() + " / " + target + " fragments");
 		if (!s.isPickaxe())
 		{
 			detail.append(" - no pickaxe!");

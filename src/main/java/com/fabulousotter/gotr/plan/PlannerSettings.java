@@ -36,11 +36,20 @@ public class PlannerSettings
 {
 	@Builder.Default
 	Strategy strategy = Strategy.GENERAL;
+	/** What an automatic opening run counts as its target: the time to be back for the first altars ends it first. */
+	public static final int AUTOMATIC_OPENING = 300;
+
+	// 0: automatic, the run ends when it is time to be back for the first altars; otherwise also at this many fragments.
 	@Builder.Default
-	int openingFragmentTarget = 120;
+	int openingFragmentTarget = 0;
 	// Seconds before the first altars open at which the solo and general opening run stops to craft.
 	@Builder.Default
 	int craftWindowSeconds = 50;
+
+	public int getOpeningFragmentTarget()
+	{
+		return openingFragmentTarget > 0 ? openingFragmentTarget : AUTOMATIC_OPENING;
+	}
 	@Builder.Default
 	int minFragmentsToCraft = 30;
 	@Builder.Default
