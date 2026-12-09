@@ -1304,7 +1304,8 @@ public class Planner
 		{
 			return false;
 		}
-		int close = s.getSecondsToClose();
+		// Stones handed in until the rift closes, 19 s after fully charged, still count.
+		int close = s.getSecondsToClose() < 0 ? -1 : s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
 		int left = s.getPortalSecondsRemaining();
 		// The close estimate drifts by seconds each tick: once judged, the judgement holds
 		// until the estimate has moved a few seconds the other way.
