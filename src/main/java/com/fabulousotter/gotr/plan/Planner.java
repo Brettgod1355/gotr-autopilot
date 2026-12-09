@@ -126,6 +126,8 @@ public class Planner
 	private static final int SOLO_PLACE_CELL_SECONDS = 25;
 	/** Solo: about what the opening yields, to choose between the large remains and the parts. */
 	private static final int SOLO_OPENING_FRAGMENTS = 120;
+	/** A whole altar rotation: Mass skips an altar of the type over the balance when nothing of the other is usable. */
+	private static final int BALANCE_WAIT_SECONDS = 20;
 	/** The first altars open two minutes into a game. */
 	private static final int FIRST_ALTARS_SECONDS = 120;
 	private static final int SOLO_GET_READY_SECONDS = 10;
@@ -1645,6 +1647,17 @@ public class Planner
 			boolean weak = choice.getAltar().getCellTier() == CellTier.WEAK && choice.getCombination() == null;
 			int rot = s.getAltarSecondsRemaining();
 			// A walk to it under way goes on: turning round on it gains nothing.
+			// Mass: the only usable altar is the type already over the balance, the points of which buy nothing without
+			// the other. The next pair, at most 20 s away, often brings one of the other type.
+			if (c.getStrategy() == Strategy.MASS && rot >= 0 && rot <= BALANCE_WAIT_SECONDS && s.getLastStep() != Step.GO_TO_ALTAR
+				&& !choice.isViaTalisman() && AltarChooser.overSupplied(choice, s, c, essence) && !AltarChooser.otherUsable(choice, s))
+			{
+				Alignment short_ = choice.getAltar().getAlignment().other();
+				return Instruction.builder().step(Step.WAIT_FOR_ALTAR)
+					.headline("Skip " + choice.getAltar().getLabel().toLowerCase() + ", next altars in " + rot + "s")
+					.detail("You are short of " + short_.getLabel().toLowerCase() + " points")
+					.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
+			}
 			if (weak && !choice.isViaTalisman() && rot >= 0 && rot <= c.getWeakAltarWaitSeconds() && s.getLastStep() != Step.GO_TO_ALTAR)
 			{
 				return weakAltarWait(s, choice, rot);

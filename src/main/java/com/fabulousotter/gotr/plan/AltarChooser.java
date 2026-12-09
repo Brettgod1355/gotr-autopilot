@@ -283,6 +283,19 @@ class AltarChooser
 		return energy;
 	}
 
+	// The trip would leave the altar's type further ahead than the setting allows.
+	static boolean overSupplied(AltarChoice choice, Snapshot s, PlannerSettings c, int essence)
+	{
+		return imbalanceAfter(choice, s, c, essence) > c.getMaxImbalance();
+	}
+
+	// The open altar of the other type can be used.
+	static boolean otherUsable(AltarChoice choice, Snapshot s)
+	{
+		Altar other = choice.getAltar().getAlignment() == Alignment.ELEMENTAL ? s.getActiveCatalytic() : s.getActiveElemental();
+		return other != null && unusableReason(other, s) == null;
+	}
+
 	private static int imbalanceAfter(AltarChoice choice, Snapshot s, PlannerSettings c, int essence)
 	{
 		Alignment alignment = choice.getAltar().getAlignment();
