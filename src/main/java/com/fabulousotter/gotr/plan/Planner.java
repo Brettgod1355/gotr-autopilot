@@ -1672,7 +1672,7 @@ public class Planner
 			// Nor is mining by the entrance broken off for the few fragments it gives.
 			if (fragments > 0 && room > 0 && !miningByEntrance(s) && (craftSeconds <= portalEta || craftingUnderway(s)))
 			{
-				return craftEssence(s, c);
+				return beforeThePortal(craftEssence(s, c), portalEta);
 			}
 			return portalPrep(s, c, portalEta);
 		}
@@ -1743,7 +1743,7 @@ public class Planner
 				if (fragments >= room || enoughInHand || beforePortal
 					|| (fragments >= c.getMinFragmentsToCraft() && portalTooSoon))
 				{
-					return craftEssence(s, c);
+					return beforePortal ? beforeThePortal(craftEssence(s, c), s.getSecondsToNextPortal()) : craftEssence(s, c);
 				}
 			}
 		}
@@ -1972,6 +1972,16 @@ public class Planner
 		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine the guardian parts by the entrance")
 			.detail(portalEta > 0 ? "Portal in ~" + portalEta + "s" : "The portal opens any moment")
 			.target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
+	}
+
+	/**
+	 * Essence crafted before a portal is less to mine in it, so the load is in hand sooner: better than mining
+	 * more fragments by the entrance, which have to be crafted later all the same. The reason is said, as it looks like a waste.
+	 */
+	private static Instruction beforeThePortal(Instruction craft, int portalEta)
+	{
+		return craft.getStep() != Step.CRAFT_ESSENCE || !craft.getDetail().isEmpty() ? craft
+			: craft.toBuilder().detail("Portal in ~" + portalEta + "s: less to mine in there").build();
 	}
 
 	private static boolean miningByEntrance(Snapshot s)
