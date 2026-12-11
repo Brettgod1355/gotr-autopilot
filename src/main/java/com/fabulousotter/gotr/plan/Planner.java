@@ -163,6 +163,8 @@ public class Planner
 	private static final int OPENING_LOAD_LESS = 20;
 	private static final int OPENING_LOAD_FLOOR = 10;
 	private static final int OPENING_NOTICE_SECONDS = 20;
+	// Back in the centre this long before the first altars open, with a load already in hand.
+	private static final int FIRST_ALTAR_SPARE_SECONDS = 3;
 	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 40;
 	private static final int STAY_NEAR_PORTAL_SECONDS = 45;
 	/** From fully charged to the rift closing, and what crafting in an altar and handing in takes. */
@@ -2427,7 +2429,12 @@ public class Planner
 	private Instruction mineWhileWaitingForAltar(Snapshot s, PlannerSettings c)
 	{
 		int rot = s.getAltarSecondsRemaining();
-		if (rot >= 0 && rot <= c.getPortalWarningSeconds())
+		// A load in hand before the first altars, as after a start inside the portal: be back as they open. Once
+		// begun the walk goes on, as both it and the clock run down.
+		boolean first = rot >= 0 && !altarsOpen(s) && !s.isAnyPortalThisGame();
+		int leave = first ? rot - walkSeconds(s, Target.GREAT_GUARDIAN, 0) - FIRST_ALTAR_SPARE_SECONDS : -1;
+		if (rot >= 0 && (rot <= c.getPortalWarningSeconds()
+			|| (first && (leave <= 0 || (s.getLastStep() == Step.WAIT_FOR_ALTAR && rot <= OPENING_NOTICE_SECONDS + c.getPortalWarningSeconds())))))
 		{
 			return waitInCentre(rot);
 		}
@@ -2447,7 +2454,8 @@ public class Planner
 			return waitInCentre(rot);
 		}
 		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine while you wait for an altar")
-			.detail(s.getFragments() + " / " + target + " fragments").target(remains).build();
+			.detail((target >= PlannerSettings.AUTOMATIC_OPENING ? s.getFragments() + " fragments" : s.getFragments() + " / " + target + " fragments")
+				+ (leave > 0 && leave <= OPENING_NOTICE_SECONDS ? " - Leave in " + leave + "s" : "")).target(remains).build();
 	}
 
 	private static Instruction waitInCentre(int rot)
