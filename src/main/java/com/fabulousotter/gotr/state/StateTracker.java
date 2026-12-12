@@ -321,6 +321,8 @@ public class StateTracker
 	private int fillClickStored;
 	private int fillClickEssence;
 	private boolean bindingNecklaceWorn;
+	// Worn or carried since the login: one that has crumbled is likely to be replaced.
+	private boolean bindingNecklaceSeen;
 	private boolean runePouch;
 
 	private int savedElementalPoints = -1;
@@ -349,6 +351,7 @@ public class StateTracker
 		resetScene();
 		readInventory(null);
 		readEquipment(null);
+		bindingNecklaceSeen = false;
 		pouchStored.clear();
 		pouchSeenFull.clear();
 		fillClicked = null;
@@ -1092,6 +1095,7 @@ public class StateTracker
 				continue;
 			}
 			used++;
+			bindingNecklaceSeen |= id == ItemID.MAGIC_EMERALD_NECKLACE;
 			switch (id)
 			{
 				case ItemID.GOTR_GUARDIAN_FRAGMENT:
@@ -1192,6 +1196,7 @@ public class StateTracker
 			if (id == ItemID.MAGIC_EMERALD_NECKLACE)
 			{
 				bindingNecklaceWorn = true;
+				bindingNecklaceSeen = true;
 			}
 			else if (itemName(id).contains("pickaxe"))
 			{
@@ -1588,8 +1593,8 @@ public class StateTracker
 		for (Map.Entry<Integer, Integer> stack : runeStacks.entrySet())
 		{
 			String name = runeNames.get(stack.getKey());
-			// With combination runes turned off the base runes are runes like any other.
-			boolean base = config.combinationRunes() && baseRune != null && stack.getKey() == baseRune.getRuneItemId();
+			// With combination runes turned off, or no binding necklace to make them with, the base runes are runes like any other.
+			boolean base = config.combinationRunes() && bindingNecklaceSeen && baseRune != null && stack.getKey() == baseRune.getRuneItemId();
 			if (base)
 			{
 				baseCount = stack.getValue();
