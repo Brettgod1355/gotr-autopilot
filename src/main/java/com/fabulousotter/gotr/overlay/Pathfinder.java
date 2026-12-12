@@ -462,7 +462,11 @@ public class Pathfinder
 			return false;
 		}
 		int[][] flags = maps[plane].getFlags();
-		LocalPoint lp = me.getLocalLocation();
+		// The tile the player is on, not where they are drawn: that is still on the way there, and on the far side of the
+		// entrance for a moment, from where nothing can be reached.
+		WorldPoint start = me.getWorldLocation();
+		LocalPoint tile = LocalPoint.fromWorld(wv, start);
+		LocalPoint lp = tile == null ? me.getLocalLocation() : tile;
 		int sx = lp.getSceneX();
 		int sy = lp.getSceneY();
 		if (fieldView != wv || fieldPlane != plane || fieldFlags != flags
@@ -482,7 +486,6 @@ public class Pathfinder
 			clear();
 			return false;
 		}
-		WorldPoint start = me.getWorldLocation();
 		if (!start.equals(fieldStart))
 		{
 			sweepFrom(sx, sy, transports, true);

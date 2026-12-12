@@ -93,6 +93,23 @@ public class PathfinderTest
 	}
 
 	@Test
+	public void distancesAreFromTheTileThePlayerIsOn()
+	{
+		// Recorded, on the way in: past the barrier, but drawn outside it for a moment more, and from there neither table could be
+		// reached. It was kept for as long as the player stood still, and the further one was advised first.
+		when(view.getSizeX()).thenReturn(12);
+		when(view.getSizeY()).thenReturn(12);
+		Arrays.fill(flags[6], 0xFFFFFF);
+		moveTo(7, 5);
+		LocalPoint outside = LocalPoint.fromScene(5, 5, view);
+		when(player.getLocalLocation()).thenReturn(outside);
+		assertEquals(1, pathfinder.distanceTo(9, 5, 9, 5, transports));
+		LocalPoint inside = LocalPoint.fromScene(7, 5, view);
+		when(player.getLocalLocation()).thenReturn(inside);
+		assertEquals(1, pathfinder.distanceTo(9, 5, 9, 5, transports));
+	}
+
+	@Test
 	public void replacingCollisionMapInvalidatesSameSizedFields()
 	{
 		assertTrue(pathfinder.distanceBetween(2, 2, 2, 2, 9, 9, 9, 9, transports) >= 0);
