@@ -47,15 +47,36 @@ public interface GotrAutopilotConfig extends Config
 
 	@ConfigSection(
 		name = "Strategy",
-		description = "Which plan to follow and its tuning",
+		description = "Which plan to follow, and the tuning the plans share",
 		position = 0
 	)
 	String strategySection = "strategy";
 
 	@ConfigSection(
+		name = "Mass only",
+		description = "Used only with the Mass strategy",
+		position = 1
+	)
+	String massSection = "mass";
+
+	@ConfigSection(
+		name = "General / team only",
+		description = "Used only with the General / team strategy",
+		position = 2
+	)
+	String generalSection = "general";
+
+	@ConfigSection(
+		name = "Solo only",
+		description = "Used only with the Solo strategy",
+		position = 3
+	)
+	String soloSection = "solo";
+
+	@ConfigSection(
 		name = "Altars",
 		description = "Altars to prefer or avoid",
-		position = 1,
+		position = 4,
 		closedByDefault = true
 	)
 	String altarsSection = "altars";
@@ -63,7 +84,7 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigSection(
 		name = "Display",
 		description = "Overlay, highlights and alerts",
-		position = 2
+		position = 5
 	)
 	String displaySection = "display";
 
@@ -88,12 +109,11 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "craftWindow",
 		name = "Craft window (s)",
-		description = "General: in the opening, stop mining and craft essence<br>"
-			+ "this many seconds before the first altars open; later<br>"
-			+ "runs mine a full load. Mass works out when to stop from<br>"
-			+ "your walk, your pouches and your speed",
-		section = strategySection,
-		position = 2
+		description = "In the opening, stop mining and craft essence this many<br>"
+			+ "seconds before the first altars open; later runs mine a<br>"
+			+ "full load. The other strategies work it out themselves",
+		section = generalSection,
+		position = 0
 	)
 	default int craftWindow()
 	{
@@ -164,15 +184,29 @@ public interface GotrAutopilotConfig extends Config
 
 	@ConfigItem(
 		keyName = "protectRightBarrier",
-		name = "Solo: leave right barrier weak",
+		name = "Leave right barrier weak",
 		description = "Build a weak barrier on the right-most tile and never<br>"
 			+ "recharge it, so the 60% explosion does less damage",
-		section = strategySection,
-		position = 7
+		section = soloSection,
+		position = 0
 	)
 	default boolean protectRightBarrier()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = "massBuildsBefore",
+		name = "Build before the game",
+		description = "Between games, fetch weak cells and build barriers or<br>"
+			+ "guardians with them. It helps the others, but gives you no<br>"
+			+ "energy. Cells from altars are placed during a game either way",
+		section = massSection,
+		position = 0
+	)
+	default boolean massBuildsBefore()
+	{
+		return false;
 	}
 
 	@Range(
@@ -227,8 +261,8 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "takeWeakCell",
 		name = "Weak cells before the game",
-		description = "Before a game, pick up weak cells<br>"
-			+ "to build barriers or guardians with",
+		description = "Before a game, pick up weak cells to build barriers or<br>"
+			+ "guardians with. Mass has its own setting for this",
 		section = strategySection,
 		position = 11
 	)

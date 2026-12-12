@@ -380,12 +380,15 @@ public class Planner
 		// Solo finishes its barriers and guardian first, into the round if need be.
 		boolean positioning = t >= 0 && t <= POSITION_SECONDS && !soloSetupLeft(s, c);
 		boolean cellReachable = t < 0 || t >= 15 || walkSeconds(s, Target.WEAK_CELL_TABLE, 0) <= t || soloSetupLeft(s, c);
-		if (c.isTakeWeakCell() && !positioning && s.getChargedCell() == null && s.isWeakCellTablePresent() && cellReachable)
+		// Until the rift closes a cell still gives its energy.
+		boolean roundOn = s.getPhase() == GamePhase.ACTIVE;
+		if ((c.buildsBeforeGame() || (roundOn && c.isTakeWeakCell())) && !positioning && s.getChargedCell() == null && s.isWeakCellTablePresent() && cellReachable)
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_WEAK_CELL).headline("Collect a weak cell")
 				.detail(when).target(Target.WEAK_CELL_TABLE).build();
 		}
-		if (!positioning && s.getChargedCell() != null)
+		boolean counts = roundOn || s.getSecondsToRiftClose() > 0;
+		if (!positioning && s.getChargedCell() != null && (c.getStrategy() != Strategy.MASS || c.buildsBeforeGame() || counts))
 		{
 			Instruction spend = spendCellBeforeGame(s, c, when);
 			if (spend != null)
