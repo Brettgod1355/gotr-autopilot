@@ -231,6 +231,36 @@ public class SceneOverlay extends Overlay
 		{
 			drawOverGuardian(graphics, altar, talismanImages.computeIfAbsent(altar, a -> itemManager.getImage(a.getTalismanItemId())));
 		}
+		if (config.altarCountdown() && s.getAltarSecondsRemaining() >= 0)
+		{
+			drawCountdown(graphics, s, s.getActiveElemental());
+			drawCountdown(graphics, s, s.getActiveCatalytic());
+		}
+	}
+
+	// How long the altar stays open, above its rune; in the urgent colour once it closes before the player is there.
+	private void drawCountdown(Graphics2D graphics, Snapshot s, @Nullable Altar altar)
+	{
+		GameObject guardian = altar == null ? null : plugin.getTracker().getPortalGuardians().get(altar);
+		BufferedImage image = runeImages.get(altar);
+		if (guardian == null)
+		{
+			return;
+		}
+		String text = String.valueOf(s.getAltarSecondsRemaining());
+		Point p = Perspective.getCanvasTextLocation(client, graphics, guardian.getLocalLocation(), text, RUNE_ICON_HEIGHT);
+		if (p != null)
+		{
+			int up = image == null ? 0 : image.getHeight() / 2;
+			OverlayUtil.renderTextLocation(graphics, new Point(p.getX(), p.getY() - up), text, outOfReach(s, altar) ? config.urgentColor() : Color.WHITE);
+		}
+	}
+
+	static boolean outOfReach(Snapshot s, Altar altar)
+	{
+		Integer tiles = s.getGuardianTravelTicks().get(altar);
+		// Two tiles a tick at a run.
+		return tiles != null && Math.round(tiles / 2.0 * 0.6) > s.getAltarSecondsRemaining();
 	}
 
 	private void drawRuneOver(Graphics2D graphics, @Nullable Altar altar, Set<Altar> talismans)

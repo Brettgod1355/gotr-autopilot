@@ -171,8 +171,8 @@ public class InstructionOverlay extends OverlayPanel
 	}
 
 	/**
-	 * The timers on two small rows: the game clock and portal on the first, the reward points and
-	 * the cell on the second, with the necklace on a third only while it is worn.
+	 * The timers in small rows: the game clock and portal on the first, the reward points and
+	 * the cell on the second, then those of the game under way, and the necklace only while it is worn.
 	 */
 	private void compactTimers(Snapshot s)
 	{
@@ -221,10 +221,30 @@ public class InstructionOverlay extends OverlayPanel
 		{
 			smallLine(left, right, null);
 		}
+		if (showsGamePoints(s))
+		{
+			smallLine("This game", gamePoints(s), null);
+		}
 		if (s.isBindingNecklaceWorn())
 		{
 			smallLine("Necklace", s.getNecklaceCharges() + " charges", s.getNecklaceCharges() <= 2 ? HIGH : null);
 		}
+	}
+
+	private boolean showsGamePoints(Snapshot s)
+	{
+		return config.gamePoints() && (s.getPhase() == GamePhase.ACTIVE || s.getPhase() == GamePhase.CLOSING);
+	}
+
+	/** A hundred energy is a point, and what is left over the chance of one more. Rounded down, as a point is not yet made at 99. */
+	static String gamePoints(Snapshot s)
+	{
+		return "E " + points(s.getElementalEnergy()) + " / C " + points(s.getCatalyticEnergy());
+	}
+
+	private static String points(int energy)
+	{
+		return energy / 100 + "." + energy % 100 / 10;
 	}
 
 	private static String rewardPoints(Snapshot s)
@@ -297,6 +317,10 @@ public class InstructionOverlay extends OverlayPanel
 		if (s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0)
 		{
 			line("Reward points", rewardPoints(s));
+		}
+		if (showsGamePoints(s))
+		{
+			line("This game", gamePoints(s));
 		}
 		if (s.getChargedCell() != null)
 		{
