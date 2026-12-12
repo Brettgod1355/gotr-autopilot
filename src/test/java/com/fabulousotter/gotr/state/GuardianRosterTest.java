@@ -56,6 +56,26 @@ public class GuardianRosterTest
 	}
 
 	@Test
+	public void eachThatStandsIsListedTheWeakestFirst()
+	{
+		assertTrue(roster.guardians(2).isEmpty());
+		roster.seen(1, CellTier.OVERCHARGED);
+		roster.seen(2, CellTier.STRONG);
+		// Neither has been hit in sight yet.
+		assertEquals(2, roster.guardians(2).size());
+		assertEquals(-1, roster.guardians(2).get(0).getHealthPercent());
+		roster.health(1, 80);
+		assertEquals(ImmutableList.of(new GuardianState(CellTier.OVERCHARGED, 80), new GuardianState(CellTier.STRONG, -1)), roster.guardians(2));
+		roster.health(2, 40);
+		assertEquals(ImmutableList.of(new GuardianState(CellTier.STRONG, 40), new GuardianState(CellTier.OVERCHARGED, 80)), roster.guardians(2));
+		// One falls in view, and one by the count of the game.
+		roster.outOfView(2, true);
+		assertEquals(ImmutableList.of(new GuardianState(CellTier.OVERCHARGED, 80)), roster.guardians(1));
+		roster.outOfView();
+		assertTrue(roster.guardians(0).isEmpty());
+	}
+
+	@Test
 	public void aDeathInViewIsForgottenAtOnce()
 	{
 		roster.seen(1, CellTier.STRONG);

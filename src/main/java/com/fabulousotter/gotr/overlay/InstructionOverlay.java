@@ -33,6 +33,7 @@ import com.fabulousotter.gotr.plan.Strategy;
 import com.fabulousotter.gotr.plan.Urgency;
 import com.fabulousotter.gotr.state.BarrierState;
 import com.fabulousotter.gotr.state.GamePhase;
+import com.fabulousotter.gotr.state.GuardianState;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
 import java.awt.Color;
@@ -137,8 +138,8 @@ public class InstructionOverlay extends OverlayPanel
 	}
 
 	/**
-	 * Solo: the health of the barrier and of the weakest guardian, always in sight. With ~ the
-	 * barrier is out of view, and this is what may be left of it.
+	 * Solo: the health of the barrier and of each guardian, always in sight. With ~ the barrier
+	 * is out of view, and this is what may be left of it.
 	 */
 	private void soloHealth(Snapshot s, boolean compact)
 	{
@@ -152,10 +153,17 @@ public class InstructionOverlay extends OverlayPanel
 		{
 			healthLine("Barrier", (left < barrier.getHealthPercent() ? "~" : "") + left + "%", left < LOW_BARRIER_PERCENT, compact);
 		}
-		if (s.getGuardianHealth() >= 0 && s.getGuardiansActive() > 0)
+		for (GuardianState guardian : s.getGuardians())
 		{
-			healthLine("Weakest guardian", s.getGuardianHealth() + "%", s.getGuardianHealth() <= LOW_GUARDIAN_PERCENT, compact);
+			int health = guardian.getHealthPercent();
+			healthLine(guardian.getTier().getLabel() + " guardian", guardianHealth(guardian), health >= 0 && health <= LOW_GUARDIAN_PERCENT, compact);
 		}
+	}
+
+	// Its bar shows once it is hit: until then it is as good as new, as far as anyone can tell.
+	static String guardianHealth(GuardianState guardian)
+	{
+		return guardian.getHealthPercent() < 0 ? "~100%" : guardian.getHealthPercent() + "%";
 	}
 
 	private void healthLine(String name, String value, boolean low, boolean compact)

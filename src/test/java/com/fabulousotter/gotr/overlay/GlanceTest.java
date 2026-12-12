@@ -1,5 +1,7 @@
 package com.fabulousotter.gotr.overlay;
 
+import com.fabulousotter.gotr.state.GuardianState;
+import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.model.Altar;
 import com.fabulousotter.gotr.state.Snapshot;
 import com.google.common.collect.ImmutableMap;
@@ -28,5 +30,13 @@ public class GlanceTest
 		assertFalse(SceneOverlay.outOfReach(s, Altar.FIRE));
 		assertTrue(SceneOverlay.outOfReach(s.toBuilder().altarSecondsRemaining(5).build(), Altar.FIRE));
 		assertFalse("the way is not known", SceneOverlay.outOfReach(s, Altar.MIND));
+	}
+
+	@Test
+	public void aGuardianNotHitYetIsAsGoodAsNew()
+	{
+		assertEquals("~100%", InstructionOverlay.guardianHealth(new GuardianState(CellTier.STRONG, -1)));
+		assertEquals("0%", InstructionOverlay.guardianHealth(new GuardianState(CellTier.STRONG, 0)));
+		assertEquals("40%", InstructionOverlay.guardianHealth(new GuardianState(CellTier.OVERCHARGED, 40)));
 	}
 }

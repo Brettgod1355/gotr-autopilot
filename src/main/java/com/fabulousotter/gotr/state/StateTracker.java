@@ -1669,6 +1669,7 @@ public class StateTracker
 			.cellEnergyCapped(cellEnergyCapped)
 			.guardiansActive(hudGuardians)
 			.guardianTiers(guardianRoster.standing(hudGuardians))
+			.guardians(guardianRoster.guardians(hudGuardians))
 			.guardianHealth(guardianRoster.lowestHealth())
 			.guardiansMax(hudGuardiansMax > 0 ? hudGuardiansMax : 10)
 			.fragments(fragments)

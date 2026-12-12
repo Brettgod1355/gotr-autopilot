@@ -26,11 +26,13 @@ package com.fabulousotter.gotr.state;
 
 import com.fabulousotter.gotr.model.CellTier;
 import com.google.common.collect.ImmutableList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The rift guardians seen this game, by NPC index. They leave view whenever the player does, so
@@ -72,6 +74,16 @@ class GuardianRoster
 			}
 		}
 		return lowest;
+	}
+
+	// Those that stand, the weakest first and one whose health is not known last.
+	List<GuardianState> guardians(int count)
+	{
+		standing(count);
+		return guardians.entrySet().stream()
+			.map(entry -> new GuardianState(entry.getValue(), health.getOrDefault(entry.getKey(), -1)))
+			.sorted(Comparator.comparingInt(guardian -> guardian.getHealthPercent() < 0 ? Integer.MAX_VALUE : guardian.getHealthPercent()))
+			.collect(Collectors.toList());
 	}
 
 	void outOfView(int index, boolean dead)
