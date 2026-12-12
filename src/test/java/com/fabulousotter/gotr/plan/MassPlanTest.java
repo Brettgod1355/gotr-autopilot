@@ -357,7 +357,7 @@ public class MassPlanTest
 	{
 		// Recorded, 5:07: "Altars open in 5s, wait in the centre" with four essence left to craft, the open pair out of reach.
 		Snapshot s = game().activeElemental(Altar.FIRE).activeCatalytic(Altar.LAW).altarSecondsRemaining(5).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 40, Altar.LAW, 40))
-			.essence(18).freeSlots(4).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).fragments(57).secondsToClose(119).secondsToNextPortal(51)
+			.essence(18).freeSlots(4).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).fragments(57).secondsToClose(119).secondsToNextPortal(51).travelTicks(ImmutableMap.of(Target.WORKBENCH, 1))
 			.questLockedAltars(ImmutableSet.of(Altar.LAW)).lastStep(Step.CRAFT_ESSENCE).lastTarget(Target.WORKBENCH).build();
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, MASS).getStep());
 		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s.toBuilder().essence(22).freeSlots(0).altarSecondsRemaining(3).build(), MASS).getStep());

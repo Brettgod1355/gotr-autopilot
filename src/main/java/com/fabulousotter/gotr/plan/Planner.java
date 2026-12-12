@@ -82,6 +82,8 @@ public class Planner
 	private static final int SOLO_SWAP_CELL_SECONDS = 12;
 	/** Solo: time the altars must have left to come out of the portal for an overcharged one, wherever it stands. */
 	private static final int SOLO_LEAVE_PORTAL_SECONDS = 13;
+	/** Solo: what placing the cell in hand adds to that, or to the walk to an altar. */
+	private static final int SOLO_PLACE_ON_THE_WAY_SECONDS = 4;
 	/** Solo: from here the game is nearly won, and a portal's load is worth more than an overcharged cell. */
 	private static final int SOLO_NEARLY_WON_PERCENT = 80;
 	/** Solo: the cell and the stones after an altar trip, before the portal can be entered. */
@@ -783,7 +785,7 @@ public class Planner
 		return c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.essenceTotal() > 0
 			// A trip under way, or the wait for one, is not given up for what a stray creature took.
 			&& s.getPower() + s.stonesTotal() + s.essenceTotal()
-				>= s.getMaxPower() + (s.getLastStep() == Step.GO_TO_ALTAR || s.getLastStep() == Step.WAIT_FOR_ALTAR ? 0 : 3);
+				>= s.getMaxPower() + (s.getLastStep() == Step.GO_TO_ALTAR || s.getLastStep() == Step.WAIT_FOR_ALTAR || s.getLastStep() == Step.CELL_BARRIER_RECHARGE ? 0 : 3);
 	}
 
 	/**
@@ -1079,6 +1081,25 @@ public class Planner
 		WAIT
 	}
 
+	/**
+	 * Solo: with the load that wins the game in hand and the guardians sound, the cell is not kept for another: it earns its
+	 * energy on the barrier, and the altar gives a new one.
+	 */
+	private static boolean soloSparesCell(Snapshot s, PlannerSettings c)
+	{
+		if (!soloWinsWithEssence(s, c) || s.getChargedCell() == null || s.getUnchargedCells() == 0 || guardianMissing(s, c)
+			|| soloBarrier(s, c) == null || s.hasStones()
+			|| (s.getGuardianHealth() >= 0 && s.getGuardianHealth() < SOLO_GUARDIAN_WORN_PERCENT))
+		{
+			return false;
+		}
+		AltarChoice next = AltarChooser.nearestInReach(s, c);
+		int left = s.getAltarSecondsRemaining();
+		boolean placing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
+		// A walk to either goes on, whatever the seconds say on the way.
+		return placing || next == null || left < 0 || left > altarWalkSeconds(s, next) + SOLO_PLACE_ON_THE_WAY_SECONDS + (s.getLastStep() == Step.GO_TO_ALTAR ? 5 : 2);
+	}
+
 	private static int altarWalkSeconds(Snapshot s, AltarChoice choice)
 	{
 		Integer tiles = s.getGuardianTravelTicks().get(choice.getAltar());
@@ -1202,7 +1223,7 @@ public class Planner
 		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS;
 		boolean enough = over >= (mining ? 0 : -MIN_MINING_LEG);
 		boolean toCraft = loaded || enough;
-		if (toCraft && s.capacity() > 0 && s.getFragments() > 0)
+		if (toCraft && s.capacity() > 0 && s.getFragments() > 0 && (topUpWorthIt(s, s.essenceTotal()) || craftingUnderway(s)))
 		{
 			return craftEssence(s, c);
 		}
@@ -2336,7 +2357,8 @@ public class Planner
 		if (!stay && soloLeavesPortal(s, c))
 		{
 			return done.toBuilder().headline("Leave for the " + AltarChooser.choose(s, c).getAltar().getLabel().toLowerCase() + " altar")
-				.detail("An overcharged cell is worth more than the rest of this load").urgency(Urgency.HIGH).build();
+				.detail(s.getChargedCell() == null ? "An overcharged cell is worth more than the rest of this load"
+					: "Your barrier needs the cell you have - Place it on the way and get another").urgency(Urgency.HIGH).build();
 		}
 		if (s.capacity() > 0)
 		{
@@ -2366,6 +2388,14 @@ public class Planner
 		if (s.powerPercent() >= SOLO_NEARLY_WON_PERCENT || s.getAltarSecondsRemaining() < needed)
 		{
 			return false;
+		}
+		if (s.getChargedCell() != null)
+		{
+			// Only one can be carried: the barrier takes this one on the way, and the altar gives the next.
+			AltarChoice next = AltarChooser.choose(s, c);
+			return next != null && !next.isViaTalisman() && next.getAltar().getCellTier() == CellTier.OVERCHARGED && s.getUnchargedCells() > 0
+				&& soloBarrierUnder(s, c, SOLO_BARRIER_WORN_PERCENT) && s.essenceTotal() >= MIN_TRIP_ESSENCE
+				&& s.getAltarSecondsRemaining() >= needed + SOLO_PLACE_ON_THE_WAY_SECONDS;
 		}
 		AltarChoice useful = soloUsefulAltar(s, c);
 		return useful != null && !useful.isViaTalisman() && useful.getAltar().getCellTier() == CellTier.OVERCHARGED;
@@ -2564,6 +2594,11 @@ public class Planner
 	// Keep crafting through close-time jitter; higher-priority interrupts still apply.
 	private static boolean craftingUnderway(Snapshot s)
 	{
+		// The last few essence of a load are finished at the bench, and not walked back to it for.
+		if (!topUpWorthIt(s, s.essenceTotal()) && walkSeconds(s, Target.WORKBENCH, 0) > 1)
+		{
+			return false;
+		}
 		// Runes are deposited on the way to the bench, so with fragments in hand that is part of it.
 		return s.getLastStep() == Step.CRAFT_ESSENCE || s.getLastStep() == Step.FILL_POUCHES
 			|| (s.getLastStep() == Step.DEPOSIT_RUNES && s.getPhase() == GamePhase.ACTIVE && s.getFragments() > 0 && s.capacity() > 0);
@@ -2843,6 +2878,10 @@ public class Planner
 				tend.headline((raises ? "Strengthen" : "Recharge") + " the barrier, then run to the " + open.getAltar().getLabel().toLowerCase() + " altar")
 					.detail(open.getAltar().getCellTier().getLabel() + " cell there, and you can carry only one");
 			}
+			else if (soloSparesCell(s, c))
+			{
+				tend.detail("For its energy - You get another cell at the altar");
+			}
 			return tend.build();
 		}
 		if (slotFree && s.isChisel() && tier.isAtLeast(CellTier.STRONG))
@@ -2894,7 +2933,8 @@ public class Planner
 	private static boolean soloKeepsCell(Snapshot s, PlannerSettings c)
 	{
 		CellTier tier = s.getChargedCell();
-		if (c.getStrategy() != Strategy.SOLO || tier == null || !tier.isAtLeast(CellTier.STRONG) || !s.isChisel() || guardianMissing(s, c))
+		if (c.getStrategy() != Strategy.SOLO || tier == null || !tier.isAtLeast(CellTier.STRONG) || !s.isChisel() || guardianMissing(s, c)
+			|| soloSparesCell(s, c))
 		{
 			return false;
 		}

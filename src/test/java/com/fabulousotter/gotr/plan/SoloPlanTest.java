@@ -1332,4 +1332,52 @@ public class SoloPlanTest
 		Snapshot s = game().power(95).elementalStones(10).secondsSinceLastPortal(50).freeSlots(15).build();
 		assertEquals(Step.POWER_UP, planner.plan(s, SOLO).getStep());
 	}
+
+	@Test
+	public void theLastFewEssenceAreNotWalkedBackToTheBenchFor()
+	{
+		// Recorded, 5:39: the stones turned in, 37 essence carried and water open for 18 s, but sent to the workbench for two more.
+		Snapshot s = game().activeElemental(Altar.WATER).activeCatalytic(null).altarSecondsRemaining(18).power(42).essence(37).freeSlots(2).fragments(150)
+			.barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 50))).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(43)
+			.guardianTravelTicks(ImmutableMap.of(Altar.WATER, 20)).travelTicks(ImmutableMap.of(Target.WORKBENCH, 14, Target.GREAT_GUARDIAN, 2))
+			.secondsToNextPortal(101).lastStep(Step.CRAFT_ESSENCE).lastTarget(Target.WORKBENCH).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().lastStep(Step.POWER_UP).lastTarget(Target.GREAT_GUARDIAN).build(), SOLO).getStep());
+		// At the bench they are finished.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().travelTicks(ImmutableMap.of(Target.WORKBENCH, 1)).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void anOverchargedAltarIsLeftForWithACellTheBarrierNeeds()
+	{
+		// Recorded, 5:18: fire opened with 18 essence in the pouches, but the mining went on until 5 s before it closed.
+		Snapshot s = game().location(Location.HUGE_REMAINS).portalOpen(true).portalSecondsRemaining(8).chargedCell(CellTier.OVERCHARGED).activeElemental(Altar.FIRE).activeCatalytic(null)
+			.altarSecondsRemaining(19).power(26).essence(0).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).freeSlots(19).fragments(150)
+			.barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 34))).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(76)
+			.lastStep(Step.MINE_HUGE_REMAINS).build();
+		Instruction leave = planner.plan(s, SOLO);
+		assertEquals(Step.LEAVE_HUGE_REMAINS, leave.getStep());
+		assertEquals("Leave for the fire altar", leave.getHeadline());
+		// Too late for both, the barrier well, no load yet, or a lesser altar: the mining goes on.
+		assertEquals(Step.MINE_HUGE_REMAINS, planner.plan(s.toBuilder().altarSecondsRemaining(15).build(), SOLO).getStep());
+		assertEquals(Step.MINE_HUGE_REMAINS, planner.plan(s.toBuilder().barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 80))).build(), SOLO).getStep());
+		assertEquals(Step.MINE_HUGE_REMAINS, planner.plan(s.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 0, 18, false))).build(), SOLO).getStep());
+		assertEquals(Step.MINE_HUGE_REMAINS, planner.plan(s.toBuilder().activeElemental(Altar.WATER).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theCellIsPlacedBeforeTheLastAltar()
+	{
+		// Recorded, 9:37: the winning load in hand and both guardians sound, but the cell was to be kept for the next one.
+		Snapshot s = game().activeElemental(Altar.WATER).activeCatalytic(null).altarSecondsRemaining(18).power(89).essence(35).freeSlots(2).fragments(34)
+			.chargedCell(CellTier.OVERCHARGED).barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 46)))
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(76).guardianTravelTicks(ImmutableMap.of(Altar.WATER, 20))
+			.lastStep(Step.GO_TO_ALTAR).build();
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s, SOLO).getStep());
+		assertEquals("For its energy - You get another cell at the altar", planner.plan(s, SOLO).getDetail());
+		// Not when the altar would close meanwhile, a guardian is about to fall, or there is no cell left to charge.
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().altarSecondsRemaining(8).build(), SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().guardianHealth(20).build(), SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().unchargedCells(0).build(), SOLO).getStep());
+	}
 }
