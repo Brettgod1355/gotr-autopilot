@@ -28,4 +28,4 @@ Selectable in the Strategy settings:
 
 ## Credits
 
-GOTR Autopilot was created by [FabulousOtter](https://github.com/FabulousOtter/gotr-autopilot). Some features come from the work of [JaredEzz](https://github.com/JaredEzz).
+GOTR Autopilot was created by [FabulousOtter](https://github.com/FabulousOtter/gotr-autopilot).
