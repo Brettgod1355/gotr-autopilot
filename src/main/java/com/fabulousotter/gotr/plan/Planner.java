@@ -1196,16 +1196,18 @@ public class Planner
 		}
 		// With the fragments to finish the game there is nothing to mine for, give or take what stray creatures cost.
 		int over = s.getFragments() + s.stonesTotal() + s.essenceTotal() + s.getPower() - s.getMaxPower() - SOLO_SPARE_FRAGMENTS;
-		// The wait is spent on a load then, which brings no creatures until it is taken to an altar.
-		boolean toCraft = loaded || over >= (s.getLastStep() == Step.CRAFT_ESSENCE ? -MIN_MINING_LEG : 0);
+		// The wait is spent on a load then, which brings no creatures until it is taken to an altar. Also when too few are
+		// short to go mining for: there would be nothing left but to stand about.
+		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS;
+		boolean enough = over >= (mining ? 0 : -MIN_MINING_LEG);
+		boolean toCraft = loaded || enough;
 		if (toCraft && s.capacity() > 0 && s.getFragments() > 0)
 		{
 			return craftEssence(s, c);
 		}
 		int rot = s.getAltarSecondsRemaining();
-		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS;
 		// A run to the remains is not begun for a few seconds, and one under way goes on through the change.
-		if (rot >= 0 && ((!mining && rot <= SOLO_WAIT_FOR_ALTARS_SECONDS) || over >= (mining ? 0 : -MIN_MINING_LEG)))
+		if (rot >= 0 && ((!mining && rot <= SOLO_WAIT_FOR_ALTARS_SECONDS) || enough))
 		{
 			return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline("Wait here: the altars change in " + rot + "s")
 				.detail("These are no use to you now - Be ready to run to a strong or overcharged one")

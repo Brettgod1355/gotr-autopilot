@@ -647,6 +647,25 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void aFewFragmentsShortIsNoReasonToStandAbout()
+	{
+		// Recorded, 6:20 to 6:49: 151 fragments, 38 stones, no essence and 18 slots free, and "Wait here", as 8 fragments were wanting to
+		// finish the game: too few to go mining for, and enough not to craft.
+		Snapshot s = recorded(27).maxPower(253).power(68).fragments(151).essence(0).freeSlots(18).elementalStones(38).chargedCell(CellTier.STRONG).unchargedCells(5)
+			.guardiansActive(2).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).guardianHealth(16).barriers(centre(CellTier.STRONG, 50))
+			.questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).activeElemental(Altar.WATER).activeCatalytic(Altar.BLOOD).altarSecondsRemaining(17)
+			.lastStep(Step.LEAVE_ALTAR).build();
+		for (int fragments = 100; fragments <= 180; fragments++)
+		{
+			Step step = planner.plan(s.toBuilder().fragments(fragments).build(), SOLO).getStep();
+			assertTrue(fragments + " " + step, step == Step.CRAFT_ESSENCE || step == Step.MINE_FRAGMENTS);
+		}
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, SOLO).getStep());
+		// With the load full there is nothing else.
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s.toBuilder().essence(18).freeSlots(0).pouches(ImmutableList.of()).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void theWeakCellIsTakenOnTheWayToTheUnchargedOnes()
 	{
 		// From the entrance the weak cells come first, the uncharged ones two tiles on, and the barrier beyond both.
