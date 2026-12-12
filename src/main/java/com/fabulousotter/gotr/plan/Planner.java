@@ -380,15 +380,14 @@ public class Planner
 		// Solo finishes its barriers and guardian first, into the round if need be.
 		boolean positioning = t >= 0 && t <= POSITION_SECONDS && !soloSetupLeft(s, c);
 		boolean cellReachable = t < 0 || t >= 15 || walkSeconds(s, Target.WEAK_CELL_TABLE, 0) <= t || soloSetupLeft(s, c);
-		// Until the rift closes a cell still gives its energy.
+		// While the game goes on a cell still gives its energy.
 		boolean roundOn = s.getPhase() == GamePhase.ACTIVE;
 		if ((c.buildsBeforeGame() || (roundOn && c.isTakeWeakCell())) && !positioning && s.getChargedCell() == null && s.isWeakCellTablePresent() && cellReachable)
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_WEAK_CELL).headline("Collect a weak cell")
 				.detail(when).target(Target.WEAK_CELL_TABLE).build();
 		}
-		boolean counts = roundOn || s.getSecondsToRiftClose() > 0;
-		if (!positioning && s.getChargedCell() != null && (c.getStrategy() != Strategy.MASS || c.buildsBeforeGame() || counts))
+		if (!positioning && s.getChargedCell() != null && (c.getStrategy() != Strategy.MASS || c.buildsBeforeGame() || roundOn))
 		{
 			Instruction spend = spendCellBeforeGame(s, c, when);
 			if (spend != null)
@@ -494,12 +493,33 @@ public class Planner
 			return Instruction.builder().step(Step.POWER_UP).headline("Hand in your stones now")
 				.detail("The rift is closing").target(Target.GREAT_GUARDIAN).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
 		}
-		Instruction last = soloLastCell(s, c);
+		Instruction last = c.getStrategy() == Strategy.SOLO ? soloLastCell(s, c) : lastCell(s, c);
 		if (last == null && leaves(s, c))
 		{
 			return leaveGame(s, c);
 		}
 		return last != null ? last : withPouchWarning(s, preGame(s, c));
+	}
+
+	/** Before the runes are deposited and the rest is made ready: a cell gives its energy until the rift closes. */
+	@Nullable
+	private Instruction lastCell(Snapshot s, PlannerSettings c)
+	{
+		if (s.getChargedCell() == null || s.getLocation() != Location.TEMPLE || s.isCellEnergyCapped() || s.energyCapped())
+		{
+			return null;
+		}
+		Instruction place = cellPlan(s, c);
+		if (place == null)
+		{
+			return null;
+		}
+		Integer tiles = place.getLocation() == null ? null : s.getBarrierTicks().get(place.getLocation());
+		int walk = tiles == null ? walkSeconds(s, place.getTarget(), 5) : (int) Math.round(tiles / 2.0 * 0.6);
+		// A portal still open is worth more than the cell: there must be time for both.
+		boolean portalFirst = s.isPortalOpen() && s.getPortalSecondsRemaining() < 2 * walk + walkSeconds(s, Target.PORTAL, 10) + 3;
+		return portalFirst || walk + 1 > s.getSecondsToRiftClose() ? null
+			: place.toBuilder().detail("For its energy, before the rift closes").urgency(Urgency.HIGH).build();
 	}
 
 	/**
