@@ -158,6 +158,25 @@ public class StateTrackerTest
 	}
 
 	@Test
+	public void theAltarCountdownEndsOnTheTickTheyClose()
+	{
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
+		// The HUD says 33 ticks while the client still counts 100: that is tick 101, and they close on 134.
+		hud(100, 33);
+		when(client.getTickCount()).thenReturn(101);
+		tracker.tick();
+		assertEquals(20, tracker.snapshot().getAltarSecondsRemaining());
+		when(client.getTickCount()).thenReturn(133);
+		tracker.tick();
+		assertEquals(1, tracker.snapshot().getAltarSecondsRemaining());
+		assertTrue(tracker.altarCountdown(), tracker.altarCountdown().matches("0\\.[56]"));
+		when(client.getTickCount()).thenReturn(134);
+		tracker.tick();
+		assertEquals(0, tracker.snapshot().getAltarSecondsRemaining());
+		assertEquals("0.0", tracker.altarCountdown());
+	}
+
+	@Test
 	public void theClockOfAGameJoinedLateRunsFromItsStart()
 	{
 		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));

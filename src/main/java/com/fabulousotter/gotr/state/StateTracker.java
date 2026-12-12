@@ -576,7 +576,14 @@ public class StateTracker
 		{
 			return "";
 		}
-		return tenths(hudGuardianTicks - (client.getTickCount() - hudTick), (System.nanoTime() - tickNanos) / 1_000_000);
+		return tenths(altarTicksLeft(client.getTickCount()), (System.nanoTime() - tickNanos) / 1_000_000);
+	}
+
+	// The HUD is updated before the client counts the tick it belongs to, so it is a tick less old than it looks. In recorded
+	// games the altars close every 33 ticks from the attack on, and the first "dormant" comes on that very tick.
+	private int altarTicksLeft(int tick)
+	{
+		return hudGuardianTicks - Math.max(0, tick - hudTick - 1);
 	}
 
 	// A tick that takes longer than it should holds the countdown instead of setting it back with the next one.
@@ -1615,8 +1622,7 @@ public class StateTracker
 				toNextPortal = Math.max(0, PORTAL_INTERVAL_SECONDS - sinceLastPortal);
 			}
 		}
-		int hudAge = hudTick >= 0 ? tick - hudTick : 0;
-		int altarSeconds = hudGuardianTicks >= 0 ? Math.max(0, ticksToSeconds(hudGuardianTicks - hudAge)) : -1;
+		int altarSeconds = hudGuardianTicks >= 0 ? Math.max(0, ticksToSeconds(altarTicksLeft(tick))) : -1;
 		// The portal object remains authoritative after HUD updates stop.
 		boolean portalStanding = portalOpen || portal != null;
 		int portalSeconds = portalStanding && portalClosesTick >= 0 ? Math.max(0, ticksToSeconds(portalClosesTick - tick)) : -1;
