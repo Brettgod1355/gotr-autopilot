@@ -163,6 +163,9 @@ public class Planner
 	// inventory hold less this, but at least the floor; and the notice given.
 	private static final int OPENING_LOAD_LESS = 14;
 	private static final int OPENING_LOAD_FLOOR = 10;
+	// Climbing the rubble counts as a few steps of the path, but takes some three seconds more: 11 s from the first
+	// click on it to the bench in recorded games, and the first essence two seconds later.
+	private static final int RUBBLE_SECONDS = 3;
 	private static final int OPENING_NOTICE_SECONDS = 20;
 	// Back in the centre this long before the first altars open, with a load already in hand.
 	private static final int FIRST_ALTAR_SPARE_SECONDS = 3;
@@ -1905,7 +1908,8 @@ public class Planner
 			return -1;
 		}
 		Target remains = miningTarget(s, c.getOpeningFragmentTarget() - s.getFragments());
-		return Math.max(0, rot - returnSeconds(s, remains, 15) - craftOnlySeconds(s, Math.min(s.capacity(), Math.max(OPENING_LOAD_FLOOR, s.capacity() - OPENING_LOAD_LESS))));
+		int back = returnSeconds(s, remains, 15) + (remains == Target.LARGE_REMAINS ? RUBBLE_SECONDS : 0);
+		return Math.max(0, rot - back - craftOnlySeconds(s, Math.min(s.capacity(), Math.max(OPENING_LOAD_FLOOR, s.capacity() - OPENING_LOAD_LESS))));
 	}
 
 	private static boolean preppingForClose(Snapshot s)

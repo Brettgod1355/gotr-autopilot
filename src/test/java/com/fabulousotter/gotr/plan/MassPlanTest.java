@@ -88,13 +88,13 @@ public class MassPlanTest
 		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(null).activeCatalytic(null).secondsToClose(-1).secondsToNextPortal(80).agilityLevel(59)
 			.fragments(70).altarSecondsRemaining(60).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS)
 			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 40)).returnTicks(ImmutableMap.of(Target.LARGE_REMAINS, 50, Target.GUARDIAN_REMAINS, 6)).build();
-		// Automatic: 15 s back and 14 s for 24 essence (38 places less 14): 29 s before they open.
+		// Automatic: 18 s back, with the climb, and 14 s for 24 essence (38 places less 14): 32 s before they open.
 		Instruction early = planner.plan(s, MASS);
 		assertEquals(Step.MINE_FRAGMENTS, early.getStep());
 		assertEquals("70 fragments", early.getDetail());
-		assertEquals("70 fragments - Leave in 8s", planner.plan(s.toBuilder().altarSecondsRemaining(37).build(), MASS).getDetail());
+		assertEquals("70 fragments - Leave in 8s", planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getDetail());
 		// Shown on the remains as well.
-		assertEquals(8, planner.plan(s.toBuilder().altarSecondsRemaining(37).build(), MASS).getLeaveInSeconds());
+		assertEquals(8, planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getLeaveInSeconds());
 		assertEquals(-1, planner.plan(s.toBuilder().altarSecondsRemaining(80).build(), MASS).getLeaveInSeconds());
 		// A number set also ends it there.
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, MASS.toBuilder().openingFragmentTarget(70).build()).getStep());
