@@ -647,6 +647,23 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theWeakCellIsTakenOnTheWayToTheUnchargedOnes()
+	{
+		// From the entrance the weak cells come first, the uncharged ones two tiles on, and the barrier beyond both.
+		Snapshot in = game().phase(GamePhase.COUNTDOWN).secondsToStart(28).weakCellTablePresent(true).freeSlots(22).unchargedCells(0).guardiansActive(0).barriers(ImmutableList.of())
+			.emptyTiles(ImmutableList.of(CENTRE, RIGHT)).travelTicks(ImmutableMap.of(Target.WEAK_CELL_TABLE, 4, Target.UNCHARGED_CELL_TABLE, 6)).build();
+		assertEquals(Step.PRE_TAKE_WEAK_CELL, planner.plan(in, SOLO).getStep());
+		Snapshot holding = in.toBuilder().chargedCell(CellTier.WEAK).freeSlots(21).travelTicks(ImmutableMap.of(Target.WEAK_CELL_TABLE, 1, Target.UNCHARGED_CELL_TABLE, 2)).build();
+		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(holding, SOLO).getStep());
+		Snapshot both = holding.toBuilder().unchargedCells(10).freeSlots(20).build();
+		assertEquals(Step.PRE_BUILD_BARRIER, planner.plan(both, SOLO).getStep());
+		// From the other side the uncharged ones are nearer, and Mass builds nothing.
+		Snapshot north = in.toBuilder().travelTicks(ImmutableMap.of(Target.WEAK_CELL_TABLE, 10, Target.UNCHARGED_CELL_TABLE, 8)).build();
+		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(north, SOLO).getStep());
+		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(in, SOLO.toBuilder().strategy(Strategy.MASS).build()).getStep());
+	}
+
+	@Test
 	public void aStrongCellHealsAWornBarrierUnlessAGuardianIsWeak()
 	{
 		Snapshot s = recorded(41).fragments(100).freeSlots(20).chargedCell(CellTier.STRONG).guardiansActive(2).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG))

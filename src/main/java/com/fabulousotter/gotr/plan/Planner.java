@@ -390,7 +390,11 @@ public class Planner
 				.detail(contact ? "Cast Astral Contact and choose the Dark Mage" : "Right-click Apprentice Cordelia and choose Repair")
 				.target(Target.APPRENTICE_CORDELIA).items(degradedPouches(s)).spell(contact ? Spell.ASTRAL_CONTACT : null).build();
 		}
-		if (s.getUnchargedCells() < 10)
+		// Both tables are on the way in, the weak cells first: taken in that order there is no step back.
+		Integer weak = s.getTravelTicks().get(Target.WEAK_CELL_TABLE), uncharged = s.getTravelTicks().get(Target.UNCHARGED_CELL_TABLE);
+		boolean weakFirst = c.buildsBeforeGame() && s.getChargedCell() == null && s.isWeakCellTablePresent() && s.getFreeSlots() > 1
+			&& weak != null && uncharged != null && weak < uncharged && (t < 0 || t > POSITION_SECONDS);
+		if (s.getUnchargedCells() < 10 && !weakFirst)
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("Collect uncharged cells")
 				.detail(when).target(Target.UNCHARGED_CELL_TABLE).build();
