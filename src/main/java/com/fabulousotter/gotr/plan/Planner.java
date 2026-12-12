@@ -168,6 +168,7 @@ public class Planner
 	// click on it to the bench in recorded games, and the first essence two seconds later.
 	private static final int RUBBLE_SECONDS = 3;
 	private static final int OPENING_NOTICE_SECONDS = 20;
+	private static final int STAY_SLACK_FRAGMENTS = 10;
 	// Back in the centre this long before the first altars open, with a load already in hand.
 	private static final int FIRST_ALTAR_SPARE_SECONDS = 3;
 	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 40;
@@ -1654,7 +1655,9 @@ public class Planner
 		}
 
 		AltarChoice choice = essence > 0 && !skipAltar ? AltarChooser.choose(s, c) : null;
-		if (essence >= MIN_TRIP_ESSENCE && choice == null && !topUpWorthIt(s, essence) && (skipAltar || AltarChooser.tooFar(s, c)))
+		// The last few essence of a load are finished first: the next pair is seconds away at best.
+		boolean finishing = craftingUnderway(s) && fragments > 0 && room > 0;
+		if (essence >= MIN_TRIP_ESSENCE && choice == null && !finishing && !topUpWorthIt(s, essence) && (skipAltar || AltarChooser.tooFar(s, c)))
 		{
 			return waitInCentre(s.getAltarSecondsRemaining());
 		}
@@ -1680,7 +1683,7 @@ public class Planner
 				// turns back from the altar for more; the checklist is as sticky.
 				boolean going = s.getLastStep() == Step.GO_TO_ALTAR;
 				int slack = going ? 5 : 0;
-				int closeSlack = going || preppingForClose(s) ? 5 : 0;
+				int closeSlack = going || preppingForClose(s) || s.getLastStep() == Step.WAIT_FOR_PORTAL ? 5 : 0;
 				boolean missesPortal = s.getSecondsToNextPortal() >= 0 && s.getSecondsToNextPortal() < craftSeconds + trip + slack
 					&& room + craftable >= c.getPortalMinCapacity();
 				boolean missesClose = close >= 0 && close < craftSeconds + trip + 5 + closeSlack;
@@ -1758,7 +1761,7 @@ public class Planner
 		// Both run down in steps of their own, so what was begun on either side of the line is kept to.
 		Step before = s.getLastStep();
 		int soonSlack = before == Step.CRAFT_ESSENCE || before == Step.PRE_POSITION ? -5 : preppingForClose(s) || before == Step.WAIT_FOR_PORTAL ? 5 : 0;
-		boolean portalSoon = portalEta >= 0 && room >= c.getPortalMinCapacity()
+		boolean portalSoon = portalEta >= 0 && room >= c.getPortalMinCapacity() && !(staysForPortal(s, c) && openingSecondsLeft(s, c) > 0)
 			&& portalEta <= walkSeconds(s, Target.PORTAL, 15) + c.getPortalWarningSeconds()
 			&& (close < 0 || close > portalEta + 30 - soonSlack);
 		if (portalSoon)
@@ -1824,7 +1827,7 @@ public class Planner
 			if (massOpeningRun(s, c))
 			{
 				// The opening run mines to its target, or until it is time to be back for the first altars.
-				if (fragments >= c.getMinFragmentsToCraft() && openingSecondsLeft(s, c) == 0)
+				if (openingSecondsLeft(s, c) == 0 && (fragments >= c.getMinFragmentsToCraft() || staysForPortal(s, c)))
 				{
 					return craftEssence(s, c);
 				}
@@ -1851,7 +1854,9 @@ public class Planner
 				// What is in hand is crafted first: a walk back to the remains for the rest of a load is mostly
 				// cut short by the next portal, and any amount is worth crafting in the last seconds before one.
 				// A run under way is finished.
-				boolean beforePortal = s.getSecondsToNextPortal() >= 0 && s.getSecondsToNextPortal() <= CRAFT_BEFORE_PORTAL_SECONDS;
+				// The parts by the entrance, once begun, are not left for the few fragments they gave.
+				boolean beforePortal = s.getSecondsToNextPortal() >= 0 && s.getSecondsToNextPortal() <= CRAFT_BEFORE_PORTAL_SECONDS
+					&& !(miningByEntrance(s) && fragments < MIN_LOAD_IN_HAND);
 				boolean enoughInHand = fragments >= MIN_LOAD_IN_HAND && s.getLastStep() != Step.MINE_FRAGMENTS;
 				if (fragments >= room || enoughInHand || beforePortal
 					|| (fragments >= c.getMinFragmentsToCraft() && portalTooSoon))
@@ -1894,8 +1899,15 @@ public class Planner
 			return craftEssence(s, c);
 		}
 		Instruction mine = mineFragments(s, c, target);
-		int left = massOpeningRun(s, c) ? openingSecondsLeft(s, c) : -1;
-		return leaveNotice(mine, left);
+		if (!massOpeningRun(s, c))
+		{
+			return mine;
+		}
+		if (staysForPortal(s, c))
+		{
+			mine = mine.toBuilder().detail(mine.getDetail() + " - Until the portal").build();
+		}
+		return leaveNotice(mine, openingSecondsLeft(s, c));
 	}
 
 	private static Instruction leaveNotice(Instruction mine, int left)
@@ -1910,6 +1922,10 @@ public class Planner
 	 */
 	private static int openingSecondsLeft(Snapshot s, PlannerSettings c)
 	{
+		if (staysForPortal(s, c))
+		{
+			return Math.max(0, s.getSecondsToNextPortal() - openingReturnSeconds(s, c) - BACK_FOR_PORTAL_SECONDS);
+		}
 		if (altarsOpen(s))
 		{
 			return 0;
@@ -1919,9 +1935,39 @@ public class Planner
 		{
 			return -1;
 		}
+		return Math.max(0, rot - openingReturnSeconds(s, c) - openingCraftSeconds(s));
+	}
+
+	private static int openingReturnSeconds(Snapshot s, PlannerSettings c)
+	{
 		Target remains = miningTarget(s, c.getOpeningFragmentTarget() - s.getFragments());
-		int back = returnSeconds(s, remains, 15) + (remains == Target.LARGE_REMAINS ? RUBBLE_SECONDS : 0);
-		return Math.max(0, rot - back - craftOnlySeconds(s, Math.min(s.capacity(), OPENING_LOAD)));
+		return returnSeconds(s, remains, 15) + (remains == Target.LARGE_REMAINS ? RUBBLE_SECONDS : 0);
+	}
+
+	private static int openingCraftSeconds(Snapshot s)
+	{
+		return craftOnlySeconds(s, Math.min(s.capacity(), OPENING_LOAD));
+	}
+
+	/**
+	 * Mass, joined during the opening: with less to show than a full load and the small one on top by the time to leave for
+	 * the first altars, the mining goes on until the first portal instead. Judged by the fragments there are or would be
+	 * at that time, so that it stays as it is while they add up.
+	 */
+	private static boolean staysForPortal(Snapshot s, PlannerSettings c)
+	{
+		if (!massOpeningRun(s, c) || s.isPortalOpen() || s.getSecondsToNextPortal() < 0 || s.getSecondsSinceStart() < 0)
+		{
+			return false;
+		}
+		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS;
+		double left = FIRST_ALTARS_SECONDS - s.getSecondsSinceStart() - openingReturnSeconds(s, c) - openingCraftSeconds(s);
+		if (left > 0)
+		{
+			left = Math.max(0, left - walkSeconds(s, miningTarget(s, c.getOpeningFragmentTarget() - s.getFragments()), 0));
+		}
+		double then = s.getFragments() + left / 0.6 * s.getFragmentsPerTick();
+		return then < s.capacity() + OPENING_LOAD + (left <= 0 && mining ? STAY_SLACK_FRAGMENTS : 0);
 	}
 
 	private static boolean preppingForClose(Snapshot s)

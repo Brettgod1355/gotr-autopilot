@@ -119,6 +119,9 @@ public class StateTracker
 	private static final int FIRST_PORTAL_SECONDS = 160;
 	// The creatures attack, and the first altars open, 201 ticks after "The rift becomes active!" in 26 recorded games.
 	private static final int FIRST_ALTARS_TICKS = 201;
+	// The countdown to the first altars being this far off the start seen means the game was joined under way.
+	private static final int JOINED_LATE_TICKS = 5;
+	private static final int UNKNOWN_TICK = Integer.MIN_VALUE;
 	private static final int PORTAL_INTERVAL_SECONDS = 140;
 	private static final int INVENTORY_SIZE = 28;
 	private static final int QUEST_REFRESH_TICKS = 100;
@@ -208,7 +211,10 @@ public class StateTracker
 	private boolean guardiansObserved;
 
 	private GamePhase phase = GamePhase.WAITING;
-	private int gameStartTick = -1;
+	// Before the login for a game joined under way just after it, so a negative tick is a time like any other.
+	private int gameStartTick = UNKNOWN_TICK;
+	// From "The rift becomes active!" until the first altars open.
+	private boolean openingUnderway;
 	private int startAtTick = -1;
 	private int closingTick = -1;
 	// When the Great Guardian was fully charged, until the rift has closed.
@@ -349,7 +355,8 @@ public class StateTracker
 		lastLocation = Location.OUTSIDE;
 		altarArrival = null;
 		phase = GamePhase.WAITING;
-		gameStartTick = -1;
+		gameStartTick = UNKNOWN_TICK;
+		openingUnderway = false;
 		startAtTick = -1;
 		closingTick = -1;
 		fullTick = -1;
@@ -526,6 +533,7 @@ public class StateTracker
 			hudGuardianTicks = toInt(args[10]);
 			hudPortalTicks = toInt(args[11]);
 			hudTick = client.getTickCount();
+			correctStartFromHud();
 			if (portalLocation > 0 && hudPortalLocation <= 0)
 			{
 				lastPortalSpawnTick = hudTick;
@@ -542,6 +550,20 @@ public class StateTracker
 		catch (NumberFormatException ex)
 		{
 			log.debug("Unparseable HUD args", ex);
+		}
+	}
+
+	// Joined during the opening, "The rift becomes active!" comes on entering. The countdown to the first altars gives the start.
+	private void correctStartFromHud()
+	{
+		if (!openingUnderway || phase != GamePhase.ACTIVE || hudGuardianTicks <= 0 || hudGuardianTicks > FIRST_ALTARS_TICKS)
+		{
+			return;
+		}
+		int start = hudTick + hudGuardianTicks - FIRST_ALTARS_TICKS;
+		if (gameStartTick - start > JOINED_LATE_TICKS)
+		{
+			gameStartTick = start;
 		}
 	}
 
@@ -612,6 +634,7 @@ public class StateTracker
 			pointsCredited = false;
 			phase = GamePhase.ACTIVE;
 			gameStartTick = tick;
+			openingUnderway = true;
 			startAtTick = -1;
 			closingTick = -1;
 			fullTick = -1;
@@ -625,10 +648,11 @@ public class StateTracker
 			barrierMemory.forgetHealth();
 			return;
 		}
-		// Two minutes in, every game. Joined during the opening, "The rift becomes active!" came on entering, not at the start.
+		// Two minutes in, every game.
 		if (msg.contains("Creatures from the Abyss begin their attack!") && phase == GamePhase.ACTIVE)
 		{
 			gameStartTick = tick - FIRST_ALTARS_TICKS;
+			openingUnderway = false;
 			return;
 		}
 		if (msg.contains("points for using cells this game"))
@@ -1555,7 +1579,7 @@ public class StateTracker
 			}
 		}
 
-		int sinceStart = phase == GamePhase.ACTIVE && gameStartTick >= 0 ? ticksToSeconds(tick - gameStartTick) : -1;
+		int sinceStart = phase == GamePhase.ACTIVE && gameStartTick != UNKNOWN_TICK ? ticksToSeconds(tick - gameStartTick) : -1;
 		int toStart = phase == GamePhase.COUNTDOWN && startAtTick >= 0 ? Math.max(0, ticksToSeconds(startAtTick - tick)) : -1;
 		int toNextGame = secondsToNextGame(tick, toStart);
 		int sinceLastPortal = lastPortalSpawnTick >= 0 ? ticksToSeconds(tick - lastPortalSpawnTick) : -1;

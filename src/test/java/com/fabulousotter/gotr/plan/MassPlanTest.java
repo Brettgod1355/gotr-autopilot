@@ -276,6 +276,42 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void theLastEssenceOfALoadIsFinishedBeforeTheWalkToTheCentre()
+	{
+		// Recorded, 5:07: "Altars open in 5s, wait in the centre" with four essence left to craft, the open pair out of reach.
+		Snapshot s = game().activeElemental(Altar.FIRE).activeCatalytic(Altar.LAW).altarSecondsRemaining(5).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 40, Altar.LAW, 40))
+			.essence(18).freeSlots(4).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).fragments(57).secondsToClose(119).secondsToNextPortal(51)
+			.questLockedAltars(ImmutableSet.of(Altar.LAW)).lastStep(Step.CRAFT_ESSENCE).lastTarget(Target.WORKBENCH).build();
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, MASS).getStep());
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s.toBuilder().essence(22).freeSlots(0).altarSecondsRemaining(3).build(), MASS).getStep());
+		// Not gone back for from the centre.
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s.toBuilder().lastStep(Step.WAIT_FOR_ALTAR).build(), MASS).getStep());
+	}
+
+	@Test
+	public void joinedLateTheMiningGoesOnUntilThePortal()
+	{
+		// Recorded, joined 83 s in: sent back to the bench with 30 fragments as the first altars opened, 39 s before the portal.
+		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(Altar.EARTH).activeCatalytic(Altar.MIND).secondsToClose(-1).agilityLevel(59)
+			.fragments(30).fragmentsPerTick(1).secondsSinceStart(114).altarSecondsRemaining(5).secondsToNextPortal(46).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS)
+			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 40)).returnTicks(ImmutableMap.of(Target.LARGE_REMAINS, 28, Target.GUARDIAN_REMAINS, 6)).build();
+		Instruction stay = planner.plan(s, MASS);
+		assertEquals(Step.MINE_FRAGMENTS, stay.getStep());
+		assertEquals("30 fragments - Until the portal", stay.getDetail());
+		// Also once the altars are open, and with all that has been mined meanwhile.
+		Snapshot later = s.toBuilder().fragments(62).secondsSinceStart(133).altarSecondsRemaining(8).secondsToNextPortal(27).build();
+		assertEquals("62 fragments - Until the portal - Leave in 13s", planner.plan(later, MASS).getDetail());
+		assertEquals(13, planner.plan(later, MASS).getLeaveInSeconds());
+		// 11 s back and 3 to spare.
+		Snapshot leave = later.toBuilder().fragments(80).secondsSinceStart(146).altarSecondsRemaining(15).secondsToNextPortal(14).build();
+		assertNotEquals(Target.LARGE_REMAINS, planner.plan(leave, MASS).getTarget());
+		// There from the start, the first altars come first as before.
+		Snapshot full = s.toBuilder().fragments(90).secondsSinceStart(95).altarSecondsRemaining(25).secondsToNextPortal(65).build();
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(full, MASS).getStep());
+		assertEquals("40 fragments", planner.plan(full.toBuilder().fragments(40).secondsSinceStart(40).altarSecondsRemaining(80).secondsToNextPortal(120).build(), MASS).getDetail());
+	}
+
+	@Test
 	public void theNearerAltarWhenTimeIsShort()
 	{
 		// Even points, and fire has the better cell, but mind is a step away and fire at the far end.

@@ -26,6 +26,7 @@ package com.fabulousotter.gotr.state;
 
 import com.fabulousotter.gotr.GotrAutopilotConfig;
 import java.util.Collections;
+import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
@@ -34,13 +35,16 @@ import net.runelite.api.Item;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
+import net.runelite.api.ScriptEvent;
 import net.runelite.api.Tile;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GroundObjectDespawned;
 import net.runelite.api.events.GroundObjectSpawned;
 import net.runelite.api.events.ItemContainerChanged;
+import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.ObjectID;
@@ -119,6 +123,45 @@ public class StateTrackerTest
 		assertTrue(tracker.getShortcuts().isEmpty());
 		assertTrue(tracker.getSceneVersion() > version);
 		verify(client, never()).getObjectDefinition(anyInt());
+	}
+
+	private void chat(int tick, String text)
+	{
+		when(client.getTickCount()).thenReturn(tick);
+		ChatMessage message = mock(ChatMessage.class);
+		when(message.getType()).thenReturn(ChatMessageType.GAMEMESSAGE);
+		when(message.getMessage()).thenReturn(text);
+		tracker.onChatMessage(message);
+	}
+
+	private Snapshot hud(int tick, int ticksToAltars)
+	{
+		when(client.getTickCount()).thenReturn(tick);
+		ScriptEvent script = mock(ScriptEvent.class);
+		when(script.getArguments()).thenReturn(new Object[]{5980, 0, 0, 100, 1000, 0, 4, 2, 10, 10, ticksToAltars, -1});
+		ScriptPreFired event = new ScriptPreFired(5980);
+		event.setScriptEvent(script);
+		tracker.onScriptPreFired(event);
+		tracker.tick();
+		return tracker.snapshot();
+	}
+
+	@Test
+	public void theClockOfAGameJoinedLateRunsFromItsStart()
+	{
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
+		// Recorded, joined 83 s in and half a minute after logging in: the clock ran from the joining, and was lost as the attack began.
+		chat(29, "The rift becomes active!");
+		Snapshot joined = hud(36, 56);
+		assertEquals(87, joined.getSecondsSinceStart(), 1);
+		assertEquals(73, joined.getSecondsToNextPortal(), 1);
+		chat(92, "Creatures from the Abyss begin their attack!");
+		Snapshot attack = hud(96, 29);
+		assertEquals(123, attack.getSecondsSinceStart(), 1);
+		assertEquals(37, attack.getSecondsToNextPortal(), 1);
+		// There from the start, the message has it right.
+		chat(1000, "The rift becomes active!");
+		assertEquals(1, hud(1002, 198).getSecondsSinceStart(), 1);
 	}
 
 	@Test
