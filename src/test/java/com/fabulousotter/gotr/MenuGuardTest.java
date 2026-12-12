@@ -147,6 +147,10 @@ public class MenuGuardTest
 		assertFalse(hider.hides(guardian));
 		when(guardian.getRenderable()).thenReturn(mock(DynamicObject.class));
 		assertTrue(hider.hides(guardian));
+		// Known before the player is back from an altar.
+		hider.tick(game.toBuilder().location(Location.ALTAR_ROOM).build());
+		assertTrue(hider.hides(ObjectID.GOTR_PORTAL_WATER));
+		assertFalse(hider.hides(ObjectID.GOTR_PORTAL_AIR));
 		// The altars all stay open a while after the game.
 		hider.tick(game.toBuilder().phase(GamePhase.CLOSING).build());
 		assertFalse(hider.hides(ObjectID.GOTR_PORTAL_WATER));

@@ -25,9 +25,12 @@
 package com.fabulousotter.gotr.state;
 
 import com.fabulousotter.gotr.GotrAutopilotConfig;
+import com.fabulousotter.gotr.model.Alignment;
+import com.fabulousotter.gotr.model.Altar;
 import java.util.Collections;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
+import net.runelite.api.DynamicObject;
 import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.GroundObject;
@@ -54,6 +57,8 @@ import net.runelite.client.game.ItemManager;
 import org.junit.Before;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -155,6 +160,28 @@ public class StateTrackerTest
 		assertEquals("19.2", StateTracker.tenths(32, 0));
 		assertEquals("19.2", StateTracker.tenths(33, 900));
 		assertEquals("0.0", StateTracker.tenths(-2, 100));
+	}
+
+	@Test
+	public void theOpenAltarsAreKnownBeforeTheirStatuesMove()
+	{
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
+		// Recorded, 4:26: for a second back from an altar no altar was shown as open, while the HUD had water and body.
+		DynamicObject still = mock(DynamicObject.class);
+		GameObject water = mock(GameObject.class);
+		when(water.getId()).thenReturn(ObjectID.GOTR_PORTAL_WATER);
+		when(water.getRenderable()).thenReturn(still);
+		when(water.getWorldLocation()).thenReturn(new WorldPoint(3618, 9500, 0));
+		chat(100, "The rift becomes active!");
+		GameObjectSpawned spawn = new GameObjectSpawned();
+		spawn.setGameObject(water);
+		tracker.onGameObjectSpawned(spawn);
+		assertNull("greyed out before the attack", hud(150, 151).getActiveElemental());
+		chat(301, "Creatures from the Abyss begin their attack!");
+		Snapshot back = hud(310, 24);
+		assertEquals(Altar.fromHud(Alignment.ELEMENTAL, 4), back.getActiveElemental());
+		assertNotNull(back.getActiveElemental());
+		assertNull("that pair has closed", hud(335, 0).getActiveElemental());
 	}
 
 	@Test

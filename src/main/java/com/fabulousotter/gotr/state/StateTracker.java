@@ -1412,7 +1412,9 @@ public class StateTracker
 				}
 			}
 		}
-		guardiansObserved = any;
+		// Back in the temple the statues stand still for a tick or two; until they move the HUD has it right, unless its
+		// pair has run out. Before the first altars open it shows them greyed out.
+		guardiansObserved = any && (elemental != null || catalytic != null || openingUnderway || hudTick < 0 || altarTicksLeft(client.getTickCount()) <= 0);
 		observedElemental = elemental;
 		observedCatalytic = catalytic;
 	}

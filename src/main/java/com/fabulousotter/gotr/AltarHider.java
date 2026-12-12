@@ -59,8 +59,9 @@ class AltarHider
 
 	void tick(Snapshot s)
 	{
-		// Once the game is over they all stay open a little longer.
-		if (!config.hideClosedAltars() || s.getLocation() != Location.TEMPLE || s.getPhase() != GamePhase.ACTIVE)
+		// Once the game is over they all stay open a little longer. Inside an altar or the huge remains it is kept up to
+		// date, for the first moment back.
+		if (!config.hideClosedAltars() || s.getLocation() == Location.OUTSIDE || s.getPhase() != GamePhase.ACTIVE)
 		{
 			reset();
 			return;
