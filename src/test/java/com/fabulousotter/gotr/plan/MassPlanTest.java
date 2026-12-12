@@ -96,6 +96,9 @@ public class MassPlanTest
 		// Shown on the remains as well.
 		assertEquals(8, planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getLeaveInSeconds());
 		assertEquals(-1, planner.plan(s.toBuilder().altarSecondsRemaining(80).build(), MASS).getLeaveInSeconds());
+		// With the largest pouches no more than 36 is planned for: 18 and 22 s, 40 s before they open.
+		Snapshot colossal = s.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).build();
+		assertEquals(8, planner.plan(colossal.toBuilder().altarSecondsRemaining(48).build(), MASS).getLeaveInSeconds());
 		// A number set also ends it there.
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, MASS.toBuilder().openingFragmentTarget(70).build()).getStep());
 		assertEquals("60 / 70 fragments", planner.plan(s.toBuilder().fragments(60).build(), MASS.toBuilder().openingFragmentTarget(70).build()).getDetail());
