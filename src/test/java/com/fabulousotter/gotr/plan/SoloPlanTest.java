@@ -1376,8 +1376,27 @@ public class SoloPlanTest
 		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s, SOLO).getStep());
 		assertEquals("For its energy - You get another cell at the altar", planner.plan(s, SOLO).getDetail());
 		// Not when the altar would close meanwhile, a guardian is about to fall, or there is no cell left to charge.
-		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().altarSecondsRemaining(8).build(), SOLO).getStep());
+		Snapshot sound = s.toBuilder().barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 70))).build();
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(sound, SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(sound.toBuilder().altarSecondsRemaining(8).build(), SOLO).getStep());
+		// Recorded, 11:10, the barrier at 36%: that comes before an altar about to close.
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s.toBuilder().altarSecondsRemaining(5).barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 36))).build(), SOLO).getStep());
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().guardianHealth(20).build(), SOLO).getStep());
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().unchargedCells(0).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theCellIsSwappedAtAnOverchargedAltarWhileTheBarrierIsWorn()
+	{
+		// Recorded, 9:58: fire open for 17 s, an overcharged cell in hand and the barrier at 36%, but sent to the workbench for a load.
+		Snapshot s = game().activeElemental(Altar.FIRE).activeCatalytic(null).altarSecondsRemaining(17).power(62).fragments(100).freeSlots(20)
+			.chargedCell(CellTier.OVERCHARGED).barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 36)))
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(76)
+			.secondsToNextPortal(110).lastStep(Step.CRAFT_ESSENCE).lastTarget(Target.WORKBENCH).build();
+		Instruction swap = planner.plan(s, SOLO);
+		assertEquals(Step.CELL_BARRIER_RECHARGE, swap.getStep());
+		assertEquals("Recharge the barrier, then run to the fire altar", swap.getHeadline());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 65))).build(), SOLO).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().altarSecondsRemaining(9).build(), SOLO).getStep());
 	}
 }

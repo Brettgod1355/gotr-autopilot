@@ -78,6 +78,8 @@ public class Planner
 	private static final int SOLO_KEEP_CELL_PERCENT = 25;
 	/** Solo: barrier health up to which an overcharged cell is not wasted on an overcharged barrier, which it gives a quarter. */
 	private static final int SOLO_HEAL_PERCENT = 75;
+	/** Solo: with the defence complete, barrier health below which the cell in hand is swapped for a new one also without a load. */
+	private static final int SOLO_SWAP_FOR_BARRIER_PERCENT = 60;
 	/** Solo: time the altars must have left to place the cell in hand and still fetch an overcharged one. */
 	private static final int SOLO_SWAP_CELL_SECONDS = 12;
 	/** Solo: time the altars must have left to come out of the portal for an overcharged one, wherever it stands. */
@@ -1096,8 +1098,8 @@ public class Planner
 		AltarChoice next = AltarChooser.nearestInReach(s, c);
 		int left = s.getAltarSecondsRemaining();
 		boolean placing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
-		// A walk to either goes on, whatever the seconds say on the way.
-		return placing || next == null || left < 0 || left > altarWalkSeconds(s, next) + SOLO_PLACE_ON_THE_WAY_SECONDS + (s.getLastStep() == Step.GO_TO_ALTAR ? 5 : 2);
+		// A walk to either goes on, whatever the seconds say on the way. A worn barrier is worth waiting for the next altars.
+		return placing || soloBarrierUnder(s, c, SOLO_BARRIER_WORN_PERCENT) || next == null || left < 0 || left > altarWalkSeconds(s, next) + SOLO_PLACE_ON_THE_WAY_SECONDS + (s.getLastStep() == Step.GO_TO_ALTAR ? 5 : 2);
 	}
 
 	private static int altarWalkSeconds(Snapshot s, AltarChoice choice)
@@ -1232,7 +1234,7 @@ public class Planner
 		if (rot >= 0 && ((!mining && rot <= SOLO_WAIT_FOR_ALTARS_SECONDS) || enough))
 		{
 			return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline("Wait here: the altars change in " + rot + "s")
-				.detail("These are no use to you now - Be ready to run to a strong or overcharged one")
+				.detail("Only weaker cells now - Be ready to run to a strong or overcharged one")
 				.target(Target.CENTRE_WAIT).build();
 		}
 		// Near the altars and the piles, where the next cell is wanted at once.
@@ -2960,10 +2962,11 @@ public class Planner
 	// Solo: there is time to place the cell in hand and still fetch another at an overcharged altar.
 	private static boolean soloSwapsCell(Snapshot s, PlannerSettings c, BarrierState barrier)
 	{
-		// With the defence complete only for a load that goes there anyway, and a barrier it heals.
+		// With the defence complete only for a barrier that is worn, or one it heals and a load that goes there anyway.
 		boolean complete = soloDone(s, barrier.getTier().getRank());
 		if (s.getLocation() != Location.TEMPLE || s.getUnchargedCells() == 0
-			|| (complete && (s.capacity() > 0 || s.essenceTotal() < MIN_TRIP_ESSENCE || barrier.getHealthPercent() < 0 || barrier.getHealthPercent() > SOLO_HEAL_PERCENT)))
+			|| (complete && ((!soloBarrierUnder(s, c, SOLO_SWAP_FOR_BARRIER_PERCENT) && (s.capacity() > 0 || s.essenceTotal() < MIN_TRIP_ESSENCE))
+				|| barrier.getHealthPercent() < 0 || barrier.getHealthPercent() > SOLO_HEAL_PERCENT)))
 		{
 			return false;
 		}
