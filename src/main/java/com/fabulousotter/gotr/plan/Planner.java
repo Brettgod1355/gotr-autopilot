@@ -159,12 +159,9 @@ public class Planner
 	private static final int MIN_PORTAL_STINT_SECONDS = 3;
 	// Mass, after the opening: with this many fragments, or any this close to a portal, no new run for more is begun.
 	private static final int MIN_LOAD_IN_HAND = 20;
-	// Mass, the opening run: what there should be time to craft before the first altars open is what the pouches and
-	// inventory hold less this, but at least the floor and, with the largest pouches, no more than the most: the rest is
-	// crafted once the altars are open, and the time is better spent mining for the loads to come. And the notice given.
-	private static final int OPENING_LOAD_LESS = 14;
-	private static final int OPENING_LOAD_FLOOR = 10;
-	private static final int OPENING_LOAD_MOST = 36;
+	// Mass, the opening run: it ends in time to craft this much before the first altars open, whatever the pouches hold. The
+	// rest is crafted once they are, until the first portal. Best or within 0.3% of it for pouches of 3 to 40 in simulation.
+	private static final int OPENING_LOAD = 24;
 	// Climbing the rubble counts as a few steps of the path, but takes some three seconds more: 11 s from the first
 	// click on it to the bench in recorded games, and the first essence two seconds later.
 	private static final int RUBBLE_SECONDS = 3;
@@ -1714,6 +1711,16 @@ public class Planner
 						return stayForClose(s, c, close);
 					}
 				}
+				if (missesPortal && !missesClose && essence >= MIN_TRIP_ESSENCE)
+				{
+					// The whole load does not fit before the portal, but part of it may: crafting goes on until
+					// it is time to go and still be back for it.
+					int fit = (int) Math.floor(Math.max(0, s.getSecondsToNextPortal() - trip - walkSeconds(s, Target.WORKBENCH, 10) - 3) / 0.6 * s.getCraftPerTick());
+					if (fit >= minWorth)
+					{
+						return craftSome(s, c, Math.min(fit, craftable), "then go", "Portal in ~" + s.getSecondsToNextPortal() + "s");
+					}
+				}
 				if (missesPortal && !missesClose && essence < MIN_TRIP_ESSENCE)
 				{
 					// A full load is worth missing the portal for, but a few essence are not:
@@ -1911,8 +1918,7 @@ public class Planner
 		}
 		Target remains = miningTarget(s, c.getOpeningFragmentTarget() - s.getFragments());
 		int back = returnSeconds(s, remains, 15) + (remains == Target.LARGE_REMAINS ? RUBBLE_SECONDS : 0);
-		int load = Math.min(OPENING_LOAD_MOST, Math.max(OPENING_LOAD_FLOOR, s.capacity() - OPENING_LOAD_LESS));
-		return Math.max(0, rot - back - craftOnlySeconds(s, Math.min(s.capacity(), load)));
+		return Math.max(0, rot - back - craftOnlySeconds(s, Math.min(s.capacity(), OPENING_LOAD)));
 	}
 
 	private static boolean preppingForClose(Snapshot s)

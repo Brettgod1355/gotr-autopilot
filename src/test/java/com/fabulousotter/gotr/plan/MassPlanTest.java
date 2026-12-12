@@ -88,7 +88,7 @@ public class MassPlanTest
 		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(null).activeCatalytic(null).secondsToClose(-1).secondsToNextPortal(80).agilityLevel(59)
 			.fragments(70).altarSecondsRemaining(60).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS)
 			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 40)).returnTicks(ImmutableMap.of(Target.LARGE_REMAINS, 50, Target.GUARDIAN_REMAINS, 6)).build();
-		// Automatic: 18 s back, with the climb, and 14 s for 24 essence (38 places less 14): 32 s before they open.
+		// Automatic: 18 s back, with the climb, and 14 s for 24 essence: 32 s before they open.
 		Instruction early = planner.plan(s, MASS);
 		assertEquals(Step.MINE_FRAGMENTS, early.getStep());
 		assertEquals("70 fragments", early.getDetail());
@@ -96,9 +96,9 @@ public class MassPlanTest
 		// Shown on the remains as well.
 		assertEquals(8, planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getLeaveInSeconds());
 		assertEquals(-1, planner.plan(s.toBuilder().altarSecondsRemaining(80).build(), MASS).getLeaveInSeconds());
-		// With the largest pouches no more than 36 is planned for: 18 and 22 s, 40 s before they open.
+		// The same with the largest pouches: the rest is crafted once they are open.
 		Snapshot colossal = s.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).build();
-		assertEquals(8, planner.plan(colossal.toBuilder().altarSecondsRemaining(48).build(), MASS).getLeaveInSeconds());
+		assertEquals(8, planner.plan(colossal.toBuilder().altarSecondsRemaining(40).build(), MASS).getLeaveInSeconds());
 		// A number set also ends it there.
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, MASS.toBuilder().openingFragmentTarget(70).build()).getStep());
 		assertEquals("60 / 70 fragments", planner.plan(s.toBuilder().fragments(60).build(), MASS.toBuilder().openingFragmentTarget(70).build()).getDetail());
@@ -273,6 +273,21 @@ public class MassPlanTest
 			assertEquals(Step.ENTER_PORTAL, planner.plan(handedIn.toBuilder().depositableRunes(0).portalOpen(true).portalSecondsRemaining(8)
 				.travelTicks(ImmutableMap.of(Target.PORTAL, 12)).build(), c).getStep());
 		}
+	}
+
+	@Test
+	public void craftingGoesOnUntilItIsTimeToGoAndBeBackForThePortal()
+	{
+		// Simulated with a colossal pouch: all 49 places left did not fit before the first portal, so the altar was entered with 13.
+		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).essence(13).fragments(90).freeSlots(9).secondsToNextPortal(38).lastStep(Step.CRAFT_ESSENCE)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).travelTicks(ImmutableMap.of(Target.WORKBENCH, 1, Target.GREAT_GUARDIAN, 14))
+			.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 16, Altar.NATURE, 16)).build();
+		Instruction craft = planner.plan(s, MASS);
+		assertEquals(Step.CRAFT_ESSENCE, craft.getStep());
+		assertEquals("Portal in ~38s", craft.getDetail());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(16).build(), MASS).getStep());
+		// On the way there it is not turned back for a few more.
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(19).lastStep(Step.GO_TO_ALTAR).build(), MASS).getStep());
 	}
 
 	@Test
