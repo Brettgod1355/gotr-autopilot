@@ -171,6 +171,8 @@ public class Planner
 	private static final int STAY_SLACK_FRAGMENTS = 10;
 	// Back in the centre this long before the first altars open, with a load already in hand.
 	private static final int FIRST_ALTAR_SPARE_SECONDS = 3;
+	// The longest walk back for which the mining goes on until the altars open. They change after 20 s.
+	private static final int STAY_WALK_SECONDS = 13;
 	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 40;
 	private static final int MIN_CRAFT_BEFORE_PORTAL_SECONDS = 8;
 	private static final int STAY_NEAR_PORTAL_SECONDS = 45;
@@ -2130,7 +2132,7 @@ public class Planner
 		// The pool is by the parts, and every rune kept takes a slot the portal's essence could have, if it
 		// fills them all: with more room than it fills, a slot is worth less than the walk. Once begun, it is finished.
 		if (s.getDepositableRunes() > 0 && (s.getFragments() == 0 || s.capacity() <= s.getHugePerTick() * PORTAL_MINING_TICKS)
-			&& (s.getLastStep() == Step.DEPOSIT_RUNES || portalEta >= walkSeconds(s, Target.DEPOSIT_POOL, 10) + 2))
+			&& (s.getLastStep() == Step.DEPOSIT_RUNES || portalEta >= walkSeconds(s, Target.DEPOSIT_POOL, 10)))
 		{
 			return depositRunes(s).toBuilder().detail("Portal in ~" + portalEta + "s").build();
 		}
@@ -2568,9 +2570,16 @@ public class Planner
 	private Instruction mineWhileWaitingForAltar(Snapshot s, PlannerSettings c)
 	{
 		int rot = s.getAltarSecondsRemaining();
-		// A load in hand before the first altars, as after a start inside the portal: be back as they open. Once
-		// begun the walk goes on, as both it and the clock run down.
+		// A load in hand before the first altars, as after a start inside the portal: the mining goes on until they open, as
+		// they stay open longer than the walk. Not from so far that it would take most of that time: be back as they open
+		// then. Once begun the walk goes on, as both it and the clock run down.
 		boolean first = rot >= 0 && !altarsOpen(s) && !s.isAnyPortalThisGame();
+		if (first && s.getLastStep() == Step.MINE_FRAGMENTS && s.getLastTarget() != null && walkSeconds(s, s.getLastTarget(), STAY_WALK_SECONDS) <= 1
+			&& walkSeconds(s, Target.GREAT_GUARDIAN, 0) <= STAY_WALK_SECONDS)
+		{
+			return leaveNotice(Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine until the altars open")
+				.detail(s.getFragments() + " fragments").target(s.getLastTarget()).build(), rot);
+		}
 		int leave = first ? rot - walkSeconds(s, Target.GREAT_GUARDIAN, 0) - FIRST_ALTAR_SPARE_SECONDS : -1;
 		if (rot >= 0 && (rot <= c.getPortalWarningSeconds()
 			|| (first && (leave <= 0 || (s.getLastStep() == Step.WAIT_FOR_ALTAR && rot <= OPENING_NOTICE_SECONDS + c.getPortalWarningSeconds())))))

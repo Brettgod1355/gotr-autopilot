@@ -193,9 +193,20 @@ public class MassPlanTest
 		Instruction mine = planner.plan(s, MASS);
 		assertEquals(Step.MINE_FRAGMENTS, mine.getStep());
 		assertEquals("70 fragments", mine.getDetail());
-		// 12 s of walk and 3 to spare.
-		assertEquals("70 fragments - Leave in 10s", planner.plan(s.toBuilder().altarSecondsRemaining(25).build(), MASS).getDetail());
-		assertEquals(10, planner.plan(s.toBuilder().altarSecondsRemaining(25).build(), MASS).getLeaveInSeconds());
+		// The walk is 12 s and the altars stay open for 20: the mining goes on until they open.
+		for (int rot = 25; rot >= 0; rot--)
+		{
+			Instruction stay = planner.plan(s.toBuilder().altarSecondsRemaining(rot).build(), MASS);
+			assertEquals("Mine until the altars open", stay.getHeadline());
+			assertEquals(Target.LARGE_REMAINS, stay.getTarget());
+			assertEquals(rot > 0 && rot <= 20 ? rot : -1, stay.getLeaveInSeconds());
+		}
+		Snapshot open = s.toBuilder().secondsSinceStart(120).altarSecondsRemaining(20).activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).guardianTravelTicks(ImmutableMap.of(Altar.AIR, 40, Altar.MIND, 50)).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(open, MASS).getStep());
+		// Further away, back as they open: 15 s of walk and 3 to spare.
+		s = s.toBuilder().travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 55, Target.GREAT_GUARDIAN, 50)).build();
+		assertEquals("70 fragments - Leave in 7s", planner.plan(s.toBuilder().altarSecondsRemaining(25).build(), MASS).getDetail());
+		assertEquals(7, planner.plan(s.toBuilder().altarSecondsRemaining(25).build(), MASS).getLeaveInSeconds());
 		Snapshot leave = s.toBuilder().altarSecondsRemaining(15).build();
 		assertEquals("Altars open in 15s", planner.plan(leave, MASS).getHeadline());
 		// On the way, a little ahead of the clock, it does not turn back.
@@ -284,6 +295,17 @@ public class MassPlanTest
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(12).build(), MASS).getStep());
 		// Under way it goes on until the portal opens.
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().lastStep(Step.CRAFT_ESSENCE).build(), MASS).getStep());
+	}
+
+	@Test
+	public void theRunesGoInThePoolBeforeThePortalRatherThanWaiting()
+	{
+		// Recorded, 2:35: "Stay by the Great Guardian" with runes in hand, the portal and the pool both 5 s away.
+		Snapshot s = game().fragments(130).freeSlots(21).depositableRunes(1).secondsToClose(-1).secondsToNextPortal(5).lastStep(Step.CELL_BARRIER_RECHARGE)
+			.travelTicks(ImmutableMap.of(Target.DEPOSIT_POOL, 15, Target.WORKBENCH, 15, Target.GUARDIAN_REMAINS_ENTRANCE, 25)).build();
+		PlannerSettings deposit = MASS.toBuilder().depositRunes(true).build();
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(s, deposit).getStep());
+		assertEquals(Step.WAIT_FOR_PORTAL, planner.plan(s.toBuilder().secondsToNextPortal(3).build(), deposit).getStep());
 	}
 
 	@Test
