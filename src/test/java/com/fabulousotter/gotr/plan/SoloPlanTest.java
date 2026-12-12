@@ -1419,4 +1419,29 @@ public class SoloPlanTest
 		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 60))).build(), SOLO).getStep());
 		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.WEAK)).build(), SOLO).getStep());
 	}
+
+	@Test
+	public void theRunToAnOverchargedAltarGoesOnPastEightyPercent()
+	{
+		// Recorded, 8:30: the cell placed "then run to the fire altar", and with the stones handed in on the way, 85%, "Collect uncharged cells".
+		Snapshot s = game().activeElemental(Altar.FIRE).activeCatalytic(null).altarSecondsRemaining(7).power(85).fragments(30).freeSlots(12).unchargedCells(2)
+			.barriers(centre(CellTier.OVERCHARGED, 52)).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(80)
+			.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 10)).secondsToNextPortal(60).lastStep(Step.POWER_UP).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().lastStep(Step.GO_TO_ALTAR).build(), SOLO).getStep());
+		// Not begun from elsewhere for a spare, but for a guardian at 20%.
+		Snapshot later = s.toBuilder().altarSecondsRemaining(17).lastStep(Step.CRAFT_ESSENCE).build();
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(later, SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(later.toBuilder().guardianHealth(20).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void oneUnchargedCellIsEnoughForTheLastLoad()
+	{
+		Snapshot s = game().power(85).fragments(56).freeSlots(22).unchargedCells(1).chargedCell(CellTier.OVERCHARGED).activeElemental(Altar.AIR).activeCatalytic(null)
+			.altarSecondsRemaining(11).barriers(centre(CellTier.OVERCHARGED, 70)).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(80).build();
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(s.toBuilder().unchargedCells(0).build(), SOLO).getStep());
+		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(s.toBuilder().power(65).build(), SOLO).getStep());
+	}
 }

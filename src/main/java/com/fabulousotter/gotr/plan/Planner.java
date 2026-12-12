@@ -1118,9 +1118,7 @@ public class Planner
 	private static AltarChoice soloUsefulAltar(Snapshot s, PlannerSettings c)
 	{
 		if (c.getStrategy() != Strategy.SOLO || s.getChargedCell() != null || s.getUnchargedCells() == 0
-			// The stones in hand count, as they go in on the way.
-			|| (!guardianMissing(s, c) && soloDone(s, soloBarrierRank(s, c))
-				&& s.getMaxPower() > 0 && 100 * (s.getPower() + s.stonesTotal()) / s.getMaxPower() >= SOLO_NEARLY_WON_PERCENT)
+			|| soloNearlyThere(s, c)
 			|| soloOneLoadLeft(s, c))
 		{
 			return null;
@@ -1151,6 +1149,17 @@ public class Planner
 			: 3 + (handsIn ? SOLO_HAND_IN_SECONDS : 0);
 		return choice.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, choice) + spare
 			|| s.getLastStep() == Step.GO_TO_ALTAR || s.getLocation() == Location.HUGE_REMAINS ? choice : null;
+	}
+
+	// Solo: the defence complete and the game nearly won, so a spare cell is no longer fetched. The stones in hand count, as
+	// they go in on the way. A worn guardian still needs one, and a run begun goes on: the cell in hand was placed for it.
+	private static boolean soloNearlyThere(Snapshot s, PlannerSettings c)
+	{
+		Step last = s.getLastStep();
+		return !guardianMissing(s, c) && soloDone(s, soloBarrierRank(s, c)) && s.getMaxPower() > 0
+			&& 100 * (s.getPower() + s.stonesTotal()) / s.getMaxPower() >= SOLO_NEARLY_WON_PERCENT
+			&& (s.getGuardianHealth() < 0 || s.getGuardianHealth() > SOLO_GUARDIAN_WORN_PERCENT)
+			&& last != Step.CELL_BARRIER_RECHARGE && last != Step.POWER_UP && last != Step.GO_TO_ALTAR;
 	}
 
 	/**
@@ -1440,7 +1449,9 @@ public class Planner
 			&& s.getLastStep() != Step.GO_TO_ALTAR && (s.getAltarSecondsRemaining() < 0 || s.getAltarSecondsRemaining() >= SOLO_SWAP_CELL_SECONDS + SOLO_TABLE_NEAR_SECONDS);
 		boolean idle = onTheWay || next.getStep() == Step.CRAFT_ESSENCE || next.getStep() == Step.MINE_FRAGMENTS || next.getStep() == Step.DEPOSIT_RUNES;
 		if (c.getStrategy() == Strategy.SOLO && idle && pastOpening(s) && s.getUnchargedCells() <= SOLO_FEW_CELLS
-			&& (s.getUnchargedCells() > 0 || s.getFreeSlots() > 0) && s.powerPercent() < 100 - MIN_TRIP_ESSENCE)
+			&& (s.getUnchargedCells() > 0 || s.getFreeSlots() > 0) && s.powerPercent() < 100 - MIN_TRIP_ESSENCE
+			// One is enough for the last altar.
+			&& (s.getUnchargedCells() == 0 || !soloOneLoadLeft(s, c)))
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("Collect uncharged cells")
 				.detail(s.getUnchargedCells() == 0 ? "You have none left" : "Only " + s.getUnchargedCells() + " left").target(Target.UNCHARGED_CELL_TABLE).build();
