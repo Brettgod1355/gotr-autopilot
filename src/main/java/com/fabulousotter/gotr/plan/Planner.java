@@ -127,6 +127,8 @@ public class Planner
 	/** Solo: with a portal this close no run to the far remains is begun, and one begun goes on until this before it. */
 	private static final int SOLO_STAY_FOR_PORTAL_SECONDS = 50;
 	private static final int SOLO_LEAVE_REMAINS_SECONDS = 20;
+	/** Solo: closer to the Great Guardian than this the stones are handed in at once. */
+	private static final int SOLO_GUARDIAN_AWAY_SECONDS = 2;
 	/** Solo: handing in the stones on the way to an altar, which lets nobody in with them. */
 	private static final int SOLO_HAND_IN_SECONDS = 4;
 	/** Solo: the least to spare on the way to an overcharged altar with empty hands. */
@@ -729,18 +731,19 @@ public class Planner
 	}
 
 	/**
-	 * Solo: with a load to craft first the stones wait until the way to the next altar, and with them the
-	 * creatures their power brings. Also right beside the Great Guardian, which is passed again on that way.
+	 * Solo: back from an altar the player stands by the workbench and the deposit pool, and the Great
+	 * Guardian is on the way to the next one. The stones wait until then, and with them the creatures
+	 * their power brings.
 	 */
 	private boolean soloHandsInLater(Snapshot s, PlannerSettings c)
 	{
 		if (c.getStrategy() != Strategy.SOLO || !s.hasStones() || !pastOpening(s) || s.getLastStep() == Step.POWER_UP
-			|| s.getPower() + s.stonesTotal() >= s.getMaxPower()
 			|| (s.getChargedCell() != null && cellPlan(s, c) != null))
 		{
 			return false;
 		}
-		return byTheBench(withCells(s, c, withoutMining(s, c, afterStones(s, c))).getStep());
+		return byTheBench(withCells(s, c, withoutMining(s, c, afterStones(s, c))).getStep())
+			&& (byTheBench(s.getLastStep()) || walkSeconds(s, Target.GREAT_GUARDIAN, 0) >= SOLO_GUARDIAN_AWAY_SECONDS);
 	}
 
 	private static boolean byTheBench(@Nullable Step step)
