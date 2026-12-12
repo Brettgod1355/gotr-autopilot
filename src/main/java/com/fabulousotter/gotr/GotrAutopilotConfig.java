@@ -74,7 +74,7 @@ public interface GotrAutopilotConfig extends Config
 	String soloSection = "solo";
 
 	@ConfigSection(
-		name = "Altars",
+		name = "Altar preferences",
 		description = "Altars to prefer or avoid",
 		position = 4,
 		closedByDefault = true
@@ -88,6 +88,13 @@ public interface GotrAutopilotConfig extends Config
 	)
 	String displaySection = "display";
 
+	@ConfigSection(
+		name = "Prevent misclicks",
+		description = "Takes away clicks that would only stop you or waste something",
+		position = 6
+	)
+	String misclickSection = "misclicks";
+
 	@ConfigItem(
 		keyName = "strategy",
 		name = "Strategy",
@@ -100,7 +107,6 @@ public interface GotrAutopilotConfig extends Config
 	{
 		return Strategy.MASS;
 	}
-
 
 	@Range(
 		min = 20,
@@ -648,24 +654,11 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "hideGuardianForCells",
-		name = "Hide guardian for cells",
-		description = "Hide the Great Guardian while a cell is to be placed<br>"
-			+ "on a tile or barrier, so it cannot be clicked by mistake",
-		section = displaySection,
-		position = 12
-	)
-	default boolean hideGuardianForCells()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "chatSteps",
 		name = "Steps in chat",
 		description = "Also print each new step as a game message",
 		section = displaySection,
-		position = 13
+		position = 12
 	)
 	default boolean chatSteps()
 	{
@@ -678,7 +671,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Outline Magic Imbue, or the magic tab while your spellbook<br>"
 			+ "is closed, when you are about to craft combination runes",
 		section = displaySection,
-		position = 14
+		position = 13
 	)
 	default boolean highlightMagicImbue()
 	{
@@ -691,50 +684,9 @@ public interface GotrAutopilotConfig extends Config
 		description = "When your pouches need repair, outline Astral Contact, the<br>"
 			+ "Dark Mage in its list and what to say to him",
 		section = displaySection,
-		position = 15
+		position = 14
 	)
 	default boolean highlightPouchRepair()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "hidePowerUp",
-		name = "Hide Power-up without stones",
-		description = "Remove Power-up from The Great Guardian while you carry no<br>"
-			+ "guardian stones, so a click on it does not stop you there",
-		section = displaySection,
-		position = 16
-	)
-	default boolean hidePowerUp()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "guardCraftRune",
-		name = "Right-click only Craft-rune",
-		description = "When you are about to make combination runes, take Craft-rune<br>"
-			+ "off the altar's left click, so you do not craft the plain runes<br>"
-			+ "by mistake. It stays in the right-click menu",
-		section = displaySection,
-		position = 17
-	)
-	default boolean guardCraftRune()
-	{
-		return false;
-	}
-
-	@ConfigItem(
-		keyName = "ignoreEssencePile",
-		name = "Ignore essence pile without a cell",
-		description = "Drop clicks on the essence piles while you carry no charged<br>"
-			+ "cell. They do nothing then but stop you on the way to the<br>"
-			+ "workbench",
-		section = displaySection,
-		position = 18
-	)
-	default boolean ignoreEssencePile()
 	{
 		return true;
 	}
@@ -745,11 +697,65 @@ public interface GotrAutopilotConfig extends Config
 		description = "One line in chat the first time you log in after an<br>"
 			+ "update, saying what is new",
 		section = displaySection,
-		position = 19
+		position = 15
 	)
 	default boolean updateMessage()
 	{
 		return true;
+	}
+
+	@ConfigItem(
+		keyName = "hideGuardianForCells",
+		name = "Hide guardian for cells",
+		description = "Hide the Great Guardian while a cell is to be placed<br>"
+			+ "on a tile or barrier, so it cannot be clicked by mistake",
+		section = misclickSection,
+		position = 0
+	)
+	default boolean hideGuardianForCells()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "hidePowerUp",
+		name = "Hide Power-up without stones",
+		description = "Remove Power-up from The Great Guardian while you carry no<br>"
+			+ "guardian stones, so a click on it does not stop you there",
+		section = misclickSection,
+		position = 1
+	)
+	default boolean hidePowerUp()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "ignoreEssencePile",
+		name = "Ignore essence pile without a cell",
+		description = "Drop clicks on the essence piles while you carry no charged<br>"
+			+ "cell. They do nothing then but stop you on the way to the<br>"
+			+ "workbench",
+		section = misclickSection,
+		position = 2
+	)
+	default boolean ignoreEssencePile()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "guardCraftRune",
+		name = "Right-click only Craft-rune",
+		description = "When you are about to make combination runes, take Craft-rune<br>"
+			+ "off the altar's left click, so you do not craft the plain runes<br>"
+			+ "by mistake. It stays in the right-click menu",
+		section = misclickSection,
+		position = 3
+	)
+	default boolean guardCraftRune()
+	{
+		return false;
 	}
 
 	String LAST_VERSION = "lastVersion";
