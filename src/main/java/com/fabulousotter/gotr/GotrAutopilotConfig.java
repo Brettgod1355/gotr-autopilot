@@ -571,7 +571,7 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "compactOverlay",
 		name = "Compact overlay",
 		description = "A narrower panel in the small font with the timers<br>"
-			+ "in fewer lines, for fixed and small layouts",
+			+ "folded onto two lines, for fixed and small layouts",
 		section = displaySection,
 		position = 7
 	)

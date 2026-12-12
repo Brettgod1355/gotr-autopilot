@@ -171,8 +171,8 @@ public class InstructionOverlay extends OverlayPanel
 	}
 
 	/**
-	 * The timers in small rows: the game clock and portal on the first, the reward points on the
-	 * second, then the cell and the necklace only while there is one.
+	 * The timers on two small rows: the game clock and portal on the first, the reward points and
+	 * the cell on the second, with the necklace on a third only while it is worn.
 	 */
 	private void compactTimers(Snapshot s)
 	{
@@ -215,13 +215,11 @@ public class InstructionOverlay extends OverlayPanel
 		{
 			smallLine(left, right, rightColor);
 		}
-		if (s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0)
+		left = s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0 ? "Points " + rewardPoints(s) : null;
+		right = s.getChargedCell() != null ? s.getChargedCell().getLabel() + " cell" : null;
+		if (left != null || right != null)
 		{
-			smallLine("Reward points", rewardPoints(s), null);
-		}
-		if (s.getChargedCell() != null)
-		{
-			smallLine("Cell", s.getChargedCell().getLabel(), null);
+			smallLine(left, right, null);
 		}
 		if (s.isBindingNecklaceWorn())
 		{
