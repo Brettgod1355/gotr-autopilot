@@ -179,6 +179,9 @@ public class GotrAutopilotPlugin extends Plugin
 	private MenuGuard menuGuard;
 
 	@Inject
+	private TreeHider treeHider;
+
+	@Inject
 	private SpellOverlay spellOverlay;
 
 	@Inject
@@ -314,6 +317,7 @@ public class GotrAutopilotPlugin extends Plugin
 	{
 		if (event.getGameState() == GameState.LOADING)
 		{
+			treeHider.reset();
 			targetNpc = null;
 			targetObject = null;
 			followUpObject = null;
@@ -332,6 +336,7 @@ public class GotrAutopilotPlugin extends Plugin
 		}
 		tracker.tick();
 		Snapshot s = tracker.snapshot();
+		treeHider.tick(s);
 		if (s.getLocation() == Location.OUTSIDE)
 		{
 			clearInstruction();

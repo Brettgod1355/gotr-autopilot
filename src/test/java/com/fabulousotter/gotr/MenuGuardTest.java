@@ -109,14 +109,16 @@ public class MenuGuardTest
 	@Test
 	public void theTreesOfTheFireAltarAreNotInTheWay()
 	{
-		when(config.guardChopDown()).thenReturn(true);
+		when(config.hideFireTrees()).thenReturn(true);
 		when(plugin.getSnapshot()).thenReturn(Snapshot.builder().location(Location.ALTAR_ROOM).altarRoom(Altar.FIRE).build());
 		verify(add("Chop down", -1, 1282)).setDeprioritized(true);
 		verify(add("Use", -1, 1282), never()).setDeprioritized(true);
+		when(plugin.getSnapshot()).thenReturn(Snapshot.builder().location(Location.ALTAR_ROOM).altarRoom(Altar.EARTH).build());
+		verify(add("Chop down", -1, 1282), never()).setDeprioritized(true);
 		when(plugin.getSnapshot()).thenReturn(Snapshot.OUTSIDE);
 		verify(add("Chop down", -1, 1282), never()).setDeprioritized(true);
 		when(plugin.getSnapshot()).thenReturn(Snapshot.builder().location(Location.ALTAR_ROOM).altarRoom(Altar.FIRE).build());
-		when(config.guardChopDown()).thenReturn(false);
+		when(config.hideFireTrees()).thenReturn(false);
 		verify(add("Chop down", -1, 1282), never()).setDeprioritized(true);
 	}
 

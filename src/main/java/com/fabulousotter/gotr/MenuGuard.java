@@ -95,9 +95,9 @@ class MenuGuard
 			// The option stays in the right-click menu; a left click walks instead.
 			entry.setDeprioritized(true);
 		}
-		else if (CHOP_DOWN.equals(entry.getOption()) && config.guardChopDown() && plugin.getSnapshot().getLocation() == Location.ALTAR_ROOM)
+		else if (CHOP_DOWN.equals(entry.getOption()) && config.hideFireTrees() && TreeHider.inFireAltar(plugin.getSnapshot()))
 		{
-			// A left click takes the altar or the portal behind the tree, or walks.
+			// Until they are hidden, a left click takes the altar or the portal behind the tree, or walks.
 			entry.setDeprioritized(true);
 		}
 	}
