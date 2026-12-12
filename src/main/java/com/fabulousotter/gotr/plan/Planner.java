@@ -93,6 +93,8 @@ public class Planner
 	/** Solo: with a guardian or the barrier down to this a strong cell is fetched, rather than waiting for an overcharged one. */
 	private static final int SOLO_GUARDIAN_WORN_PERCENT = 40;
 	private static final int SOLO_BARRIER_WORN_PERCENT = 45;
+	/** Solo: with the weakest guardian at this or better a strong cell heals a worn barrier, rather than being kept for one. */
+	private static final int SOLO_GUARDIAN_SOUND_PERCENT = 60;
 	/** Solo: below this no power is added, and early in the game a better cell raises it, to half health, before it makes a second guardian. */
 	private static final int SOLO_BARRIER_DANGER_PERCENT = 30;
 	/** Solo: the health points a barrier needs to be left for a portal, to take more power, and not to be raised before a second guardian is made. */
@@ -2886,6 +2888,13 @@ public class Planner
 		}
 		BarrierState barrier = soloBarrier(s, c);
 		if (barrier == null || (barrier.getHealthPercent() >= 0 && barrier.getHealthPercent() < SOLO_KEEP_CELL_PERCENT) || soloSwapsCell(s, c, barrier))
+		{
+			return false;
+		}
+		// With the guardians in good health a worn barrier comes first. A walk there goes on, whatever is seen on the way.
+		boolean healing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE;
+		if (tier == CellTier.STRONG && soloBarrierUnder(s, c, SOLO_BARRIER_WORN_PERCENT + (healing ? 10 : 0))
+			&& (healing || s.getGuardianHealth() < 0 || s.getGuardianHealth() >= SOLO_GUARDIAN_SOUND_PERCENT))
 		{
 			return false;
 		}

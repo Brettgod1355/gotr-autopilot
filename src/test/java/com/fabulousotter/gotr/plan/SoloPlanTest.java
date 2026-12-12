@@ -192,7 +192,7 @@ public class SoloPlanTest
 		// Kept to on the way, but with fire out of reach the cell is kept after all.
 		Snapshot going = s.toBuilder().lastStep(Step.CELL_BARRIER_RECHARGE).altarSecondsRemaining(9).build();
 		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(going, SOLO).getStep());
-		assertNotEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(going.toBuilder().altarSecondsRemaining(5).build(), SOLO).getStep());
+		assertNotEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(going.toBuilder().altarSecondsRemaining(5).barriers(centre(CellTier.STRONG, 60)).build(), SOLO).getStep());
 	}
 
 	@Test
@@ -644,6 +644,23 @@ public class SoloPlanTest
 		return recorded(power).guardiansActive(guardians.length).guardianTiers(ImmutableList.copyOf(guardians))
 			.barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.MEDIUM, 40), new BarrierState(RIGHT, CellTier.WEAK, -1)))
 			.questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).unchargedCells(7);
+	}
+
+	@Test
+	public void aStrongCellHealsAWornBarrierUnlessAGuardianIsWeak()
+	{
+		Snapshot s = recorded(41).fragments(100).freeSlots(20).chargedCell(CellTier.STRONG).guardiansActive(2).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG))
+			.guardianHealth(80).barriers(centre(CellTier.STRONG, 40)).activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).altarSecondsRemaining(15).build();
+		assertEquals("Recharge the strong barrier", planner.plan(s, SOLO).getHeadline());
+		// A weak guardian, or a barrier in fair health: kept for the next guardian.
+		for (Snapshot kept : new Snapshot[]{s.toBuilder().guardianHealth(40).build(), s.toBuilder().barriers(centre(CellTier.STRONG, 60)).build()})
+		{
+			assertNotEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(kept, SOLO).getStep());
+			assertTrue(planner.plan(kept, SOLO).getDetail().contains("keep your cell for the next guardian"));
+		}
+		// On the way there neither turns the player back.
+		Snapshot going = s.toBuilder().lastStep(Step.CELL_BARRIER_RECHARGE).barriers(centre(CellTier.STRONG, 50)).guardianHealth(24).build();
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(going, SOLO).getStep());
 	}
 
 	@Test
