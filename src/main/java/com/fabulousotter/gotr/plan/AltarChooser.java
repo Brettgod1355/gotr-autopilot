@@ -36,6 +36,13 @@ import javax.annotation.Nullable;
 
 class AltarChooser
 {
+	/** Mass: within this much energy, one reward point, the two types count as even, and the better cell decides. */
+	private static final int EVEN_ENERGY = 100;
+	/** Mass: what each energy a type would be ahead of the other weighs against it. The points buy only in pairs. */
+	private static final double BALANCE_WEIGHT = 0.2;
+	/** A portal stays open for some 26 s: this much after it opens nothing of it is lost yet. */
+	private static final int LATE_FOR_PORTAL_SECONDS = 5;
+
 	private AltarChooser()
 	{
 	}
@@ -108,7 +115,7 @@ class AltarChooser
 			double score = c.getStrategy() == Strategy.MASS ? massScore(choice, s, c, essence) : 0;
 			int liking = best == null ? 0 : preference(altar, c) - preference(best.getAltar(), c);
 			boolean win = best == null || (c.getStrategy() == Strategy.MASS
-				? liking > 0 || (liking == 0 && score > bestScore)
+				? liking > 0 || (liking == 0 && massBetter(choice, score, best, bestScore, s, c, essence))
 				: better(choice, best, s, c, essence));
 			if (win)
 			{
@@ -222,11 +229,46 @@ class AltarChooser
 		return a.getEnergyPerEssence() > b.getEnergyPerEssence();
 	}
 
+	private static boolean massBetter(AltarChoice a, double scoreA, AltarChoice b, double scoreB, Snapshot s, PlannerSettings c, int essence)
+	{
+		// The one the stones can still be handed in from, then the one with the player back for the portal.
+		int close = s.getSecondsToClose() < 0 ? s.getSecondsToRiftClose() : s.getSecondsToClose() + Planner.FULL_TO_CLOSE_SECONDS;
+		if (inTime(a, s, close) != inTime(b, s, close))
+		{
+			return inTime(a, s, close);
+		}
+		int portal = s.getSecondsToNextPortal() < 0 ? -1 : s.getSecondsToNextPortal() + LATE_FOR_PORTAL_SECONDS;
+		if (inTime(a, s, portal) != inTime(b, s, portal))
+		{
+			return inTime(a, s, portal);
+		}
+		if (betterCell(a, b, s, c, essence))
+		{
+			return true;
+		}
+		return !betterCell(b, a, s, c, essence) && scoreA > scoreB;
+	}
+
+	private static boolean inTime(AltarChoice choice, Snapshot s, int seconds)
+	{
+		return seconds < 0 || tripSeconds(s, choice.getAltar()) <= seconds;
+	}
+
+	// Mass, with the points close either way: the altar with the better cell, if one can be charged.
+	private static boolean betterCell(AltarChoice a, AltarChoice b, Snapshot s, PlannerSettings c, int essence)
+	{
+		int even = Math.min(EVEN_ENERGY, c.getMaxImbalance());
+		return a.getEnergyPerEssence() == b.getEnergyPerEssence()
+			&& imbalanceAfter(a, s, c, essence) <= even && imbalanceAfter(b, s, c, essence) <= even
+			&& cellValue(a.getAltar().getCellTier(), s) > cellValue(b.getAltar().getCellTier(), s);
+	}
+
 	// Score the trip's yield against imbalance and travel time.
 	static double massScore(AltarChoice choice, Snapshot s, PlannerSettings c, int essence)
 	{
 		double energy = choice.getEnergyPerEssence() * essence + cellValue(choice.getAltar().getCellTier(), s);
-		double excess = Math.max(0, imbalanceAfter(choice, s, c, essence) - c.getMaxImbalance());
+		int ahead = imbalanceAfter(choice, s, c, essence);
+		double excess = Math.max(0, ahead - c.getMaxImbalance()) + BALANCE_WEIGHT * ahead;
 		double seconds = tripSeconds(s, choice.getAltar());
 		// Fixed opportunity cost: one essence per two ticks, worth two energy.
 		double timeCost = seconds * (2.0 / 1.2) * 0.5;

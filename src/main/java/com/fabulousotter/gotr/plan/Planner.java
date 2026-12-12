@@ -1676,10 +1676,11 @@ public class Planner
 				int craftable = Math.min(fragments, room);
 				int craftSeconds = (int) Math.round(craftable / s.getCraftPerTick() * 0.6) + walkSeconds(s, Target.WORKBENCH, 10);
 				// Once the trip is under way, walking shifts both estimates by a second or so:
-				// the portal must be comfortably reachable, and the close comfortably too soon,
-				// before the plan turns back from the altar; the checklist is as sticky.
-				int slack = s.getLastStep() == Step.GO_TO_ALTAR ? 5 : 0;
-				int closeSlack = s.getLastStep() == Step.GO_TO_ALTAR ? -5 : preppingForClose(s) ? 5 : 0;
+				// there must be comfortable time before the portal and the close alike before the plan
+				// turns back from the altar for more; the checklist is as sticky.
+				boolean going = s.getLastStep() == Step.GO_TO_ALTAR;
+				int slack = going ? 5 : 0;
+				int closeSlack = going || preppingForClose(s) ? 5 : 0;
 				boolean missesPortal = s.getSecondsToNextPortal() >= 0 && s.getSecondsToNextPortal() < craftSeconds + trip + slack
 					&& room + craftable >= c.getPortalMinCapacity();
 				boolean missesClose = close >= 0 && close < craftSeconds + trip + 5 + closeSlack;
@@ -1707,7 +1708,7 @@ public class Planner
 					{
 						return craftSome(s, c, Math.min(affordable, craftable), "then go", "Rift closes in ~" + close + "s");
 					}
-					if (essence < MIN_TOPUP)
+					if (essence < MIN_TOPUP && !going)
 					{
 						// A trip with a handful of essence is worth less than preparing for the next round.
 						return stayForClose(s, c, close);

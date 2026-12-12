@@ -276,6 +276,45 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void theNearerAltarWhenTimeIsShort()
+	{
+		// Even points, and fire has the better cell, but mind is a step away and fire at the far end.
+		Snapshot s = game().essence(22).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).savedElementalPoints(0).savedCatalyticPoints(0)
+			.elementalEnergy(210).catalyticEnergy(220).barriers(ImmutableList.of(new BarrierState(new WorldPoint(3617, 9512, 0), CellTier.OVERCHARGED, 100)))
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.MIND).altarSecondsRemaining(19).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 40, Altar.MIND, 4)).secondsToNextPortal(110).build();
+		int fire = (int) Math.ceil(AltarChooser.tripSeconds(s, Altar.FIRE)), mind = (int) Math.ceil(AltarChooser.tripSeconds(s, Altar.MIND));
+		assertTrue(fire > mind + 5);
+		assertEquals(Altar.FIRE, AltarChooser.choose(s, MASS).getAltar());
+		// Back for the portal, or the stones in before the rift closes, only from mind.
+		assertEquals(Altar.MIND, AltarChooser.choose(s.toBuilder().secondsToNextPortal(mind + 1).build(), MASS).getAltar());
+		assertEquals(Altar.MIND, AltarChooser.choose(s.toBuilder().secondsToClose(mind + 4 - Planner.FULL_TO_CLOSE_SECONDS).build(), MASS).getAltar());
+		assertEquals(Altar.MIND, AltarChooser.choose(s.toBuilder().secondsToClose(-1).secondsToRiftClose(mind + 1).build(), MASS).getAltar());
+		// Late for the portal from both, the better cell again.
+		assertEquals(Altar.FIRE, AltarChooser.choose(s.toBuilder().secondsToNextPortal(3).build(), MASS).getAltar());
+	}
+
+	@Test
+	public void theTypeShortOfPointsOrTheBetterCell()
+	{
+		WorldPoint tile = new WorldPoint(3617, 9512, 0);
+		Snapshot s = game().essence(22).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).savedElementalPoints(0).savedCatalyticPoints(0)
+			.barriers(ImmutableList.of(new BarrierState(tile, CellTier.OVERCHARGED, 100))).secondsToNextPortal(110)
+			.guardianTravelTicks(ImmutableMap.of(Altar.AIR, 8, Altar.COSMIC, 10, Altar.EARTH, 10, Altar.MIND, 10, Altar.FIRE, 10)).build();
+		// Recorded, 7:49, the last trip of a game: air advised for its short way, with 273 elemental and 213 catalytic.
+		Snapshot last = s.toBuilder().activeElemental(Altar.AIR).activeCatalytic(Altar.COSMIC).elementalEnergy(273).catalyticEnergy(213).secondsToClose(43).build();
+		assertEquals(Altar.COSMIC, AltarChooser.choose(last, MASS).getAltar());
+		// Close either way, the better cell, whichever type it is of.
+		Snapshot even = s.toBuilder().elementalEnergy(220).catalyticEnergy(210).activeElemental(Altar.EARTH).activeCatalytic(Altar.MIND).build();
+		assertEquals(Altar.EARTH, AltarChooser.choose(even, MASS).getAltar());
+		assertEquals(Altar.COSMIC, AltarChooser.choose(even.toBuilder().activeElemental(Altar.AIR).activeCatalytic(Altar.COSMIC).build(), MASS).getAltar());
+		// Further apart, the one that is short, for all its weak cell.
+		assertEquals(Altar.MIND, AltarChooser.choose(even.toBuilder().elementalEnergy(422).catalyticEnergy(328).build(), MASS).getAltar());
+		// What the player prefers or avoids comes before either.
+		assertEquals(Altar.MIND, AltarChooser.choose(even, MASS.toBuilder().preferredAltars(ImmutableSet.of(Altar.MIND)).build()).getAltar());
+		assertEquals(Altar.AIR, AltarChooser.choose(last, MASS.toBuilder().avoidedAltars(ImmutableSet.of(Altar.COSMIC)).build()).getAltar());
+	}
+
+	@Test
 	public void craftingGoesOnUntilItIsTimeToGoAndBeBackForThePortal()
 	{
 		// Simulated with a colossal pouch: all 49 places left did not fit before the first portal, so the altar was entered with 13.
