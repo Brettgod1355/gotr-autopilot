@@ -579,7 +579,7 @@ public class Planner
 		{
 			int close = s.getSecondsToClose();
 			int left = s.getPortalSecondsRemaining();
-			if (graceTime(s, c))
+			if (graceTime(s, c) && !lastLoadFits(s, c))
 			{
 				Instruction prep = graceResupply(s);
 				if (prep != null)
@@ -1348,6 +1348,20 @@ public class Planner
 		return s.energyCapped() || (close >= 0 && close <= (left >= 0 ? left : 30) + GRACE_MARGIN_SECONDS + slack);
 	}
 
+	// With a full load in hand and the time to craft it and hand it in, an altar is worth more than waiting
+	// inside a portal, which has no room left to fill either.
+	private static boolean lastLoadFits(Snapshot s, PlannerSettings c)
+	{
+		if (s.getLocation() != Location.TEMPLE || s.hasStones() || s.energyCapped() || s.getSecondsToClose() < 0
+			|| s.essenceTotal() < MIN_TRIP_ESSENCE || s.capacity() >= c.getPortalMinCapacity())
+		{
+			return false;
+		}
+		AltarChoice choice = AltarChooser.choose(s, c);
+		int margin = s.getLastStep() == Step.GO_TO_ALTAR || s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? 0 : 5;
+		return choice != null && s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS >= AltarChooser.tripSeconds(s, choice.getAltar()) + margin;
+	}
+
 	// Nothing more to earn this round. Solo carries on regardless: nobody else finishes the game.
 	private static boolean energyDone(Snapshot s, PlannerSettings c)
 	{
@@ -1726,9 +1740,12 @@ public class Planner
 		}
 
 		int portalEta = s.getSecondsToNextPortal();
+		// Both run down in steps of their own, so what was begun on either side of the line is kept to.
+		Step before = s.getLastStep();
+		int soonSlack = before == Step.CRAFT_ESSENCE || before == Step.PRE_POSITION ? -5 : preppingForClose(s) || before == Step.WAIT_FOR_PORTAL ? 5 : 0;
 		boolean portalSoon = portalEta >= 0 && room >= c.getPortalMinCapacity()
 			&& portalEta <= walkSeconds(s, Target.PORTAL, 15) + c.getPortalWarningSeconds()
-			&& (close < 0 || close > portalEta + 30);
+			&& (close < 0 || close > portalEta + 30 - soonSlack);
 		if (portalSoon)
 		{
 			// The last portal of the round: resupply for the next round before it opens. The
@@ -2178,9 +2195,9 @@ public class Planner
 		}
 		// Inside, what counts is whether a load can still be taken out, crafted and handed in, not when the portal closes.
 		int toClose = s.getSecondsToClose() < 0 ? -1 : s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
-		boolean tripLeft = c.getStrategy() == Strategy.MASS && !betweenRounds && s.essenceTotal() >= MIN_TRIP_ESSENCE && !s.energyCapped()
-			&& toClose >= LAST_LOAD_SECONDS - (s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? 5 : 0);
-		boolean stay = betweenRounds || (graceTime(s, c) && !tripLeft);
+		boolean load = c.getStrategy() != Strategy.SOLO && !c.isLeaveAfterGame() && s.essenceTotal() >= MIN_TRIP_ESSENCE && !s.energyCapped() && toClose >= 0;
+		boolean stay = betweenRounds
+			|| (load ? toClose < LAST_LOAD_SECONDS - (s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? 5 : 0) : graceTime(s, c));
 		Instruction done = stay
 			? Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait inside for the next game")
 				.detail("").urgency(Urgency.INFO).build()

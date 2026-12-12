@@ -273,6 +273,47 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void aLoadTakenOutOfThePortalIsNotSentBackIn()
+	{
+		// Simulated: "Leave through the portal" with a full load, then "Enter the portal and wait inside" a tick later.
+		Snapshot out = game().essence(22).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false)))
+			.portalOpen(true).portalSecondsRemaining(8).secondsToNextPortal(-1).secondsToClose(6).lastStep(Step.LEAVE_HUGE_REMAINS)
+			.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 14, Altar.NATURE, 14)).build();
+		for (PlannerSettings c : new PlannerSettings[]{MASS, MASS.toBuilder().strategy(Strategy.GENERAL).build()})
+		{
+			assertEquals(Step.GO_TO_ALTAR, planner.plan(out, c).getStep());
+			// Without the time for it, or with room for what is in there, the portal it is.
+			assertEquals(Step.ENTER_PORTAL, planner.plan(out.toBuilder().secondsToClose(0).lastStep(null).build(), c).getStep());
+			assertEquals(Step.ENTER_PORTAL, planner.plan(out.toBuilder().essence(0).freeSlots(22).build(), c).getStep());
+			// Inside, the judgement does not turn as the portal's own seconds run out.
+			Snapshot in = out.toBuilder().location(Location.HUGE_REMAINS).secondsToClose(6).lastStep(Step.WAIT_FOR_PORTAL).build();
+			for (int left = 8; left >= 0; left--)
+			{
+				assertEquals("" + left, Step.WAIT_FOR_PORTAL, planner.plan(in.toBuilder().portalSecondsRemaining(left).build(), c).getStep());
+			}
+		}
+	}
+
+	@Test
+	public void beforeTheLastPortalTheStepBegunIsKept()
+	{
+		// Simulated: "Craft essence" and "Collect uncharged cells" in turn, as the portal's and the close's seconds ran down.
+		Snapshot s = game().fragments(11).secondsToNextPortal(13).secondsToClose(24).unchargedCells(5).altarSecondsRemaining(10)
+			.travelTicks(ImmutableMap.of(Target.UNCHARGED_CELL_TABLE, 4, Target.WORKBENCH, 6)).build();
+		for (Step begun : new Step[]{Step.CRAFT_ESSENCE, Step.PRE_TAKE_CELLS})
+		{
+			Step last = begun;
+			int[][] clock = {{13, 24}, {12, 24}, {11, 21}, {9, 21}, {8, 18}, {6, 18}};
+			for (int[] at : clock)
+			{
+				Step next = planner.plan(s.toBuilder().secondsToNextPortal(at[0]).secondsToClose(at[1]).lastStep(last).build(), MASS).getStep();
+				assertEquals(at[0] + "/" + at[1], begun, next);
+				last = next;
+			}
+		}
+	}
+
+	@Test
 	public void theGreyedOutAltarsAreNotOpen()
 	{
 		// Recorded, 0:21: at 30 fragments "Craft essence at the workbench", with the first altars 1:38 away:
