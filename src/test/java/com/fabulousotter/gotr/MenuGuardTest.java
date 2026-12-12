@@ -9,7 +9,10 @@ import com.fabulousotter.gotr.plan.Strategy;
 import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
+import com.google.common.collect.ImmutableSet;
 import net.runelite.api.Client;
+import net.runelite.api.DynamicObject;
+import net.runelite.api.GameObject;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Menu;
@@ -39,7 +42,8 @@ public class MenuGuardTest
 	private final Menu menu = mock(Menu.class);
 	private final GotrAutopilotPlugin plugin = mock(GotrAutopilotPlugin.class);
 	private final GotrAutopilotConfig config = mock(GotrAutopilotConfig.class);
-	private final MenuGuard guard = new MenuGuard(client, plugin, config);
+	private final AltarHider hider = new AltarHider(config);
+	private final MenuGuard guard = new MenuGuard(client, plugin, config, hider);
 
 	@Before
 	public void before()
@@ -104,6 +108,35 @@ public class MenuGuardTest
 		when(config.hidePowerUp()).thenReturn(false);
 		add("Power-up", NpcID.GOTR_GREAT_GUARDIAN, 0);
 		verify(menu, never()).removeMenuEntry(any());
+	}
+
+	@Test
+	public void onlyOpenAltarsAreEntered()
+	{
+		Snapshot game = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.ACTIVE).activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).talismans(ImmutableSet.of(Altar.FIRE)).build();
+		hider.tick(game);
+		add("Enter", -1, ObjectID.GOTR_PORTAL_WATER);
+		verify(menu, never()).removeMenuEntry(any());
+		when(config.hideClosedAltars()).thenReturn(true);
+		hider.tick(game);
+		for (int open : new int[]{ObjectID.GOTR_PORTAL_AIR, ObjectID.GOTR_PORTAL_MIND, ObjectID.GOTR_PORTAL_FIRE, ObjectID.GOTR_WORKBENCH})
+		{
+			add("Enter", -1, open);
+			assertFalse(hider.hides(open));
+		}
+		add("Examine", -1, ObjectID.GOTR_PORTAL_WATER);
+		verify(menu, never()).removeMenuEntry(any());
+		MenuEntry closed = add("Enter", -1, ObjectID.GOTR_PORTAL_WATER);
+		verify(menu).removeMenuEntry(closed);
+		// Drawn by the frame it goes; as part of the uploaded scene it stays, or it would not come back.
+		GameObject guardian = mock(GameObject.class);
+		when(guardian.getId()).thenReturn(ObjectID.GOTR_PORTAL_WATER);
+		assertFalse(hider.hides(guardian));
+		when(guardian.getRenderable()).thenReturn(mock(DynamicObject.class));
+		assertTrue(hider.hides(guardian));
+		// The altars all stay open a while after the game.
+		hider.tick(game.toBuilder().phase(GamePhase.CLOSING).build());
+		assertFalse(hider.hides(ObjectID.GOTR_PORTAL_WATER));
 	}
 
 	@Test

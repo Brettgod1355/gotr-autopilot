@@ -56,7 +56,7 @@ final class StepOutcome
 	@Nullable
 	static Snapshot of(Snapshot s, Instruction now)
 	{
-		Snapshot.SnapshotBuilder after = s.toBuilder().lastStep(now.getStep()).lastTarget(now.getTarget());
+		Snapshot.SnapshotBuilder after = s.toBuilder().lastStep(now.getStep()).lastTarget(now.getTarget()).lastAltar(now.getAltar());
 		CellTier cell = s.getChargedCell();
 		switch (now.getStep())
 		{

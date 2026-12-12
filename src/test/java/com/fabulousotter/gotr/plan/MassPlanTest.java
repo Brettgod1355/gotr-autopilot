@@ -309,6 +309,41 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void aSmallLoadGoesToTheAltarBeforeThePortalAndTheAdviceSaysSo()
+	{
+		// Recorded, 7:08: "Craft 17 essence, then take the portal", and with 11 made, "Enter the chaos portal guardian".
+		Snapshot s = game().activeElemental(Altar.WATER).activeCatalytic(Altar.CHAOS).elementalEnergy(176).catalyticEnergy(256).savedElementalPoints(0).savedCatalyticPoints(1)
+			.guardianTravelTicks(ImmutableMap.of(Altar.WATER, 24, Altar.CHAOS, 12)).essence(3).freeSlots(19).fragments(54).altarSecondsRemaining(19).secondsToNextPortal(16).secondsToClose(81)
+			.questLockedAltars(ImmutableSet.of()).craftPerTick(1).lastStep(Step.CRAFT_ESSENCE).lastTarget(Target.WORKBENCH).travelTicks(ImmutableMap.of(Target.WORKBENCH, 1)).build();
+		Instruction craft = planner.plan(s, MASS);
+		assertEquals(Step.CRAFT_ESSENCE, craft.getStep());
+		String altar = AltarChooser.choose(s, MASS).getAltar().getLabel().toLowerCase();
+		assertEquals("Craft 7 essence, then go to " + altar, craft.getHeadline());
+		assertEquals("Before the portal in ~16s", craft.getDetail());
+		// The pair changes before then.
+		assertEquals("Craft 7 essence, then go to an altar", planner.plan(s.toBuilder().altarSecondsRemaining(9).build(), MASS).getHeadline());
+		// No time to get there: the portal, also with the ten made.
+		assertEquals("then take the portal", planner.plan(s.toBuilder().secondsToNextPortal(7).build(), MASS).getHeadline().split(", ")[1]);
+		Snapshot ten = s.toBuilder().essence(11).freeSlots(11).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(ten.toBuilder().secondsToNextPortal(9).build(), MASS).getStep());
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(ten.toBuilder().secondsToNextPortal(2).build(), MASS).getStep());
+	}
+
+	@Test
+	public void theAltarOnTheWayIsKeptAsTheSecondsRunDown()
+	{
+		// Recorded, 7:13 to 7:15: chaos, water, chaos, as the one was in time for the portal and then was not.
+		Snapshot s = game().activeElemental(Altar.WATER).activeCatalytic(Altar.CHAOS).elementalEnergy(176).catalyticEnergy(256).savedElementalPoints(0).savedCatalyticPoints(1)
+			.guardianTravelTicks(ImmutableMap.of(Altar.WATER, 30, Altar.CHAOS, 10)).essence(22).freeSlots(0).fragments(40).altarSecondsRemaining(19).secondsToClose(-1).questLockedAltars(ImmutableSet.of()).build();
+		int chaos = (int) Math.ceil(AltarChooser.tripSeconds(s, Altar.CHAOS));
+		Snapshot begun = s.toBuilder().secondsToNextPortal(chaos - 5).build();
+		assertEquals(Altar.CHAOS, AltarChooser.choose(begun, MASS).getAltar());
+		Snapshot later = s.toBuilder().secondsToNextPortal(chaos - 8).build();
+		assertEquals(Altar.WATER, AltarChooser.choose(later, MASS).getAltar());
+		assertEquals(Altar.CHAOS, AltarChooser.choose(later.toBuilder().lastStep(Step.GO_TO_ALTAR).lastAltar(Altar.CHAOS).build(), MASS).getAltar());
+	}
+
+	@Test
 	public void theLastEssenceOfALoadIsFinishedBeforeTheWalkToTheCentre()
 	{
 		// Recorded, 5:07: "Altars open in 5s, wait in the centre" with four essence left to craft, the open pair out of reach.
@@ -333,10 +368,11 @@ public class MassPlanTest
 		assertEquals("30 fragments - Until the portal", stay.getDetail());
 		// Also once the altars are open, and with all that has been mined meanwhile.
 		Snapshot later = s.toBuilder().fragments(62).secondsSinceStart(133).altarSecondsRemaining(8).secondsToNextPortal(27).build();
-		assertEquals("62 fragments - Until the portal - Leave in 13s", planner.plan(later, MASS).getDetail());
-		assertEquals(13, planner.plan(later, MASS).getLeaveInSeconds());
-		// 11 s back and 3 to spare.
-		Snapshot leave = later.toBuilder().fragments(80).secondsSinceStart(146).altarSecondsRemaining(15).secondsToNextPortal(14).build();
+		assertEquals(-1, planner.plan(later, MASS).getLeaveInSeconds());
+		Snapshot soon = later.toBuilder().fragments(80).secondsSinceStart(146).altarSecondsRemaining(15).secondsToNextPortal(14).build();
+		assertEquals("80 fragments - Until the portal - Leave in 11s", planner.plan(soon, MASS).getDetail());
+		// 11 s back, 8 s after it has opened.
+		Snapshot leave = soon.toBuilder().fragments(91).secondsSinceStart(157).altarSecondsRemaining(4).secondsToNextPortal(3).build();
 		assertNotEquals(Target.LARGE_REMAINS, planner.plan(leave, MASS).getTarget());
 		// There from the start, the first altars come first as before.
 		Snapshot full = s.toBuilder().fragments(90).secondsSinceStart(95).altarSecondsRemaining(25).secondsToNextPortal(65).build();
@@ -392,7 +428,7 @@ public class MassPlanTest
 			.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 16, Altar.NATURE, 16)).build();
 		Instruction craft = planner.plan(s, MASS);
 		assertEquals(Step.CRAFT_ESSENCE, craft.getStep());
-		assertEquals("Portal in ~38s", craft.getDetail());
+		assertEquals("Before the portal in ~38s", craft.getDetail());
 		// 14 s for the trip, and three to spare.
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(19).build(), MASS).getStep());
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(17).build(), MASS).getStep());

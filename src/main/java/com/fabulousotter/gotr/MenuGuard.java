@@ -47,7 +47,7 @@ import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.eventbus.Subscribe;
 
 /**
- * Keeps four clicks from being made by mistake, each behind a setting. None adds an option or
+ * Keeps five clicks from being made by mistake, each behind a setting. None adds an option or
  * saves a click.
  */
 class MenuGuard
@@ -56,6 +56,7 @@ class MenuGuard
 	private static final String CRAFT_RUNE = "Craft-rune";
 	private static final String ASSEMBLE = "Assemble";
 	private static final String CHOP_DOWN = "Chop down";
+	private static final String ENTER = "Enter";
 	private static final Set<Integer> PILES = ImmutableSet.of(ObjectID.GOTR_GUARDIAN_SPAWN_EAST, ObjectID.GOTR_GUARDIAN_SPAWN_WEST);
 	private static final Set<Integer> STONES = ImmutableSet.of(
 		ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL,
@@ -69,13 +70,15 @@ class MenuGuard
 	private final Client client;
 	private final GotrAutopilotPlugin plugin;
 	private final GotrAutopilotConfig config;
+	private final AltarHider altarHider;
 
 	@Inject
-	MenuGuard(Client client, GotrAutopilotPlugin plugin, GotrAutopilotConfig config)
+	MenuGuard(Client client, GotrAutopilotPlugin plugin, GotrAutopilotConfig config, AltarHider altarHider)
 	{
 		this.client = client;
 		this.plugin = plugin;
 		this.config = config;
+		this.altarHider = altarHider;
 	}
 
 	@Subscribe
@@ -94,6 +97,10 @@ class MenuGuard
 		{
 			// The option stays in the right-click menu; a left click walks instead.
 			entry.setDeprioritized(true);
+		}
+		else if (ENTER.equals(entry.getOption()) && altarHider.hides(entry.getIdentifier()))
+		{
+			client.getMenu().removeMenuEntry(entry);
 		}
 		else if (CHOP_DOWN.equals(entry.getOption()) && config.hideFireTrees() && TreeHider.inFireAltar(plugin.getSnapshot()))
 		{

@@ -74,6 +74,7 @@ import net.runelite.api.GroundObject;
 import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.Renderable;
+import net.runelite.api.Scene;
 import net.runelite.api.Point;
 import net.runelite.api.Skill;
 import net.runelite.api.TileObject;
@@ -159,6 +160,12 @@ public class GotrAutopilotPlugin extends Plugin
 		{
 			return shouldDraw(renderable, drawingUi);
 		}
+
+		@Override
+		public boolean drawObject(Scene scene, TileObject object)
+		{
+			return !altarHider.hides(object);
+		}
 	};
 	private boolean hideGuardian;
 
@@ -180,6 +187,9 @@ public class GotrAutopilotPlugin extends Plugin
 
 	@Inject
 	private TreeHider treeHider;
+
+	@Inject
+	private AltarHider altarHider;
 
 	@Inject
 	private SpellOverlay spellOverlay;
@@ -251,6 +261,7 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.unregister(tracker);
 		eventBus.unregister(menuGuard);
 		renderCallbackManager.unregister(drawListener);
+		altarHider.reset();
 		hideGuardian = false;
 		overlayManager.remove(instructionOverlay);
 		overlayManager.remove(sceneOverlay);
@@ -337,6 +348,7 @@ public class GotrAutopilotPlugin extends Plugin
 		tracker.tick();
 		Snapshot s = tracker.snapshot();
 		treeHider.tick(s);
+		altarHider.tick(s);
 		if (s.getLocation() == Location.OUTSIDE)
 		{
 			clearInstruction();
@@ -363,6 +375,7 @@ public class GotrAutopilotPlugin extends Plugin
 				.chosenTile(lastTile)
 				.lastStep(lastStep)
 				.lastTarget(instruction.getTarget())
+				.lastAltar(instruction.getAltar())
 				.build();
 		}
 		if (config.strategy() == Strategy.SOLO && snapshot != null && s.getChargedCell() != null

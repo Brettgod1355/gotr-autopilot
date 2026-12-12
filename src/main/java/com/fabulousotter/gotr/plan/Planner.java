@@ -164,6 +164,8 @@ public class Planner
 	private static final int OPENING_LOAD = 24;
 	/** Back from an altar this long before the portal opens. It stays open for some 26 s more, so a slip on the way is no loss. */
 	private static final int BACK_FOR_PORTAL_SECONDS = 3;
+	/** Joined late, with fragments short, back this long after it opens: enough of its 26 s is left to mine in there. */
+	private static final int LATE_BACK_SECONDS = 8;
 	// Climbing the rubble counts as a few steps of the path, but takes some three seconds more: 11 s from the first
 	// click on it to the bench in recorded games, and the first essence two seconds later.
 	private static final int RUBBLE_SECONDS = 3;
@@ -1712,7 +1714,7 @@ public class Planner
 					int affordable = (int) Math.floor(Math.max(0, close - trip - walkSeconds(s, Target.WORKBENCH, 10) - 3) / 0.6 * s.getCraftPerTick());
 					if (affordable >= minWorth)
 					{
-						return craftSome(s, c, Math.min(affordable, craftable), "then go", "Rift closes in ~" + close + "s");
+						return craftSome(s, c, Math.min(affordable, craftable), thenGo(s, choice, Math.min(affordable, craftable)), "Rift closes in ~" + close + "s");
 					}
 					if (essence < MIN_TOPUP && !going)
 					{
@@ -1720,22 +1722,31 @@ public class Planner
 						return stayForClose(s, c, close);
 					}
 				}
-				if (missesPortal && !missesClose && essence >= MIN_TRIP_ESSENCE)
+				// Too few for a trip, or no altar to be reached before the portal opens: then the portal comes first.
+				int toAltar = walkSeconds(s, choice.getAltar());
+				boolean portalFirst = essence < MIN_TRIP_ESSENCE || (!going && s.getSecondsToNextPortal() < toAltar && room >= c.getPortalMinCapacity());
+				if (missesPortal && !missesClose && !portalFirst)
 				{
 					// The whole load does not fit before the portal, but part of it may: crafting goes on until
 					// it is time to go and still be back for it.
 					int fit = (int) Math.floor(Math.max(0, s.getSecondsToNextPortal() - trip - walkSeconds(s, Target.WORKBENCH, 10) - BACK_FOR_PORTAL_SECONDS) / 0.6 * s.getCraftPerTick());
 					if (fit >= minWorth)
 					{
-						return craftSome(s, c, Math.min(fit, craftable), "then go", "Portal in ~" + s.getSecondsToNextPortal() + "s");
+						return craftSome(s, c, Math.min(fit, craftable), thenGo(s, choice, Math.min(fit, craftable)), "Before the portal in ~" + s.getSecondsToNextPortal() + "s");
 					}
 				}
-				if (missesPortal && !missesClose && essence < MIN_TRIP_ESSENCE)
+				if (missesPortal && !missesClose && portalFirst)
 				{
 					// A full load is worth missing the portal for, but a few essence are not:
 					// craft for the portal instead and stay near the centre once that is done.
 					int eta = s.getSecondsToNextPortal();
 					int affordable = (int) Math.floor(Math.max(0, eta - walkSeconds(s, Target.WORKBENCH, 10) - 3) / 0.6 * s.getCraftPerTick());
+					// With enough for a trip by then, there is one before the portal.
+					int few = MIN_TRIP_ESSENCE - essence;
+					if (few > 0 && few <= craftable && craftOnlySeconds(s, few) + walkSeconds(s, Target.WORKBENCH, 10) + toAltar + 1 <= eta)
+					{
+						return craftSome(s, c, few, thenGo(s, choice, few), "Before the portal in ~" + eta + "s");
+					}
 					if (affordable >= minWorth)
 					{
 						return craftSome(s, c, Math.min(affordable, craftable), "then take the portal", "Portal in ~" + eta + "s");
@@ -1930,7 +1941,7 @@ public class Planner
 	{
 		if (staysForPortal(s, c))
 		{
-			return Math.max(0, s.getSecondsToNextPortal() - openingReturnSeconds(s, c) - BACK_FOR_PORTAL_SECONDS);
+			return Math.max(0, s.getSecondsToNextPortal() - openingReturnSeconds(s, c) + LATE_BACK_SECONDS);
 		}
 		if (altarsOpen(s))
 		{
@@ -2120,6 +2131,12 @@ public class Planner
 		return ticks == null ? defaultSeconds : (int) Math.round(ticks / 2.0 * 0.6);
 	}
 
+	private static int walkSeconds(Snapshot s, Altar altar)
+	{
+		Integer tiles = s.getGuardianTravelTicks().get(altar);
+		return tiles == null ? 0 : (int) Math.round(tiles / 2.0 * 0.6);
+	}
+
 	// Seconds from the target back to the workbench.
 	private static int returnSeconds(Snapshot s, Target target, int defaultSeconds)
 	{
@@ -2165,6 +2182,14 @@ public class Planner
 	{
 		return Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Portal opens in ~" + eta + "s")
 			.detail("Stay by the Great Guardian").target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
+	}
+
+	// Named only if it is still open by then.
+	private static String thenGo(Snapshot s, AltarChoice choice, int count)
+	{
+		int rot = s.getAltarSecondsRemaining();
+		boolean open = rot < 0 || choice.isViaTalisman() || rot >= craftOnlySeconds(s, count) + walkSeconds(s, Target.WORKBENCH, 10) + walkSeconds(s, choice.getAltar()) + 2;
+		return open ? "then go to " + choice.getAltar().getLabel().toLowerCase() : "then go to an altar";
 	}
 
 	// Craft part of the load, filling pouches first when the inventory is full.

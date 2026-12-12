@@ -759,6 +759,20 @@ public interface GotrAutopilotConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "hideClosedAltars",
+		name = "Hide closed altars",
+		description = "During a game, show only the portal guardians that are open, or<br>"
+			+ "that you have a talisman for, so you do not click another one.<br>"
+			+ "Hiding the model needs the GPU plugin or 117 HD",
+		section = misclickSection,
+		position = 5
+	)
+	default boolean hideClosedAltars()
+	{
+		return false;
+	}
+
 	String LAST_VERSION = "lastVersion";
 
 	@ConfigItem(

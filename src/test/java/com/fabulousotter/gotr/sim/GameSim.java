@@ -151,6 +151,7 @@ final class GameSim
 	private final ArrayDeque<int[]> stepChanges = new ArrayDeque<>();
 	private Step lastStep;
 	private Target lastTarget;
+	private Altar lastAltar;
 	private int lastOscillationReport = -100;
 	private int idleTicks;
 	private int holdTicks;
@@ -200,9 +201,10 @@ final class GameSim
 				break;
 			}
 			Snapshot s = snapshot().toBuilder().chosenTile(lastTile)
-				.lastStep(location == Location.ALTAR_ROOM ? null : lastStep).lastTarget(lastTarget).build();
+				.lastStep(location == Location.ALTAR_ROOM ? null : lastStep).lastTarget(lastTarget).lastAltar(lastAltar).build();
 			Instruction i = planner.plan(s, settings);
 			lastTarget = i.getTarget();
+			lastAltar = i.getAltar();
 			lastTile = i.getTarget() == Target.CELL_TILE || i.getTarget() == Target.BARRIER ? i.getLocation() : null;
 			if (lastTileSeen != null && lastTile != null && !lastTile.equals(lastTileSeen))
 			{

@@ -44,6 +44,8 @@ class AltarChooser
 	private static final double BALANCE_WEIGHT = 0.2;
 	/** A portal stays open for some 26 s: this much after it opens nothing of it is lost yet. */
 	private static final int LATE_FOR_PORTAL_SECONDS = 5;
+	/** The altar the player is on the way to still counts as in time this much later, so that the two do not take turns. */
+	private static final int UNDER_WAY_SECONDS = 6;
 
 	private AltarChooser()
 	{
@@ -253,7 +255,8 @@ class AltarChooser
 
 	private static boolean inTime(AltarChoice choice, Snapshot s, int seconds)
 	{
-		return seconds < 0 || tripSeconds(s, choice.getAltar()) <= seconds;
+		boolean underWay = s.getLastStep() == Step.GO_TO_ALTAR && choice.getAltar() == s.getLastAltar();
+		return seconds < 0 || tripSeconds(s, choice.getAltar()) <= seconds + (underWay ? UNDER_WAY_SECONDS : 0);
 	}
 
 	// Mass, with the points close either way: the altar with the better cell, if one can be charged.

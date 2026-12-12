@@ -166,6 +166,8 @@ public class Snapshot
 	Step lastStep;
 	@Nullable
 	Target lastTarget;
+	@Nullable
+	Altar lastAltar;
 	boolean weakCellTablePresent;
 
 	@Builder.Default

@@ -44,6 +44,7 @@ class MassGame
 	WorldPoint me = p(3615, 9480), lastTile;
 	Step last = Step.NOT_IN_GAME;
 	Target lastTarget;
+	Altar lastAltar;
 	final Set<Altar> runes = new LinkedHashSet<>();
 	final int[] health = {90, 80, 95, 70, 85, 100, 75};
 	final CellTier[] tiers = new CellTier[7];
@@ -104,7 +105,7 @@ class MassGame
 			.depositableRunes(runes.size()).questLockedAltars(ImmutableSet.of(Altar.LAW, Altar.DEATH, Altar.BLOOD)).barriers(b).weakCellTablePresent(temple)
 			.travelTicks(temple ? tr : ImmutableMap.of()).returnTicks(temple ? ret : ImmutableMap.of()).guardianTravelTicks(temple ? ga : ImmutableMap.of())
 			.portalTicks(pt).barrierTicks(near(me)).barrierReturnTicks(near(SoloGame.AT.get(Target.WORKBENCH))).chosenTile(lastTile)
-			.lastStep(temple ? last : null).lastTarget(temple ? lastTarget : null).build();
+			.lastStep(temple ? last : null).lastTarget(temple ? lastTarget : null).lastAltar(temple ? lastAltar : null).build();
 	}
 
 	private static Map<WorldPoint, Integer> near(WorldPoint from)
@@ -395,6 +396,7 @@ class MassGame
 			}
 			last = n.getStep();
 			lastTarget = n.getTarget();
+			lastAltar = n.getAltar();
 			lastTile = n.getTarget() == Target.CELL_TILE ? n.getLocation() : null;
 			act(n);
 		}
