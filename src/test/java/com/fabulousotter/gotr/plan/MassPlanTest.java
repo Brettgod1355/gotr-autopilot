@@ -1,0 +1,335 @@
+package com.fabulousotter.gotr.plan;
+
+import com.fabulousotter.gotr.model.Altar;
+import com.fabulousotter.gotr.state.BarrierState;
+import com.fabulousotter.gotr.state.GamePhase;
+import com.fabulousotter.gotr.model.CellTier;
+import com.fabulousotter.gotr.state.Location;
+import com.fabulousotter.gotr.state.PouchState;
+import com.fabulousotter.gotr.model.PouchType;
+import com.fabulousotter.gotr.state.Snapshot;
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
+import java.util.Set;
+import net.runelite.api.coords.WorldPoint;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+import org.junit.Test;
+
+/** Most of these moments come from recorded Mass games; the times are the game clock. */
+public class MassPlanTest
+{
+	private static final PlannerSettings MASS = PlannerSettings.builder().strategy(Strategy.MASS).build();
+	private final Planner planner = new Planner();
+
+	private static Snapshot.SnapshotBuilder game()
+	{
+		return Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.ACTIVE).anyPortalThisGame(true).altarVisitedThisGame(true)
+			.maxPower(1000).power(460).secondsToClose(240).guardiansActive(10).unchargedCells(7).chisel(true).pickaxe(true).freeSlots(20).runecraftLevel(54)
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.NATURE).altarSecondsRemaining(14)
+			.pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 0, 18, false)))
+			.travelTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS_ENTRANCE, 14, Target.LARGE_REMAINS, 40, Target.WORKBENCH, 12));
+	}
+
+	@Test
+	public void thePartsAreMinedUntilThePortalOpens()
+	{
+		// Recorded, 4:44: "Stay by the Great Guardian" with nothing marked, though there was time to mine.
+		Snapshot s = game().fragments(0).secondsToNextPortal(10).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.GUARDIAN_REMAINS_ENTRANCE)
+			.travelTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS_ENTRANCE, 1)).build();
+		for (int eta = 10; eta >= 0; eta--)
+		{
+			Instruction next = planner.plan(s.toBuilder().secondsToNextPortal(eta).build(), MASS);
+			assertEquals(Step.MINE_FRAGMENTS, next.getStep());
+			assertEquals(Target.GUARDIAN_REMAINS_ENTRANCE, next.getTarget());
+		}
+	}
+
+	@Test
+	public void theWaitForAPortalHasASpotMarked()
+	{
+		// Too late to walk over to the parts for anything.
+		Instruction next = planner.plan(game().fragments(0).secondsToNextPortal(5).build(), MASS);
+		assertEquals(Step.WAIT_FOR_PORTAL, next.getStep());
+		assertEquals(Target.CENTRE_WAIT, next.getTarget());
+	}
+
+	@Test
+	public void whatIsInHandIsCraftedBeforeMoreIsMined()
+	{
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(game().fragments(25).secondsToNextPortal(120).build(), MASS).getStep());
+		// Few, with time for a run: mine.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(game().fragments(12).secondsToNextPortal(120).build(), MASS).getStep());
+		// Few, with the portal near: craft them.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(game().fragments(12).secondsToNextPortal(38).build(), MASS).getStep());
+		// A run under way is finished.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(game().fragments(25).secondsToNextPortal(130).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS).build(), MASS).getStep());
+	}
+
+	@Test
+	public void aWalkToAWeakAltarIsNotTurnedRound()
+	{
+		Snapshot s = game().essence(20).freeSlots(0).pouches(ImmutableList.of()).activeElemental(Altar.AIR).activeCatalytic(Altar.DEATH).altarSecondsRemaining(6).secondsToNextPortal(100)
+			.guardianTravelTicks(ImmutableMap.of(Altar.AIR, 4)).build();
+		for (Strategy strategy : new Strategy[]{Strategy.MASS, Strategy.GENERAL})
+		{
+			PlannerSettings c = PlannerSettings.builder().strategy(strategy).weakAltarWaitSeconds(8).build();
+			assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s, c).getStep());
+			assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().lastStep(Step.GO_TO_ALTAR).build(), c).getStep());
+		}
+	}
+
+	@Test
+	public void theOpeningRunEndsInTimeForTheFirstAltars()
+	{
+		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(null).activeCatalytic(null).secondsToClose(-1).secondsToNextPortal(80).agilityLevel(59)
+			.fragments(70).altarSecondsRemaining(60).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS)
+			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 40)).returnTicks(ImmutableMap.of(Target.LARGE_REMAINS, 50, Target.GUARDIAN_REMAINS, 6)).build();
+		// Automatic: 15 s back and 11 s for 18 essence (38 places less 20): 26 s before they open.
+		Instruction early = planner.plan(s, MASS);
+		assertEquals(Step.MINE_FRAGMENTS, early.getStep());
+		assertEquals("70 fragments", early.getDetail());
+		assertEquals("70 fragments - Leave in 8s", planner.plan(s.toBuilder().altarSecondsRemaining(34).build(), MASS).getDetail());
+		// Shown on the remains as well.
+		assertEquals(8, planner.plan(s.toBuilder().altarSecondsRemaining(34).build(), MASS).getLeaveInSeconds());
+		assertEquals(-1, planner.plan(s.toBuilder().altarSecondsRemaining(80).build(), MASS).getLeaveInSeconds());
+		// A number set also ends it there.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, MASS.toBuilder().openingFragmentTarget(70).build()).getStep());
+		assertEquals("60 / 70 fragments", planner.plan(s.toBuilder().fragments(60).build(), MASS.toBuilder().openingFragmentTarget(70).build()).getDetail());
+		Snapshot now = s.toBuilder().altarSecondsRemaining(24).build();
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(now, MASS).getStep());
+		// On the way back, and once they are open, it stays so.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(now.toBuilder().altarSecondsRemaining(12).lastStep(Step.CRAFT_ESSENCE).lastTarget(Target.WORKBENCH)
+			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 25, Target.GUARDIAN_REMAINS, 25)).build(), MASS).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(now.toBuilder().altarSecondsRemaining(20).activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).build(), MASS).getStep());
+		// Too few to be worth the walk back, or the target reached early.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(now.toBuilder().fragments(12).build(), MASS).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().fragments(120).build(), MASS.toBuilder().openingFragmentTarget(120).build()).getStep());
+		// A number below 30 counts as 30.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().fragments(1).build(), MASS.toBuilder().openingFragmentTarget(1).build()).getStep());
+		assertEquals("1 / 30 fragments", planner.plan(s.toBuilder().fragments(1).build(), MASS.toBuilder().openingFragmentTarget(1).build()).getDetail());
+		// Automatic has no count to reach.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().fragments(160).build(), MASS).getStep());
+	}
+
+	@Test
+	public void nobodyIsSentToTheLargeRemainsJustBeforeAPortal()
+	{
+		// Recorded: off to the large remains with 30 s to go, and back 5 s later.
+		Snapshot s = game().agilityLevel(59).fragments(0).secondsToNextPortal(30).build();
+		assertEquals(Target.GUARDIAN_REMAINS_ENTRANCE, planner.plan(s, MASS).getTarget());
+		assertEquals(Target.LARGE_REMAINS, planner.plan(s.toBuilder().secondsToNextPortal(100).build(), MASS).getTarget());
+		// A run there under way is not turned round for it.
+		assertEquals(Target.LARGE_REMAINS, planner.plan(s.toBuilder().secondsToNextPortal(40).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS).build(), MASS).getTarget());
+		// And mining by the entrance is not broken off for one fragment.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().fragments(1).secondsToNextPortal(12).lastStep(Step.MINE_FRAGMENTS)
+			.lastTarget(Target.GUARDIAN_REMAINS_ENTRANCE).build(), MASS).getStep());
+	}
+
+	@Test
+	public void craftingBeforeAPortalSaysWhy()
+	{
+		// Recorded, 7:05: told to craft with 13 fragments and the portal 16 s off. Crafting is right
+		// (less to mine inside, out sooner), but it looked like a waste.
+		Instruction craft = planner.plan(game().fragments(13).freeSlots(22).secondsToNextPortal(16).build(), MASS);
+		assertEquals(Step.CRAFT_ESSENCE, craft.getStep());
+		assertEquals("Portal in ~16s: less to mine in there", craft.getDetail());
+	}
+
+	@Test
+	public void theTypeOverTheBalanceWaitsForTheNextPair()
+	{
+		// Recorded, 6:23: "Enter the air portal guardian" for 13 s, with 17 elemental and 2 catalytic points saved and blood locked.
+		// Waiting for the next pair brought body.
+		Snapshot s = game().essence(18).freeSlots(0).fragments(0).activeElemental(Altar.AIR).activeCatalytic(Altar.BLOOD).altarSecondsRemaining(15)
+			.questLockedAltars(ImmutableSet.of(Altar.BLOOD)).savedElementalPoints(17).savedCatalyticPoints(2).elementalEnergy(280).catalyticEnergy(106)
+			.secondsToNextPortal(60).guardianTravelTicks(ImmutableMap.of(Altar.AIR, 12)).build();
+		Instruction wait = planner.plan(s, MASS);
+		assertEquals(Step.WAIT_FOR_ALTAR, wait.getStep());
+		assertEquals("Skip air, next altars in 15s", wait.getHeadline());
+		assertEquals("You are short of catalytic points", wait.getDetail());
+		// A usable catalytic altar is taken.
+		assertEquals(Altar.BODY, planner.plan(s.toBuilder().activeCatalytic(Altar.BODY).build(), MASS).getAltar());
+		// In balance, air is fine.
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().savedElementalPoints(2).elementalEnergy(100).build(), MASS).getStep());
+		// A walk already under way goes on.
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().lastStep(Step.GO_TO_ALTAR).build(), MASS).getStep());
+		// Recorded, 4:36: crafting for a portal 15 s off, 8 essence, air and death open. Crafting goes on.
+		Snapshot crafting = s.toBuilder().essence(8).freeSlots(14).fragments(40).activeCatalytic(Altar.DEATH).questLockedAltars(ImmutableSet.of(Altar.DEATH))
+			.secondsToNextPortal(15).altarSecondsRemaining(19).lastStep(Step.CRAFT_ESSENCE).lastTarget(Target.WORKBENCH).build();
+		Instruction craft = planner.plan(crafting, MASS);
+		assertEquals(Step.CRAFT_ESSENCE, craft.getStep());
+	}
+
+	@Test
+	public void aPortalWithTimeForATripAfterItIsNotTheLast()
+	{
+		// Recorded, 5:53: "Enter the portal and wait inside - Wait inside for the next game", closes ~0:41 and the portal
+		// open 25 s more. There was time to come out, craft at the air altar and hand in at 6:26, and it counted.
+		Snapshot s = game().power(930).secondsToClose(41).portalOpen(true).portalSecondsRemaining(25).secondsToNextPortal(-1).fragments(0).essence(0)
+			.portalTicks(ImmutableMap.of()).travelTicks(ImmutableMap.of(Target.PORTAL, 12)).build();
+		Instruction next = planner.plan(s, MASS);
+		assertEquals(Step.ENTER_PORTAL, next.getStep());
+		assertNotEquals("Wait inside for the next game", next.getDetail());
+		// With the close truly near, it is the last.
+		assertEquals("Wait inside for the next game", planner.plan(s.toBuilder().secondsToClose(20).build(), MASS).getDetail());
+	}
+
+	@Test
+	public void aLoadFromThePortalIsBackAsTheFirstAltarsOpen()
+	{
+		// Recorded, from a start inside the portal: mining on at the large remains with a full load in hand, the
+		// walk back was begun 10 s before the altars opened, and "0 / 300 fragments" was shown.
+		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(null).activeCatalytic(null).secondsToClose(-1).secondsToNextPortal(100)
+			.secondsSinceStart(60).agilityLevel(59).essence(22).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).fragments(70)
+			.altarSecondsRemaining(60).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS)
+			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 45, Target.GREAT_GUARDIAN, 40)).build();
+		Instruction mine = planner.plan(s, MASS);
+		assertEquals(Step.MINE_FRAGMENTS, mine.getStep());
+		assertEquals("70 fragments", mine.getDetail());
+		// 12 s of walk and 3 to spare.
+		assertEquals("70 fragments - Leave in 10s", planner.plan(s.toBuilder().altarSecondsRemaining(25).build(), MASS).getDetail());
+		assertEquals(10, planner.plan(s.toBuilder().altarSecondsRemaining(25).build(), MASS).getLeaveInSeconds());
+		Snapshot leave = s.toBuilder().altarSecondsRemaining(15).build();
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(leave, MASS).getStep());
+		// On the way, a little ahead of the clock, it does not turn back.
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(leave.toBuilder().altarSecondsRemaining(14).lastStep(Step.WAIT_FOR_ALTAR).lastTarget(Target.CENTRE_WAIT)
+			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 10, Target.GUARDIAN_REMAINS, 35, Target.GREAT_GUARDIAN, 30)).build(), MASS).getStep());
+	}
+
+	@Test
+	public void whatASkipWouldCostIsNotSkipped()
+	{
+		// From one recorded game, 14 elemental and 0 catalytic points saved, a full load in hand each time.
+		Snapshot s = game().essence(22).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).fragments(42)
+			.savedElementalPoints(14).savedCatalyticPoints(0).elementalEnergy(25).catalyticEnergy(343).questLockedAltars(ImmutableSet.of(Altar.LAW, Altar.DEATH, Altar.BLOOD))
+			.activeElemental(Altar.EARTH).activeCatalytic(Altar.LAW).altarSecondsRemaining(18).secondsToNextPortal(100).secondsToClose(150)
+			.guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 14, Altar.FIRE, 16)).build();
+		assertEquals("Skip earth, next altars in 18s", planner.plan(s, MASS).getHeadline());
+		// 7:00, told to skip fire with a portal 22 s away: an overcharged cell, and the load would block the portal.
+		assertEquals(Altar.FIRE, planner.plan(s.toBuilder().activeElemental(Altar.FIRE).build(), MASS).getAltar());
+		assertEquals(Altar.EARTH, planner.plan(s.toBuilder().secondsToNextPortal(22).build(), MASS).getAltar());
+		// 8:04, told to skip earth 34 s before the close: waiting would have left no time to hand in.
+		assertEquals(Altar.EARTH, planner.plan(s.toBuilder().altarSecondsRemaining(13).secondsToClose(15).fragments(0).freeSlots(0).build(), MASS).getAltar());
+	}
+
+	@Test
+	public void aFullLoadLeavesTheHugeRemainsWhileItCanBeHandedIn()
+	{
+		// Recorded, 7:58: "Wait inside for the next game" with 40 essence and 37 s to the close, enough for the earth altar.
+		Snapshot s = game().location(Location.HUGE_REMAINS).essence(22).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).fragments(42)
+			.power(950).portalOpen(true).portalSecondsRemaining(-1).secondsToNextPortal(-1).secondsToClose(18).build();
+		assertEquals(Step.LEAVE_HUGE_REMAINS, planner.plan(s, MASS).getStep());
+		assertEquals("Wait inside for the next game", planner.plan(s.toBuilder().secondsToClose(4).build(), MASS).getHeadline());
+	}
+
+	@Test
+	public void nothingIsBuiltBetweenMassGames()
+	{
+		// Recorded: a barrier built after a game gave 2 and 2, which went back to 0 as the next one began. On a busy world the
+		// others build, so it is off unless asked for.
+		PlannerSettings build = MASS.toBuilder().massBuildsBefore(true).build();
+		Set<Step> cellSteps = ImmutableSet.of(Step.PRE_TAKE_WEAK_CELL, Step.PRE_BUILD_BARRIER, Step.PRE_BUILD_GUARDIAN);
+		Snapshot between = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.COUNTDOWN).secondsToStart(45).maxPower(1000).guardiansMax(10).chisel(true).pickaxe(true)
+			.freeSlots(20).weakCellTablePresent(true).unchargedCells(10).emptyTiles(ImmutableList.of(new WorldPoint(3612, 9512, 0))).build();
+		Snapshot holding = between.toBuilder().chargedCell(CellTier.WEAK).build();
+		Snapshot full = holding.toBuilder().emptyTiles(ImmutableList.of()).build();
+		for (Snapshot s : new Snapshot[]{between, holding, full, between.toBuilder().phase(GamePhase.ENDED).build(), holding.toBuilder().phase(GamePhase.ENDED).build()})
+		{
+			assertEquals(Step.PRE_POSITION, planner.plan(s, MASS).getStep());
+			assertTrue(planner.plan(s, build).getHeadline(), cellSteps.contains(planner.plan(s, build).getStep()));
+			// The others keep to their own setting.
+			PlannerSettings general = MASS.toBuilder().strategy(Strategy.GENERAL).build();
+			assertTrue(cellSteps.contains(planner.plan(s, general).getStep()));
+			assertFalse(cellSteps.contains(planner.plan(between, general.toBuilder().takeWeakCell(false).build()).getStep()));
+		}
+		// Uncharged cells are still fetched.
+		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(between.toBuilder().unchargedCells(0).build(), MASS).getStep());
+	}
+
+	@Test
+	public void theLastCellComesBeforeTheDeposit()
+	{
+		// Recorded, fully charged at 8:10 with a medium cell: "Deposit your runes". Placed first, the cell still gave 5 and 5.
+		WorldPoint tile = new WorldPoint(3617, 9512, 0);
+		Snapshot s = game().phase(GamePhase.CLOSING).power(1000).secondsToClose(-1).secondsToRiftClose(18).catalyticStones(37).chargedCell(CellTier.MEDIUM).depositableRunes(1)
+			.barriers(ImmutableList.of(new BarrierState(tile, CellTier.OVERCHARGED, 100))).barrierTicks(ImmutableMap.of(tile, 8)).build();
+		for (PlannerSettings c : new PlannerSettings[]{MASS.toBuilder().depositRunes(true).build(), MASS.toBuilder().depositRunes(true).strategy(Strategy.GENERAL).build()})
+		{
+			assertEquals(Step.POWER_UP, planner.plan(s, c).getStep());
+			Snapshot handedIn = s.toBuilder().catalyticStones(0).build();
+			assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(handedIn, c).getStep());
+			assertEquals("For its energy, before the rift closes", planner.plan(handedIn, c).getDetail());
+			assertEquals(Step.DEPOSIT_RUNES, planner.plan(handedIn.toBuilder().chargedCell(null).build(), c).getStep());
+			// Not without the time to get there, nor once it gives nothing, nor at the cost of a portal.
+			assertEquals(Step.DEPOSIT_RUNES, planner.plan(handedIn.toBuilder().secondsToRiftClose(2).build(), c).getStep());
+			assertEquals(Step.DEPOSIT_RUNES, planner.plan(handedIn.toBuilder().cellEnergyCapped(true).build(), c).getStep());
+			assertEquals(Step.ENTER_PORTAL, planner.plan(handedIn.toBuilder().depositableRunes(0).portalOpen(true).portalSecondsRemaining(8)
+				.travelTicks(ImmutableMap.of(Target.PORTAL, 12)).build(), c).getStep());
+		}
+	}
+
+	@Test
+	public void theGreyedOutAltarsAreNotOpen()
+	{
+		// Recorded, 0:21: at 30 fragments "Craft essence at the workbench", with the first altars 1:38 away:
+		// the HUD's greyed-out pair read as open, so the time to leave had passed.
+		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).secondsToNextPortal(139)
+			.secondsSinceStart(21).fragments(30).altarSecondsRemaining(98).secondsToClose(-1).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS).build();
+		Instruction next = planner.plan(s, MASS);
+		assertEquals(Step.MINE_FRAGMENTS, next.getStep());
+		assertEquals("30 fragments", next.getDetail());
+	}
+
+	@Test
+	public void noCloseIsTrustedBeforeTheFirstAltars()
+	{
+		// Recorded, 0:22: "29 / 97 fragments - closes ~2:23", then "Craft essence at the workbench". Nobody can power up yet.
+		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(null).activeCatalytic(null).secondsToNextPortal(138)
+			.fragments(29).altarSecondsRemaining(98).secondsToClose(149).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS).build();
+		Instruction next = planner.plan(s, MASS);
+		assertEquals(Step.MINE_FRAGMENTS, next.getStep());
+		assertEquals("29 fragments", next.getDetail());
+	}
+
+	@Test
+	public void runesAreDepositedBeforeAPortal()
+	{
+		// The runes are deposited while waiting for the portal, before going off to mine.
+		PlannerSettings c = MASS.toBuilder().depositRunes(true).build();
+		Snapshot s = game().fragments(0).secondsToNextPortal(20).depositableRunes(2).travelTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS_ENTRANCE, 14, Target.DEPOSIT_POOL, 10)).build();
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(s, c).getStep());
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().depositableRunes(0).build(), c).getStep());
+		// Recorded, 7:10: sent to mine with runes in hand and the portal on its way, 23 fragments. The
+		// portal fills all 41 places, so every slot a rune takes is an essence less.
+		Snapshot fragments = s.toBuilder().fragments(23).freeSlots(19).secondsToNextPortal(12).hugePerTick(1.3).build();
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(fragments, c).getStep());
+		// With more room than the portal fills, the walk is worth more than the slot.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(fragments.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).build(), c).getStep());
+		// Begun, it is finished as the seconds run down.
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(s.toBuilder().secondsToNextPortal(3).lastStep(Step.DEPOSIT_RUNES).lastTarget(Target.DEPOSIT_POOL).build(), c).getStep());
+	}
+
+	@Test
+	public void theNineteenSecondsAfterFullyChargedCount()
+	{
+		// Recorded: at 98% "Deposit your runes - Rift closes in ~4s", with a load in hand. The trip was
+		// made anyway, and the stones handed in after fully charged raised catalytic energy from 72 to 148.
+		Snapshot s = game().power(980).secondsToClose(4).essence(20).freeSlots(0).fragments(0).secondsToNextPortal(90).activeCatalytic(Altar.NATURE).activeElemental(Altar.WATER)
+			.guardianTravelTicks(ImmutableMap.of(Altar.NATURE, 12, Altar.WATER, 20)).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, MASS).getStep());
+		// Fully charged on the way: the walk goes on while there is time to hand in.
+		Snapshot closing = s.toBuilder().phase(GamePhase.CLOSING).power(1000).secondsToClose(-1).secondsToRiftClose(17).lastStep(Step.GO_TO_ALTAR).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(closing, MASS).getStep());
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(closing.toBuilder().secondsToRiftClose(8).build(), MASS).getStep());
+		// In the altar: craft, then hand in.
+		Snapshot inside = closing.toBuilder().location(Location.ALTAR_ROOM).altarRoom(Altar.NATURE).secondsToRiftClose(14).build();
+		Instruction craft = planner.plan(inside, MASS);
+		assertEquals(Step.CRAFT_RUNES, craft.getStep());
+		assertEquals("Then hand in your stones: the rift closes in ~14s", craft.getDetail());
+		assertEquals(Step.LEAVE_ALTAR, planner.plan(inside.toBuilder().secondsToRiftClose(4).build(), MASS).getStep());
+	}
+}

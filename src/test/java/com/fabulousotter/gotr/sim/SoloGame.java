@@ -1,0 +1,470 @@
+package com.fabulousotter.gotr.sim;
+
+import com.fabulousotter.gotr.model.*;
+import com.fabulousotter.gotr.plan.*;
+import com.fabulousotter.gotr.state.*;
+import com.google.common.collect.*;
+import java.util.*;
+import net.runelite.api.coords.WorldPoint;
+
+/**
+ * A solo game played by the advice, with places, barrier health and cell values from recordings and the wiki. How many
+ * creatures come and what they do is fitted by hand to three recorded games (41 to 43 Runecraft), so it is good for
+ * comparing one plan with another, not for a real chance of winning. It also looks for advice that changes its mind
+ * while nothing in the game has changed.
+ */
+class SoloGame
+{
+	static WorldPoint p(int x, int y)
+	{
+		return new WorldPoint(x, y, 0);
+	}
+
+	static final WorldPoint CENTRE = p(3615, 9510), LEFT = p(3611, 9509), RIGHT = p(3625, 9505);
+	static final Map<Target, WorldPoint> AT = new EnumMap<>(Target.class);
+	static final Map<Altar, WorldPoint> ALTARS = new EnumMap<>(Altar.class);
+	static
+	{
+		AT.put(Target.WEAK_CELL_TABLE, p(3618, 9486));
+		AT.put(Target.UNCHARGED_CELL_TABLE, p(3618, 9488));
+		AT.put(Target.WORKBENCH, p(3611, 9486));
+		AT.put(Target.DEPOSIT_POOL, p(3609, 9487));
+		AT.put(Target.ESSENCE_PILE_CATALYTIC, p(3611, 9490));
+		AT.put(Target.ESSENCE_PILE_ELEMENTAL, p(3618, 9490));
+		AT.put(Target.GREAT_GUARDIAN, p(3615, 9499));
+		AT.put(Target.LARGE_REMAINS, p(3650, 9498));
+		AT.put(Target.GUARDIAN_REMAINS, p(3605, 9488));
+		AT.put(Target.GUARDIAN_REMAINS_ENTRANCE, p(3605, 9488));
+		AT.put(Target.PORTAL, p(3603, 9493));
+		AT.put(Target.CENTRE_WAIT, p(3615, 9497));
+		Altar[] a = Altar.values();
+		WorldPoint[] w = {p(3617, 9494), p(3623, 9500), p(3623, 9505), p(3617, 9511), p(3612, 9494), p(3608, 9496), p(3621, 9496), p(3607, 9502), p(3606, 9500),
+			p(3609, 9506), p(3610, 9508), p(3613, 9511)};
+		for (int i = 0; i < a.length; i++)
+			ALTARS.put(a[i], w[i]);
+	}
+
+	final Random r;
+	final int rc, pouch;
+	static int slow = 12;
+	final List<String> flips = new ArrayList<>();
+	final StringBuilder log = new StringBuilder();
+	int tick = -50, power = 26, frags, ess, pouched, stones, cells, portalEnd = -1000, stonesUsed;
+	CellTier cell;
+	boolean setupDone;
+	WorldPoint me = p(3615, 9480);
+	Location loc = Location.TEMPLE;
+	Altar room, el, cat;
+	int rotAt = 200, change;
+	CellTier barrier;
+	double hp;
+	boolean broken;
+	CellTier right;
+	final List<double[]> guards = new ArrayList<>();
+	Step last = Step.NOT_IN_GAME;
+	Target lastTarget;
+	int entered, leaving = -1;
+	static int PORTAL_RATE = 1;
+	static boolean START_INSIDE;
+	WorldPoint lastTile;
+	String result = "timeout";
+
+	SoloGame(long seed, int rc, int pouch)
+	{
+		r = new Random(seed);
+		n.setSeed(seed * 31 + 7);
+		this.rc = rc;
+		this.pouch = pouch;
+		if (START_INSIDE)
+		{
+			loc = Location.HUGE_REMAINS;
+			cells = 10;
+		}
+	}
+
+	int free()
+	{
+		return 24 - pouchSlots() - ess - (frags > 0 ? 1 : 0) - (stones > 0 ? 1 : 0) - (cell != null ? 1 : 0);
+	}
+
+	int pouchSlots()
+	{
+		return pouch > 9 ? 0 : 1;
+	}
+
+	static int d(WorldPoint a, WorldPoint b)
+	{
+		return a.distanceTo2D(b);
+	}
+
+	Snapshot snap()
+	{
+		List<BarrierState> b = new ArrayList<>();
+		List<WorldPoint> e = new ArrayList<>(), k = new ArrayList<>();
+		e.add(LEFT);
+		// Its health is seen from near the altars only, and remembered.
+		if (barrier != seenTier || (loc == Location.TEMPLE && d(me, CENTRE) <= 14))
+		{
+			seenTier = barrier;
+			seenHp = hp;
+			seenAt = tick;
+		}
+		if (barrier != null)
+			b.add(new BarrierState(CENTRE, barrier, (int) (100 * seenHp)));
+		else if (broken)
+			k.add(CENTRE);
+		else
+			e.add(CENTRE);
+		if (right != null)
+			b.add(new BarrierState(RIGHT, right, 5));
+		else
+			e.add(RIGHT);
+		Map<Target, Integer> tr = new HashMap<>(), ret = new HashMap<>();
+		AT.forEach((t, w) ->
+		{
+			tr.put(t, d(me, w));
+			ret.put(t, d(w, AT.get(Target.WORKBENCH)));
+		});
+		Map<Altar, Integer> ga = new HashMap<>();
+		ALTARS.forEach((x, w) -> ga.put(x, d(me, w)));
+		List<CellTier> tiers = new ArrayList<>();
+		for (double[] g : guards)
+			tiers.add(CellTier.values()[(int) g[0]]);
+		// Their health is seen from near the altars only, and remembered.
+		int low = -1;
+		for (double[] g : guards)
+		{
+			if (loc == Location.TEMPLE && d(me, CENTRE) <= 12)
+				g[3] = 100 * g[1];
+			if (g[3] >= 0 && (low < 0 || g[3] < low))
+				low = (int) g[3];
+		}
+		boolean portal = portalEnd > tick;
+		int sec = (int) (tick * 0.6);
+		int next = sec < 160 ? 160 - sec : 140 - (sec - 160) % 140;
+		ImmutableList<PouchState> po = ImmutableList.of(new PouchState(PouchType.GIANT, pouched, pouch, false));
+		return Snapshot.builder().location(loc).altarRoom(room).playerLocation(me).phase(tick < 0 ? GamePhase.COUNTDOWN : GamePhase.ACTIVE)
+			.secondsToStart(tick < 0 ? (int) (-tick * 0.6) : -1).secondsSinceStart(tick >= 0 ? sec : -1).power(power).maxPower(263).activeElemental(el)
+			.activeCatalytic(cat).altarSecondsRemaining(tick >= 0 ? (int) ((rotAt - tick) * 0.6) : -1).portalOpen(portal)
+			.portalSecondsRemaining(portal ? (int) ((portalEnd - tick) * 0.6) : -1).secondsToNextPortal(tick >= 0 && !portal ? next : -1)
+			.secondsSinceLastPortal(sec >= 160 ? (sec - 160) % 140 : -1).anyPortalThisGame(sec >= 160).altarVisitedThisGame(setupDone)
+			.guardiansActive(guards.size()).guardiansMax(2).guardianTiers(tiers).guardianHealth(low).fragments(frags).essence(ess).elementalStones(stones)
+			.chargedCell(cell).unchargedCells(cells).chisel(true).pickaxe(true).freeSlots(Math.max(0, free())).pouches(po).runecraftLevel(rc).agilityLevel(59)
+			.magicLevel(50).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
+			.portalGuardians(ImmutableMap.of(Altar.FIRE, ALTARS.get(Altar.FIRE), Altar.BLOOD, ALTARS.get(Altar.BLOOD))).barriers(b).emptyTiles(e).brokenTiles(k)
+			.weakCellTablePresent(loc == Location.TEMPLE).travelTicks(tr).returnTicks(ret).guardianTravelTicks(ga).chosenTile(lastTile)
+			.lastStep(loc == Location.TEMPLE ? last : null).lastTarget(loc == Location.TEMPLE ? lastTarget : null).build();
+	}
+
+	void world()
+	{
+		if (tick < 0)
+			return;
+		if (tick == rotAt)
+		{
+			el = Altar.values()[r.nextInt(4)];
+			cat = Altar.values()[4 + r.nextInt(8)];
+			rotAt = tick + 33;
+			change++;
+		}
+		int sec = (int) (tick * 0.6);
+		if (sec >= 160 && (sec - 160) % 140 == 0 && portalEnd < tick - 20)
+		{
+			portalEnd = tick + 43;
+			change++;
+		}
+		if (portalEnd == tick)
+			change++;
+		if (tick > 200)
+		{
+			// Creatures come in spells, and some games are harder than others.
+			if (luck == 0)
+				luck = noise(GAME);
+			if (tick >= waveEnd)
+			{
+				wave = noise(WAVE);
+				waveEnd = tick + 35;
+			}
+			double spawn = luck * wave * (SPAWN + SPAWN_POWER * power / 263), kill = 0, all = creatures + through;
+			for (double[] g : guards)
+				kill += KILL[(int) g[0]];
+			double left = all <= 0 ? 1 : Math.max(0, 1 - .6 * kill / (all + 1));
+			creatures *= left;
+			through *= left;
+			through = Math.max(0, through - .6 * GREAT_GUARDIAN_KILL * through / (through + 1));
+			// Those that got past a broken barrier stay on the Great Guardian when it is rebuilt.
+			if (barrier != null)
+			{
+				creatures += .6 * spawn;
+				int before = band(hp);
+				hp -= .6 * HIT * creatures / MAX[barrier.ordinal()];
+				if (band(hp) != before)
+					change++;
+				if (hp <= 0)
+				{
+					barrier = null;
+					broken = true;
+					breaks++;
+					change++;
+					through += creatures;
+					creatures = 0;
+				}
+			}
+			else
+				through += .6 * spawn;
+			drain += .6 * .4 * through;
+			power -= (int) drain;
+			drain -= (int) drain;
+			int n = guards.size();
+			for (Iterator<double[]> i = guards.iterator(); i.hasNext();)
+			{
+				double[] g = i.next();
+				g[1] -= .6 * WEAR * g[2] * all / n / TOUGH[(int) g[0]];
+				if (g[1] <= 0)
+				{
+					i.remove();
+					change++;
+				}
+			}
+		}
+	}
+	static double[] KILL = {.068, .070, .072, .176}, TOUGH = {.6, .8, 1, 1.3}, MAX = {50, 100, 200, 400}, HEAL = {10, 25, 50, 100};
+	static double SPAWN = .0516, SPAWN_POWER = .1314, GREAT_GUARDIAN_KILL = .12, HIT = .082, WEAR = .0061, GAME = .25, WAVE = .5, HARDY = .35;
+	double seenHp;
+	int seenAt;
+	CellTier seenTier;
+	double luck, wave;
+	int waveEnd;
+	final Random n = new Random();
+	double noise(double s)
+	{
+		return s == 0 ? 1 : Math.exp(s * n.nextGaussian() - s * s / 2);
+	}
+
+	double[] guard(int tier)
+	{
+		return new double[]{tier, 1, noise(HARDY), -1};
+	}
+	double creatures, through, drain;
+	int breaks;
+	static int band(double h)
+	{
+		return h < .25 ? 0 : h < .35 ? 1 : h < .5 ? 2 : h < .6 ? 3 : h < .9 ? 4 : 5;
+	}
+
+	boolean walk(WorldPoint to)
+	{
+		int dist = d(me, to);
+		if (dist <= 1)
+			return true;
+		int s = Math.min(2, dist);
+		me = p(me.getX() + Integer.signum(to.getX() - me.getX()) * Math.min(s, Math.abs(to.getX() - me.getX())),
+			me.getY() + Integer.signum(to.getY() - me.getY()) * Math.min(s, Math.abs(to.getY() - me.getY())));
+		return false;
+	}
+
+	void act(Instruction n)
+	{
+		if (r.nextInt(100) < slow)
+			return;
+		WorldPoint to = n.getTarget() == Target.ALTAR_PORTAL
+			? ALTARS.get(n.getAltar())
+			: n.getTarget() == Target.CELL_TILE ? n.getLocation() : AT.get(n.getTarget());
+		switch (n.getStep())
+		{
+			case CRAFT_RUNES :
+				if (tick % 6 == 0)
+				{
+					if (ess == 0)
+					{
+						ess = pouched;
+						pouched = 0;
+					}
+					int made = ess;
+					stones += made;
+					ess = 0;
+					if ((cell == null) && cells > 0)
+					{
+						cells--;
+						cell = room.getCellTier();
+					}
+					change++;
+				}
+				return;
+			case LEAVE_ALTAR :
+				if (tick % 8 == 0)
+				{
+					loc = Location.TEMPLE;
+					me = p(3615, 9491);
+					room = null;
+					change++;
+				}
+				return;
+			// From recordings: the first essence after 4 s, then 1.3 to 1.8 a tick with the pouches filled between, and 3 s to leave.
+			case MINE_HUGE_REMAINS :
+				if (tick - entered >= 7)
+					ess += Math.min(free(), PORTAL_RATE == 0 ? (tick % 5 < 3 ? 1 : 0) : tick % 4 == 0 ? 1 : 2);
+				change++;
+				return;
+			case FILL_POUCHES :
+			{
+				int m = Math.min(ess, pouch - pouched);
+				pouched += m;
+				ess -= m;
+				change++;
+				return;
+			}
+			case LEAVE_HUGE_REMAINS :
+				if (leaving < 0)
+					leaving = tick;
+				if (tick - leaving < 4)
+					return;
+				leaving = -1;
+				loc = Location.TEMPLE;
+				me = p(3604, 9493);
+				change++;
+				return;
+			default :
+				break;
+		}
+		if (to == null || !walk(to))
+			return;
+		switch (n.getStep())
+		{
+			case PRE_TAKE_CELLS :
+				cells = 10;
+				change++;
+				break;
+			case PRE_TAKE_WEAK_CELL :
+				cell = CellTier.WEAK;
+				change++;
+				break;
+			case PRE_BUILD_GUARDIAN :
+			case CELL_GUARDIAN :
+				if (n.getHeadline().startsWith("Wait"))
+					break;
+				guards.add(guard(cell.ordinal()));
+				cell = null;
+				change++;
+				break;
+			case PRE_BUILD_BARRIER :
+			case CELL_BARRIER_BUILD :
+				if (n.getLocation().equals(CENTRE))
+				{
+					barrier = CellTier.WEAK;
+					hp = .4;
+				}
+				else if (n.getLocation().equals(RIGHT))
+					right = CellTier.WEAK;
+				else
+					flips.add("stray barrier");
+				cell = null;
+				change++;
+				break;
+			case CELL_BARRIER_UPGRADE :
+				barrier = CellTier.values()[barrier.ordinal() + 1];
+				hp = .5;
+				cell = null;
+				change++;
+				break;
+			case CELL_BARRIER_RECHARGE :
+				hp = Math.min(1, hp + HEAL[cell.ordinal()] / MAX[barrier.ordinal()]);
+				cell = null;
+				change++;
+				break;
+			case REPAIR_TILE :
+				frags -= 12;
+				broken = false;
+				change++;
+				break;
+			case MINE_FRAGMENTS :
+			case MINE_FRAGMENTS_FOR_REPAIR :
+				if (tick >= 0)
+				{
+					frags += tick % 10 < (n.getTarget() == Target.LARGE_REMAINS ? 8 : 5) ? 1 : 0;
+					change++;
+				}
+				break;
+			case CRAFT_ESSENCE :
+				if (frags > 0 && free() > 0)
+				{
+					frags--;
+					ess++;
+					change++;
+				}
+				break;
+			case POWER_UP :
+				power += stones;
+				stonesUsed += stones;
+				if (tick > 0 && (power - stones) * 100 / 263 < 60 && power * 100 / 263 >= 60)
+				{
+					if (barrier != null)
+						hp -= (right != null ? 19 : 50) / MAX[barrier.ordinal()];
+				}
+				stones = 0;
+				change++;
+				break;
+			case GO_TO_ALTAR :
+				if (n.getAltar() == el || n.getAltar() == cat)
+				{
+					loc = Location.ALTAR_ROOM;
+					room = n.getAltar();
+					setupDone = true;
+					change++;
+				}
+				break;
+			case ENTER_PORTAL :
+				loc = Location.HUGE_REMAINS;
+				entered = tick;
+				leaving = -1;
+				change++;
+				break;
+			default :
+				break;
+		}
+	}
+
+	void play()
+	{
+		Planner planner = new Planner();
+		PlannerSettings c = PlannerSettings.builder().strategy(Strategy.SOLO).build();
+		Deque<Object[]> recent = new ArrayDeque<>();
+		String prev = "";
+		for (; tick < 3000; tick++)
+		{
+			world();
+			if (power >= 263)
+			{
+				result = "won " + (int) (tick * .6) + "s";
+				return;
+			}
+			if (power <= 0)
+			{
+				result = "lost " + (int) (tick * .6) + "s";
+				return;
+			}
+			Instruction n = planner.plan(snap(), c);
+			String key = n.getStep() + "@" + n.getTarget() + (n.getAltar() == null ? "" : n.getAltar())
+				+ (n.getTarget() == Target.CELL_TILE ? n.getLocation().getX() : "");
+			if (!key.equals(prev))
+			{
+				log.append(String.format("%4ds p%d%% g%d b%s/%d f%d e%d s%d c%s %s | %s%n", (int) (tick * .6), power * 100 / 263, guards.size(), barrier,
+					(int) (hp * 100), frags, ess + pouched, stones, cell, n.getHeadline(), n.getDetail()));
+				recent.addLast(new Object[]{key, change, tick});
+				if (recent.size() > 3)
+					recent.removeFirst();
+				if (recent.size() == 3)
+				{
+					Object[][] q = recent.toArray(new Object[0][]);
+					if (q[0][0].equals(q[2][0]) && (int) q[2][1] - (int) q[1][1] <= 0 && loc == Location.TEMPLE)
+						flips.add(q[0][0] + " <> " + q[1][0]);
+				}
+				prev = key;
+			}
+			last = n.getStep();
+			lastTarget = n.getTarget();
+			lastTile = n.getTarget() == Target.CELL_TILE ? n.getLocation() : null;
+			act(n);
+		}
+	}
+}
