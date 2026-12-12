@@ -147,6 +147,17 @@ public class StateTrackerTest
 	}
 
 	@Test
+	public void theAltarCountdownRunsBetweenTicks()
+	{
+		assertEquals("", tracker.altarCountdown());
+		assertEquals("19.8", StateTracker.tenths(33, 0));
+		assertEquals("19.5", StateTracker.tenths(33, 250));
+		assertEquals("19.2", StateTracker.tenths(32, 0));
+		assertEquals("19.2", StateTracker.tenths(33, 900));
+		assertEquals("0.0", StateTracker.tenths(-2, 100));
+	}
+
+	@Test
 	public void theClockOfAGameJoinedLateRunsFromItsStart()
 	{
 		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));

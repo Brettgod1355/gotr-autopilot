@@ -204,6 +204,8 @@ public class StateTracker
 	private int hudGuardians;
 	private int hudGuardiansMax = 10;
 	private int hudGuardianTicks = -1;
+	// When the current tick began, for a countdown that runs between ticks.
+	private long tickNanos;
 	private int hudPortalTicks = -1;
 	private int hudTick = -1;
 	private Altar observedElemental;
@@ -565,6 +567,23 @@ public class StateTracker
 		{
 			gameStartTick = start;
 		}
+	}
+
+	/** Until the altars change, to the tenth of a second, as "12.3"; empty if unknown. */
+	public String altarCountdown()
+	{
+		if (hudGuardianTicks < 0)
+		{
+			return "";
+		}
+		return tenths(hudGuardianTicks - (client.getTickCount() - hudTick), (System.nanoTime() - tickNanos) / 1_000_000);
+	}
+
+	// A tick that takes longer than it should holds the countdown instead of setting it back with the next one.
+	static String tenths(int ticks, long millisIntoTick)
+	{
+		long millis = Math.max(0, ticks * 600L - Math.max(0, Math.min(600, millisIntoTick)));
+		return millis / 1000 + "." + millis % 1000 / 100;
 	}
 
 	private static int toInt(Object o)
@@ -1182,6 +1201,7 @@ public class StateTracker
 
 	public void tick()
 	{
+		tickNanos = System.nanoTime();
 		int tick = client.getTickCount();
 		if (scanPending && client.getLocalPlayer() != null)
 		{

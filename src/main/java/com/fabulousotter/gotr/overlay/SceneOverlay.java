@@ -247,7 +247,7 @@ public class SceneOverlay extends Overlay
 		{
 			return;
 		}
-		String text = String.valueOf(s.getAltarSecondsRemaining());
+		String text = plugin.getTracker().altarCountdown();
 		Point p = Perspective.getCanvasTextLocation(client, graphics, guardian.getLocalLocation(), text, RUNE_ICON_HEIGHT);
 		if (p != null)
 		{
