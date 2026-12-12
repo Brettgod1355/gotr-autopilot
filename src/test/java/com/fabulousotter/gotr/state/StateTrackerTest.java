@@ -57,6 +57,7 @@ import net.runelite.client.game.ItemManager;
 import org.junit.Before;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -141,9 +142,14 @@ public class StateTrackerTest
 
 	private Snapshot hud(int tick, int ticksToAltars)
 	{
+		return hud(tick, ticksToAltars, 100);
+	}
+
+	private Snapshot hud(int tick, int ticksToAltars, int power)
+	{
 		when(client.getTickCount()).thenReturn(tick);
 		ScriptEvent script = mock(ScriptEvent.class);
-		when(script.getArguments()).thenReturn(new Object[]{5980, 0, 0, 100, 1000, 0, 4, 2, 10, 10, ticksToAltars, -1});
+		when(script.getArguments()).thenReturn(new Object[]{5980, 0, 0, power, 1000, 0, 4, 2, 10, 10, ticksToAltars, -1});
 		ScriptPreFired event = new ScriptPreFired(5980);
 		event.setScriptEvent(script);
 		tracker.onScriptPreFired(event);
@@ -160,6 +166,49 @@ public class StateTrackerTest
 		assertEquals("19.2", StateTracker.tenths(32, 0));
 		assertEquals("19.2", StateTracker.tenths(33, 900));
 		assertEquals("0.0", StateTracker.tenths(-2, 100));
+	}
+
+	private Snapshot at(int tick)
+	{
+		when(client.getTickCount()).thenReturn(tick);
+		tracker.tick();
+		return tracker.snapshot();
+	}
+
+	@Test
+	public void aCountdownLeftOnAnEmptyWorldStartsOver()
+	{
+		// Recorded, alone on a world: in, out again before the start, and back in two minutes later. A game was taken to be
+		// on from then, so that nothing was said of the cells, the barriers and the guardian to set up before it.
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
+		chat(41, "The rift will become active in 30 seconds.");
+		assertEquals(GamePhase.COUNTDOWN, at(45).getPhase());
+		for (int tick = 46; tick < 160; tick++)
+		{
+			assertNotEquals("tick " + tick, GamePhase.ACTIVE, at(tick).getPhase());
+		}
+		chat(162, "The rift will become active in 30 seconds.");
+		Snapshot back = at(163);
+		assertEquals(GamePhase.COUNTDOWN, back.getPhase());
+		assertEquals(29, back.getSecondsToStart(), 1);
+		assertEquals(-1, back.getSecondsSinceStart());
+		// Also where a game was thought to be on.
+		chat(212, "The rift becomes active!");
+		assertEquals(GamePhase.ACTIVE, at(213).getPhase());
+		chat(260, "The rift will become active in 30 seconds.");
+		assertEquals(GamePhase.COUNTDOWN, at(261).getPhase());
+		assertEquals(-1, at(262).getSecondsSinceStart());
+	}
+
+	@Test
+	public void aStartMissedInChatIsKnownByThePower()
+	{
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
+		chat(41, "The rift will become active in 30 seconds.");
+		at(60);
+		hud(95, 198);
+		assertEquals(GamePhase.ACTIVE, at(120).getPhase());
+		assertEquals(17, at(120).getSecondsSinceStart(), 1);
 	}
 
 	@Test

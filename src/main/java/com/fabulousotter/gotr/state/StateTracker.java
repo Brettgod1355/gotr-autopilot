@@ -649,10 +649,17 @@ public class StateTracker
 		if (countdown.find())
 		{
 			startAtTick = tick + Integer.parseInt(countdown.group(1)) * 10 / 6;
-			if (phase != GamePhase.ACTIVE)
+			// Never said during a game, so a game thought to be on was not: on an empty world the countdown stops when the
+			// player leaves, and starts over on the way back in.
+			if (phase == GamePhase.ACTIVE)
 			{
-				phase = GamePhase.COUNTDOWN;
+				gameStartTick = UNKNOWN_TICK;
+				openingUnderway = false;
+				lastPortalSpawnTick = -1;
+				anyPortalThisGame = false;
+				altarVisitedThisGame = false;
 			}
+			phase = GamePhase.COUNTDOWN;
 			learnBreak(startAtTick);
 			return;
 		}
@@ -1278,9 +1285,11 @@ public class StateTracker
 		}
 		if (phase == GamePhase.COUNTDOWN && startAtTick >= 0 && tick > startAtTick + 20)
 		{
-			// The start message was missed (chat filtered): treat the game as running.
-			phase = GamePhase.ACTIVE;
-			gameStartTick = startAtTick;
+			// The start message was missed (chat filtered), if the Great Guardian has any power. Without, nobody was there as
+			// the countdown ran out, and no game began.
+			boolean started = hudTick > startAtTick && hudPower > 0;
+			phase = started ? GamePhase.ACTIVE : GamePhase.WAITING;
+			gameStartTick = started ? startAtTick : UNKNOWN_TICK;
 			startAtTick = -1;
 		}
 		int closeTick = closingTick >= 0 ? closingTick + CLOSING_SECONDS * 10 / 6 : -1;
