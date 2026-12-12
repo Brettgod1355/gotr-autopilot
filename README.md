@@ -56,7 +56,13 @@ Turn off the Plugin Hub version there if you have it installed, as the two would
 
 ## Feedback
 
-Please [open an issue](https://github.com/Brettgod1355/gotr-autopilot/issues) if the advice looks wrong. It helps to know the strategy, roughly when in the game it was, your Runecraft level, and which pouches you have.
+Feedback from real games is one of the best ways to help improve the plugin. Please [open an issue](https://github.com/Brettgod1355/gotr-autopilot/issues) if the advice looks wrong, and include:
+
+- **A video of the full game, if you can (preferred).** It shows what the plugin said, when, and what led up to it. An unlisted YouTube link works well. Keep the instruction panel and your inventory in view, and hide your chat if you do not want it seen.
+- Without a video: a screenshot, and roughly when in the game it was.
+- The strategy you use (Mass, General or Solo), your Runecraft level, and which pouches you have.
+
+Lost games help the most, but videos of games that went well are useful too.
 
 ## Credits
 
