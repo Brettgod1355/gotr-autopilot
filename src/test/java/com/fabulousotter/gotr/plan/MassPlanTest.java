@@ -197,7 +197,7 @@ public class MassPlanTest
 		assertEquals("70 fragments - Leave in 10s", planner.plan(s.toBuilder().altarSecondsRemaining(25).build(), MASS).getDetail());
 		assertEquals(10, planner.plan(s.toBuilder().altarSecondsRemaining(25).build(), MASS).getLeaveInSeconds());
 		Snapshot leave = s.toBuilder().altarSecondsRemaining(15).build();
-		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(leave, MASS).getStep());
+		assertEquals("Altars open in 15s", planner.plan(leave, MASS).getHeadline());
 		// On the way, a little ahead of the clock, it does not turn back.
 		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(leave.toBuilder().altarSecondsRemaining(14).lastStep(Step.WAIT_FOR_ALTAR).lastTarget(Target.CENTRE_WAIT)
 			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 10, Target.GUARDIAN_REMAINS, 35, Target.GREAT_GUARDIAN, 30)).build(), MASS).getStep());

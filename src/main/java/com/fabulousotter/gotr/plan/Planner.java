@@ -1659,7 +1659,7 @@ public class Planner
 		boolean finishing = craftingUnderway(s) && fragments > 0 && room > 0;
 		if (essence >= MIN_TRIP_ESSENCE && choice == null && !finishing && !topUpWorthIt(s, essence) && (skipAltar || AltarChooser.tooFar(s, c)))
 		{
-			return waitInCentre(s.getAltarSecondsRemaining());
+			return waitInCentre(s);
 		}
 		// Fall through to mining/crafting when no altar can accept the load.
 		if (essence > 0 && choice == null && (room == 0 || (fragments == 0 && room < MIN_MINING_LEG)))
@@ -2318,7 +2318,7 @@ public class Planner
 		AltarChoice choice = AltarChooser.choose(s, c);
 		if (choice == null && AltarChooser.tooFar(s, c))
 		{
-			return waitInCentre(s.getAltarSecondsRemaining());
+			return waitInCentre(s);
 		}
 		if (choice == null)
 		{
@@ -2544,7 +2544,7 @@ public class Planner
 	private Instruction waitForAltar(Snapshot s)
 	{
 		int rot = s.getAltarSecondsRemaining();
-		String when = rot >= 0 ? "Altars change in " + rot + "s" : "";
+		String when = rot >= 0 ? altarsIn(s) : "";
 		if (s.getUnchargedCells() < 10 && (rot < 0 || rot > walkSeconds(s, Target.UNCHARGED_CELL_TABLE, 10) + 5))
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("Collect uncharged cells")
@@ -2571,7 +2571,7 @@ public class Planner
 		if (rot >= 0 && (rot <= c.getPortalWarningSeconds()
 			|| (first && (leave <= 0 || (s.getLastStep() == Step.WAIT_FOR_ALTAR && rot <= OPENING_NOTICE_SECONDS + c.getPortalWarningSeconds())))))
 		{
-			return waitInCentre(rot);
+			return waitInCentre(s);
 		}
 		int target = s.isAnyPortalThisGame() || altarsOpen(s) ? s.getFragments() + c.getMinFragmentsToCraft()
 			: Math.max(s.getFragments() + c.getMinFragmentsToCraft(), c.getOpeningFragmentTarget());
@@ -2586,16 +2586,22 @@ public class Planner
 		if (remains == Target.GUARDIAN_REMAINS && rot >= 0 && toParts > 1
 			&& rot <= toParts + MIN_PARTS_STINT_SECONDS + c.getPortalWarningSeconds())
 		{
-			return waitInCentre(rot);
+			return waitInCentre(s);
 		}
 		return leaveNotice(Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine while you wait for an altar")
 			.detail(target >= PlannerSettings.AUTOMATIC_OPENING ? s.getFragments() + " fragments" : s.getFragments() + " / " + target + " fragments")
 			.target(remains).build(), leave);
 	}
 
-	private static Instruction waitInCentre(int rot)
+	// Only the first pair opens; from then on one pair changes to the next.
+	private static String altarsIn(Snapshot s)
 	{
-		return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline("Altars open in " + rot + "s")
+		return "Altars " + (altarsOpen(s) ? "change" : "open") + " in " + s.getAltarSecondsRemaining() + "s";
+	}
+
+	private static Instruction waitInCentre(Snapshot s)
+	{
+		return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline(altarsIn(s))
 			.detail("Wait in the centre")
 			.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
 	}

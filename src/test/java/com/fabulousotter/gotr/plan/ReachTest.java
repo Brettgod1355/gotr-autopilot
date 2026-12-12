@@ -44,7 +44,7 @@ public class ReachTest
 			assertEquals(Step.GO_TO_ALTAR, planner.plan(loaded(30, 12, null), settings(strategy)).getStep());
 			Instruction wait = planner.plan(loaded(30, 6, null), settings(strategy));
 			assertEquals(Step.WAIT_FOR_ALTAR, wait.getStep());
-			assertEquals("Altars open in 6s", wait.getHeadline());
+			assertEquals("Altars change in 6s", wait.getHeadline());
 		}
 	}
 
