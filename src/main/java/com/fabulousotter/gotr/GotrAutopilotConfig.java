@@ -132,7 +132,7 @@ public interface GotrAutopilotConfig extends Config
 	)
 	@ConfigItem(
 		keyName = "minFragmentsToCraft",
-		name = "Min fragments to craft",
+		name = "Min fragments",
 		description = "Do not start a crafting run with fewer fragments than this",
 		section = strategySection,
 		position = 3
@@ -163,7 +163,7 @@ public interface GotrAutopilotConfig extends Config
 	)
 	@ConfigItem(
 		keyName = "maxImbalance",
-		name = "Max energy imbalance",
+		name = "Max imbalance",
 		description = "Skip a high tier altar when it would put one<br>"
 			+ "energy type this far ahead of the other. Mass leans to the<br>"
 			+ "type you are short of before that, and takes the better cell<br>"
@@ -485,7 +485,7 @@ public interface GotrAutopilotConfig extends Config
 	)
 	@ConfigItem(
 		keyName = "notifyAfterSeconds",
-		name = "Notify only after (s)",
+		name = "Notify after (s)",
 		description = "Only notify when the previous step lasted at least<br>"
 			+ "this long (a mining or crafting stint you may have<br>"
 			+ "tabbed out of). 0 = always",
@@ -719,7 +719,7 @@ public interface GotrAutopilotConfig extends Config
 
 	@ConfigItem(
 		keyName = "ignoreEssencePile",
-		name = "Ignore essence pile without a cell",
+		name = "Ignore pile without a cell",
 		description = "Drop clicks on the essence piles while you carry no charged<br>"
 			+ "cell. They do nothing then but stop you on the way to the<br>"
 			+ "workbench",
