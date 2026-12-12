@@ -328,9 +328,14 @@ public class MassPlanTest
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(ten.toBuilder().secondsToNextPortal(9).build(), MASS).getStep());
 		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(ten.toBuilder().secondsToNextPortal(2).build(), MASS).getStep());
 		// Recorded, 7:12: "Craft 1 essence, then go to an altar" 6 s before the portal, earth 3 s later, and the portal 3 s after that.
-		Snapshot nine = s.toBuilder().essence(9).freeSlots(13).activeElemental(Altar.EARTH).guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 12, Altar.CHAOS, 12)).altarSecondsRemaining(5).secondsToNextPortal(6).build();
+		Snapshot nine = s.toBuilder().essence(9).freeSlots(13).activeElemental(Altar.EARTH).guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 12, Altar.CHAOS, 12)).altarSecondsRemaining(9).secondsToNextPortal(6).build();
 		assertEquals("then take the portal", planner.plan(nine, MASS).getHeadline().split(", ")[1]);
-		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(nine.toBuilder().essence(10).freeSlots(12).altarSecondsRemaining(4).secondsToNextPortal(4).build(), MASS).getStep());
+		for (int eta = 5; eta >= 1; eta--)
+		{
+			assertNotEquals(Step.GO_TO_ALTAR, planner.plan(nine.toBuilder().essence(10).freeSlots(12).altarSecondsRemaining(eta + 3).secondsToNextPortal(eta).build(), MASS).getStep());
+		}
+		// With the altar about to change it is out of reach, and nothing but the crafting is left to say.
+		assertEquals("Craft essence at the workbench", planner.plan(nine.toBuilder().altarSecondsRemaining(5).build(), MASS).getHeadline());
 	}
 
 	@Test
