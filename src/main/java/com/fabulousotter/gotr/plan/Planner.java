@@ -161,7 +161,7 @@ public class Planner
 	private static final int MIN_LOAD_IN_HAND = 20;
 	// Mass, the opening run: what there should be time to craft before the first altars open is what the pouches and
 	// inventory hold less this, but at least the floor; and the notice given.
-	private static final int OPENING_LOAD_LESS = 20;
+	private static final int OPENING_LOAD_LESS = 14;
 	private static final int OPENING_LOAD_FLOOR = 10;
 	private static final int OPENING_NOTICE_SECONDS = 20;
 	// Back in the centre this long before the first altars open, with a load already in hand.
