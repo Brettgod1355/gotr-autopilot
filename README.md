@@ -2,6 +2,18 @@
 
 GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for people who just want to get their needle, lantern and Raiments of the Eye set without having to track timings or figure out where they need to be or what they need to be doing.
 
+> This is version 1.1, which is still being tested and improved. It is not on the Plugin Hub yet: the version there is 1.0.4. See [Trying 1.1](#trying-11).
+
+## New in 1.1
+
+- **Solo** is reworked: good cells first, a spare one kept for the next guardian, a worn barrier healed while the guardians are sound, and no more power than your defences can take. The health of your barrier and of each guardian is in the panel.
+- **Mass** tells you when to leave the rocks for the first altars, has a plan for a game joined late, fits a small load in before a portal, and keeps your two types of points even.
+- A countdown to the tenth of a second over the open altars, and the reward points of the game so far.
+- Guards against mis-clicks, each with its own setting.
+- Portals and altars you cannot reach in time are left out.
+- Prefer or avoid any altar, and choose which barrier to tend.
+- Over 250 automated tests, which play whole games in a simulator as well.
+
 ## Features
 
 - Automatically adjusts the 'route' based on the current minigame state, your stats, your position, and what you have equipped and in your inventory.
@@ -23,9 +35,24 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 
 Selectable in the Strategy settings:
 
-- **Mass** (default): Perfect for mass worlds, best for adapting to larger groups of players. It works out how long to mine before the first altars, has you back in time for them, and passes up an altar when you have plenty of its type of points and the next pair is close.
+- **Mass** (default): Perfect for mass worlds, best for adapting to larger groups of players. It works out how long to mine before the first altars and has you back in time for them, or has you mine until the first portal if you joined late. It takes the better cell while your points are even and the type you are short of otherwise, and passes up an altar when you have plenty of its type and the next pair is close.
 - **General / team**: Uses the Wiki strategy as a base for what you should be doing and when.
-- **Solo**: Single-barrier strat that leaves the right-most barrier weak. It fetches good cells first, keeps a spare one, and only powers up The Great Guardian as far as your guardians and barrier can take. The panel shows the health of your barrier and of each guardian, and the next step when that is all but certain.
+- **Solo**: Single-barrier strat that leaves the right-most barrier weak. It sets up the barrier and a guardian before the game, fetches good cells first, keeps a spare one while a guardian is weak and heals the barrier with it otherwise, and only powers up The Great Guardian as far as your guardians and barrier can take. The panel shows the health of your barrier and of each guardian, and the next step when that is all but certain.
+
+## Trying 1.1
+
+Until it is on the Plugin Hub you can run it from source, in a RuneLite client of its own:
+
+1. Install a JDK, version 11 or 17.
+2. Get this branch: `git clone -b staging-1.1 https://github.com/Brettgod1355/gotr-autopilot.git`
+3. In its folder, run `./gradlew run` (`.\gradlew run` on Windows), or open it in IntelliJ IDEA and run `GotrAutopilotTest`.
+4. If you log in with a Jagex account, follow [RuneLite's guide](https://github.com/runelite/runelite/wiki/Using-Jagex-Accounts) first.
+
+Turn off the Plugin Hub version there if you have it installed, as the two would both give advice.
+
+## Feedback
+
+Please [open an issue](https://github.com/Brettgod1355/gotr-autopilot/issues) if the advice looks wrong. It helps to know the strategy, roughly when in the game it was, your Runecraft level, and which pouches you have.
 
 ## Credits
 
