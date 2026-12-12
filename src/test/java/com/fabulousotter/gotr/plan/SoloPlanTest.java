@@ -647,6 +647,22 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void aStrongAltarIsNotPassedUpWithTheDefenceWornDown()
+	{
+		// Recorded, 5:38: 20 s beside the open law altar, a full load in hand, with the barrier and a guardian both at 40%. Only fire
+		// would have done, and with death and blood locked that is one pair in four.
+		Snapshot s = recorded(26).fragments(168).essence(20).freeSlots(0).elementalStones(38).unchargedCells(6).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
+			.guardiansActive(2).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).guardianHealth(40).barriers(centre(CellTier.STRONG, 40))
+			.runecraftLevel(59).activeElemental(Altar.AIR).activeCatalytic(Altar.LAW).altarSecondsRemaining(19).build();
+		assertEquals("Power up now, then go to the law altar", planner.plan(s, SOLO).getHeadline());
+		Snapshot sound = s.toBuilder().guardianHealth(80).barriers(centre(CellTier.STRONG, 80)).build();
+		assertNotEquals("Power up now, then go to the law altar", planner.plan(sound, SOLO).getHeadline());
+		// Either will do.
+		assertEquals("Power up now, then go to the law altar", planner.plan(sound.toBuilder().guardianHealth(40).build(), SOLO).getHeadline());
+		assertEquals("Power up now, then go to the law altar", planner.plan(sound.toBuilder().barriers(centre(CellTier.STRONG, 40)).build(), SOLO).getHeadline());
+	}
+
+	@Test
 	public void altarsAboutToChangeAreWaitedFor()
 	{
 		// Recorded, 3:32: sent to the far remains with 7 s to go, the player went to the water altar, and fire opened a second later.

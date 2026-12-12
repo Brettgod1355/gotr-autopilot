@@ -90,6 +90,9 @@ public class Planner
 	private static final int SOLO_GUARDIAN_LOW_PERCENT = 25;
 	/** Solo: with the barrier last seen below this any cell that heals it is fetched, rather than waiting for a better one. */
 	private static final int SOLO_BARRIER_LOW_PERCENT = 35;
+	/** Solo: with a guardian or the barrier down to this a strong cell is fetched, rather than waiting for an overcharged one. */
+	private static final int SOLO_GUARDIAN_WORN_PERCENT = 40;
+	private static final int SOLO_BARRIER_WORN_PERCENT = 45;
 	/** Solo: below this no power is added, and early in the game a better cell raises it, to half health, before it makes a second guardian. */
 	private static final int SOLO_BARRIER_DANGER_PERCENT = 30;
 	/** Solo: the health points a barrier needs to be left for a portal, to take more power, and not to be raised before a second guardian is made. */
@@ -977,6 +980,13 @@ public class Planner
 			&& s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDIAN_LOW_PERCENT;
 	}
 
+	// Solo: not urgent yet, but a strong cell is put to use sooner than an overcharged altar may come round.
+	private static boolean soloWearing(Snapshot s, PlannerSettings c)
+	{
+		return soloGuardianLow(s, c) || (s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDIAN_WORN_PERCENT)
+			|| soloBarrierUnder(s, c, SOLO_BARRIER_WORN_PERCENT);
+	}
+
 	// Health points rather than percent, as a weak barrier has an eighth of an overcharged one's. Unknown counts as plenty,
 	// except for a weak one, which is built with 20.
 	private static int soloBarrierPoints(Snapshot s, PlannerSettings c)
@@ -1089,7 +1099,7 @@ public class Planner
 		}
 		int barrier = soloBarrierRank(s, c);
 		CellTier worth = barrier < CellTier.MEDIUM.getRank() || soloStopgap(s, c) || soloBarrierUnder(s, c, SOLO_BARRIER_LOW_PERCENT) ? CellTier.MEDIUM
-			: !soloHolds(s, c) || barrier < CellTier.STRONG.getRank() || guardianMissing(s, c) || soloGuardianLow(s, c)
+			: !soloHolds(s, c) || barrier < CellTier.STRONG.getRank() || guardianMissing(s, c) || soloWearing(s, c)
 			? CellTier.STRONG : CellTier.OVERCHARGED;
 		if (!choice.getAltar().getCellTier().isAtLeast(worth))
 		{
