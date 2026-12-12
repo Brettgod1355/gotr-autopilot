@@ -77,10 +77,8 @@ public class SceneOverlay extends Overlay
 	private static final int PATH_RESYNC_TILES = 2;
 	private static final int TILE_LABEL_HEIGHT = 40;
 	private static final int OBJECT_LABEL_HEIGHT = 120;
-	// Heights above a portal guardian for its rune and the countdown: where Guardians of the Rift Helper has them, so
-	// that with both plugins on they are drawn as one.
-	private static final int RUNE_ICON_HEIGHT = 505;
-	private static final int COUNTDOWN_HEIGHT = RUNE_ICON_HEIGHT + 60;
+	// Height above a portal guardian for its rune sprite, clear of the model.
+	private static final int RUNE_ICON_HEIGHT = 260;
 
 	private final Client client;
 	private final GotrAutopilotPlugin plugin;
@@ -250,14 +248,11 @@ public class SceneOverlay extends Overlay
 			return;
 		}
 		String text = plugin.getTracker().altarCountdown();
-		Point p = Perspective.getCanvasTextLocation(client, graphics, guardian.getLocalLocation(), text, COUNTDOWN_HEIGHT);
-		Point rune = image == null ? null : Perspective.getCanvasImageLocation(client, guardian.getLocalLocation(), image, RUNE_ICON_HEIGHT);
+		Point p = Perspective.getCanvasTextLocation(client, graphics, guardian.getLocalLocation(), text, RUNE_ICON_HEIGHT);
 		if (p != null)
 		{
-			// Centred on the rune, not on the statue: the two are some pixels apart from the side.
-			double width = graphics.getFontMetrics().getStringBounds(text, graphics).getWidth();
-			int x = rune == null ? p.getX() : (int) (rune.getX() + image.getWidth() / 2d - width / 2d);
-			OverlayUtil.renderTextLocation(graphics, new Point(x, p.getY()), text, outOfReach(s, altar) ? config.urgentColor() : Color.WHITE);
+			int up = image == null ? 0 : image.getHeight() / 2;
+			OverlayUtil.renderTextLocation(graphics, new Point(p.getX(), p.getY() - up), text, outOfReach(s, altar) ? config.urgentColor() : Color.WHITE);
 		}
 	}
 
