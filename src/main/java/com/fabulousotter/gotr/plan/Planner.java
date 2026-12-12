@@ -1863,7 +1863,13 @@ public class Planner
 		}
 		Instruction mine = mineFragments(s, c, target);
 		int left = massOpeningRun(s, c) ? openingSecondsLeft(s, c) : -1;
-		return left > 0 && left <= OPENING_NOTICE_SECONDS ? mine.toBuilder().detail(mine.getDetail() + " - Leave in " + left + "s").build() : mine;
+		return leaveNotice(mine, left);
+	}
+
+	private static Instruction leaveNotice(Instruction mine, int left)
+	{
+		return left > 0 && left <= OPENING_NOTICE_SECONDS
+			? mine.toBuilder().detail(mine.getDetail() + " - Leave in " + left + "s").leaveInSeconds(left).build() : mine;
 	}
 
 	/**
@@ -2503,9 +2509,9 @@ public class Planner
 		{
 			return waitInCentre(rot);
 		}
-		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine while you wait for an altar")
-			.detail((target >= PlannerSettings.AUTOMATIC_OPENING ? s.getFragments() + " fragments" : s.getFragments() + " / " + target + " fragments")
-				+ (leave > 0 && leave <= OPENING_NOTICE_SECONDS ? " - Leave in " + leave + "s" : "")).target(remains).build();
+		return leaveNotice(Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine while you wait for an altar")
+			.detail(target >= PlannerSettings.AUTOMATIC_OPENING ? s.getFragments() + " fragments" : s.getFragments() + " / " + target + " fragments")
+			.target(remains).build(), leave);
 	}
 
 	private static Instruction waitInCentre(int rot)

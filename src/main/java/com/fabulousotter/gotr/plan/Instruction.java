@@ -57,6 +57,9 @@ public class Instruction
 	// What to click, below the headline at the target, when that is not plain from the headline.
 	@Builder.Default
 	String how = "";
+	// When to stop and leave, shown above the headline at the target; -1 while there is nothing to say.
+	@Builder.Default
+	int leaveInSeconds = -1;
 	// Where to stand for the step, when it matters.
 	@Nullable
 	WorldPoint standAt;

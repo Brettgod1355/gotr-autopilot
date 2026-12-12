@@ -145,7 +145,11 @@ public class SceneOverlay extends Overlay
 				if (config.showTargetLabel())
 				{
 					label(graphics, object.getLocalLocation(), instruction.getHeadline(), color, height);
-					labelBelow(graphics, object.getLocalLocation(), instruction.getHow(), color, height);
+					int line = graphics.getFontMetrics().getHeight();
+					label(graphics, object.getLocalLocation(), instruction.getHow(), color, height, line);
+					// Above, as the hint arrow is drawn below.
+					int leave = instruction.getLeaveInSeconds();
+					label(graphics, object.getLocalLocation(), leave < 0 ? "" : "Leave in " + leave + "s", leave <= 5 ? config.urgentColor() : color, height, -line);
 				}
 			}
 			return null;
@@ -400,12 +404,12 @@ public class SceneOverlay extends Overlay
 	}
 
 	// A second line for the label at the same place and height.
-	private void labelBelow(Graphics2D graphics, @Nullable LocalPoint at, String text, Color color, int height)
+	private void label(Graphics2D graphics, @Nullable LocalPoint at, String text, Color color, int height, int down)
 	{
 		Point p = at == null || text.isEmpty() ? null : Perspective.getCanvasTextLocation(client, graphics, at, text, height);
 		if (p != null)
 		{
-			OverlayUtil.renderTextLocation(graphics, new Point(p.getX(), p.getY() + graphics.getFontMetrics().getHeight()), text, color);
+			OverlayUtil.renderTextLocation(graphics, new Point(p.getX(), p.getY() + down), text, color);
 		}
 	}
 
