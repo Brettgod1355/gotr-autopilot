@@ -83,6 +83,19 @@ class AltarChooser
 	@Nullable
 	private static AltarChoice choose(Snapshot s, PlannerSettings c, boolean inReach)
 	{
+		return choose(s, c, inReach, false);
+	}
+
+	/** Whatever its cell, the shortest trip of those still open on arrival. */
+	@Nullable
+	static AltarChoice nearestInReach(Snapshot s, PlannerSettings c)
+	{
+		return choose(s, c, true, true);
+	}
+
+	@Nullable
+	private static AltarChoice choose(Snapshot s, PlannerSettings c, boolean inReach, boolean nearest)
+	{
 		Set<Altar> candidates = new LinkedHashSet<>();
 		if (s.getActiveElemental() != null)
 		{
@@ -96,6 +109,7 @@ class AltarChooser
 
 		int essence = Math.max(1, s.essenceTotal());
 		AltarChoice best = null;
+		AltarChoice underWay = null;
 		double bestScore = Double.NEGATIVE_INFINITY;
 		for (Altar altar : candidates)
 		{
@@ -116,10 +130,16 @@ class AltarChooser
 			CombinationRune combo = combinationAt(altar, s, c);
 			int perEssence = combo != null ? 3 : 2;
 			AltarChoice choice = new AltarChoice(altar, combo, viaTalisman, perEssence, "");
+			// Solo keeps to the one the player is on the way to: a little power lost makes the load that wins one that does not.
+			if (c.getStrategy() == Strategy.SOLO && s.getLastStep() == Step.GO_TO_ALTAR && altar == s.getLastAltar())
+			{
+				underWay = choice;
+			}
 			double score = c.getStrategy() == Strategy.MASS ? massScore(choice, s, c, essence) : 0;
 			int liking = best == null ? 0 : preference(altar, c) - preference(best.getAltar(), c);
 			boolean win = best == null || (c.getStrategy() == Strategy.MASS
 				? liking > 0 || (liking == 0 && massBetter(choice, score, best, bestScore, s, c, essence))
+				: nearest ? tripSeconds(s, altar) < tripSeconds(s, best.getAltar())
 				: better(choice, best, s, c, essence));
 			if (win)
 			{
@@ -131,6 +151,7 @@ class AltarChooser
 		{
 			return null;
 		}
+		best = underWay == null ? best : underWay;
 		return new AltarChoice(best.getAltar(), best.getCombination(), best.isViaTalisman(), best.getEnergyPerEssence(),
 			reason(best, essence));
 	}

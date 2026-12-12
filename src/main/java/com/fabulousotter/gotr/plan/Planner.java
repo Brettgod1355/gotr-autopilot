@@ -646,11 +646,11 @@ public class Planner
 				return first != null ? first : powerUp("");
 			}
 			Instruction after = afterStones(s, c);
-			AltarChoice altar = after.getStep() == Step.GO_TO_ALTAR ? AltarChooser.choose(s, c) : null;
+			Altar altar = after.getStep() == Step.GO_TO_ALTAR ? after.getAltar() : null;
 			int left = s.getAltarSecondsRemaining();
-			if (altar == null || altar.getAltar() != after.getAltar()
-				|| (!altar.isViaTalisman() && left >= 0 && left <= altarWalkSeconds(s, altar)
-					+ (altar.getAltar().getCellTier() == CellTier.OVERCHARGED ? SOLO_DASH_SECONDS + 1 : SOLO_HAND_IN_SECONDS)))
+			boolean talisman = altar != s.getActiveElemental() && altar != s.getActiveCatalytic();
+			if (altar == null || (!talisman && left >= 0 && left <= walkSeconds(s, altar)
+				+ (altar.getCellTier() == CellTier.OVERCHARGED ? SOLO_DASH_SECONDS + 1 : SOLO_HAND_IN_SECONDS)))
 			{
 				// Nor is one named that is closed by then.
 				return powerUp("");
@@ -781,8 +781,9 @@ public class Planner
 	private static boolean soloWinsWithEssence(Snapshot s, PlannerSettings c)
 	{
 		return c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.essenceTotal() > 0
-			// A trip under way is not turned back for what a stray creature took.
-			&& s.getPower() + s.stonesTotal() + s.essenceTotal() >= s.getMaxPower() + (s.getLastStep() == Step.GO_TO_ALTAR ? 0 : 3);
+			// A trip under way, or the wait for one, is not given up for what a stray creature took.
+			&& s.getPower() + s.stonesTotal() + s.essenceTotal()
+				>= s.getMaxPower() + (s.getLastStep() == Step.GO_TO_ALTAR || s.getLastStep() == Step.WAIT_FOR_ALTAR ? 0 : 3);
 	}
 
 	/**
@@ -2372,8 +2373,15 @@ public class Planner
 
 	private Instruction altarTrip(Snapshot s, PlannerSettings c, int essence)
 	{
-		AltarChoice choice = AltarChooser.choose(s, c);
-		if (choice == null && AltarChooser.tooFar(s, c))
+		boolean solo = c.getStrategy() == Strategy.SOLO;
+		int rot = s.getAltarSecondsRemaining();
+		// The load that wins the game needs no cell, only an altar that is still open.
+		boolean wins = soloWinsWithEssence(s, c);
+		AltarChoice choice = wins ? AltarChooser.nearestInReach(s, c) : AltarChooser.choose(s, c);
+		// Solo weighs the distance where it goes for the cell. With essence alone it is not sent to an altar that closes first.
+		boolean late = solo && !wins && choice != null && !choice.isViaTalisman() && rot >= 0
+			&& walkSeconds(s, choice.getAltar()) > rot + (s.getLastStep() == Step.GO_TO_ALTAR ? 2 : s.getLastStep() == Step.WAIT_FOR_ALTAR ? -2 : 0);
+		if (late || (choice == null && (wins ? AltarChooser.choose(s, c) != null : AltarChooser.tooFar(s, c))))
 		{
 			return waitInCentre(s);
 		}
@@ -2385,9 +2393,7 @@ public class Planner
 				.detail("Wait in the centre")
 				.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
 		}
-		boolean solo = c.getStrategy() == Strategy.SOLO;
 		boolean weak = choice.getAltar().getCellTier() == CellTier.WEAK && (solo || choice.getCombination() == null);
-		int rot = s.getAltarSecondsRemaining();
 		if (weak && !choice.isViaTalisman() && rot >= 0 && (solo ? soloWaitsOutWeak(s, c) : rot <= c.getWeakAltarWaitSeconds() && s.getLastStep() != Step.GO_TO_ALTAR))
 		{
 			return weakAltarWait(s, choice, rot);
@@ -2898,8 +2904,10 @@ public class Planner
 			return false;
 		}
 		// With the guardians in good health a worn barrier comes first. A walk there goes on, whatever is seen on the way.
-		boolean healing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE;
-		if (tier == CellTier.STRONG && soloBarrierUnder(s, c, SOLO_BARRIER_WORN_PERCENT + (healing ? 10 : 0))
+		// An overcharged cell makes a low medium one strong, with four times the health it had left.
+		boolean healing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
+		int worn = tier == CellTier.STRONG ? SOLO_BARRIER_WORN_PERCENT : barrier.getTier() == CellTier.MEDIUM ? SOLO_BARRIER_LOW_PERCENT : 0;
+		if (worn > 0 && soloBarrierUnder(s, c, worn + (healing ? 10 : 0))
 			&& (healing || s.getGuardianHealth() < 0 || s.getGuardianHealth() >= SOLO_GUARDIAN_SOUND_PERCENT))
 		{
 			return false;

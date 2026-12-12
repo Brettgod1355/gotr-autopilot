@@ -63,6 +63,7 @@ class SoloGame
 	final List<double[]> guards = new ArrayList<>();
 	Step last = Step.NOT_IN_GAME;
 	Target lastTarget;
+	Altar lastAltar;
 	int entered, leaving = -1;
 	static int PORTAL_RATE = 1;
 	static boolean START_INSIDE;
@@ -153,7 +154,7 @@ class SoloGame
 			.magicLevel(50).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
 			.portalGuardians(ImmutableMap.of(Altar.FIRE, ALTARS.get(Altar.FIRE), Altar.BLOOD, ALTARS.get(Altar.BLOOD))).barriers(b).emptyTiles(e).brokenTiles(k)
 			.weakCellTablePresent(loc == Location.TEMPLE).travelTicks(tr).returnTicks(ret).guardianTravelTicks(ga).chosenTile(lastTile)
-			.lastStep(loc == Location.TEMPLE ? last : null).lastTarget(loc == Location.TEMPLE ? lastTarget : null).build();
+			.lastStep(loc == Location.TEMPLE ? last : null).lastTarget(loc == Location.TEMPLE ? lastTarget : null).lastAltar(loc == Location.TEMPLE ? lastAltar : null).build();
 	}
 
 	void world()
@@ -463,6 +464,7 @@ class SoloGame
 			}
 			last = n.getStep();
 			lastTarget = n.getTarget();
+			lastAltar = n.getAltar();
 			lastTile = n.getTarget() == Target.CELL_TILE ? n.getLocation() : null;
 			act(n);
 		}

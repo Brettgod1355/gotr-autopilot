@@ -211,7 +211,8 @@ public class SoloPlanTest
 			.guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.MEDIUM)).barriers(centre(CellTier.OVERCHARGED, 34))
 			.secondsSinceStart(673).activeElemental(Altar.EARTH).activeCatalytic(Altar.BODY).altarSecondsRemaining(2).build();
 		assertEquals("Power up the Great Guardian", planner.plan(late, SOLO).getHeadline());
-		assertEquals("Power up, then run to the earth altar", planner.plan(late.toBuilder().altarSecondsRemaining(18).build(), SOLO).getHeadline());
+		// The load wins the game: the shorter trip of the two, whatever the cell.
+		assertEquals("Power up, then run to the body altar", planner.plan(late.toBuilder().altarSecondsRemaining(18).build(), SOLO).getHeadline());
 		// Recorded, 11:46: "Weak cell there", with the load that won the game in hand.
 		Instruction winning = planner.plan(late.toBuilder().altarSecondsRemaining(18).activeElemental(Altar.AIR).build(), SOLO);
 		assertEquals("Power up, then run to the air altar", winning.getHeadline());
@@ -644,6 +645,34 @@ public class SoloPlanTest
 		return recorded(power).guardiansActive(guardians.length).guardianTiers(ImmutableList.copyOf(guardians))
 			.barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.MEDIUM, 40), new BarrierState(RIGHT, CellTier.WEAK, -1)))
 			.questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).unchargedCells(7);
+	}
+
+	@Test
+	public void anOverchargedCellRaisesALowMediumBarrier()
+	{
+		// Recorded, 5:40 to 5:58: an overcharged cell in hand, the load full and the medium barrier at 26%, and "Wait here" until it was at 22%.
+		Snapshot s = recorded(27).maxPower(253).power(68).fragments(151).essence(20).freeSlots(0).chargedCell(CellTier.OVERCHARGED).unchargedCells(5).guardiansActive(2)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).guardianHealth(-1).barriers(centre(CellTier.MEDIUM, 26))
+			.activeElemental(Altar.WATER).activeCatalytic(Altar.BODY).altarSecondsRemaining(19).build();
+		assertEquals("Strengthen the medium barrier", planner.plan(s, SOLO).getHeadline());
+		// Kept for a guardian that is weak, and with the barrier in fair health.
+		assertNotEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(s.toBuilder().guardianHealth(40).build(), SOLO).getStep());
+		assertNotEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(s.toBuilder().barriers(centre(CellTier.MEDIUM, 50)).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theLoadThatWinsGoesToTheNearestAltarStillOpenOnArrival()
+	{
+		// Recorded, 11:33: 35 essence in hand at 88%, "Enter the cosmic portal guardian" with 1 s left of it, then fire, the further of two.
+		Snapshot s = recorded(88).maxPower(253).power(223).fragments(61).essence(17).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false)))
+			.unchargedCells(5).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).barriers(centre(CellTier.OVERCHARGED, 50)).runecraftLevel(59)
+			.questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).activeElemental(Altar.AIR).activeCatalytic(Altar.COSMIC).altarSecondsRemaining(1)
+			.guardianTravelTicks(ImmutableMap.of(Altar.AIR, 8, Altar.COSMIC, 12)).build();
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
+		Snapshot next = s.toBuilder().activeElemental(Altar.FIRE).activeCatalytic(Altar.NATURE).altarSecondsRemaining(18).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 24, Altar.NATURE, 14)).build();
+		assertEquals(Altar.NATURE, planner.plan(next, SOLO).getAltar());
+		// With more than the one load to go it is the better cell, as ever.
+		assertEquals(Altar.FIRE, planner.plan(next.toBuilder().power(150).build(), SOLO).getAltar());
 	}
 
 	@Test
