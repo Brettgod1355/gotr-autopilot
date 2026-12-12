@@ -162,6 +162,8 @@ public class Planner
 	// Mass, the opening run: it ends in time to craft this much before the first altars open, whatever the pouches hold. The
 	// rest is crafted once they are, until the first portal. Best or within 0.3% of it for pouches of 3 to 40 in simulation.
 	private static final int OPENING_LOAD = 24;
+	/** Back from an altar this long before the portal opens, for a slip on the way. */
+	private static final int BACK_FOR_PORTAL_SECONDS = 10;
 	// Climbing the rubble counts as a few steps of the path, but takes some three seconds more: 11 s from the first
 	// click on it to the bench in recorded games, and the first essence two seconds later.
 	private static final int RUBBLE_SECONDS = 3;
@@ -1715,7 +1717,7 @@ public class Planner
 				{
 					// The whole load does not fit before the portal, but part of it may: crafting goes on until
 					// it is time to go and still be back for it.
-					int fit = (int) Math.floor(Math.max(0, s.getSecondsToNextPortal() - trip - walkSeconds(s, Target.WORKBENCH, 10) - 3) / 0.6 * s.getCraftPerTick());
+					int fit = (int) Math.floor(Math.max(0, s.getSecondsToNextPortal() - trip - walkSeconds(s, Target.WORKBENCH, 10) - BACK_FOR_PORTAL_SECONDS) / 0.6 * s.getCraftPerTick());
 					if (fit >= minWorth)
 					{
 						return craftSome(s, c, Math.min(fit, craftable), "then go", "Portal in ~" + s.getSecondsToNextPortal() + "s");
