@@ -47,7 +47,7 @@ import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.eventbus.Subscribe;
 
 /**
- * Keeps three clicks from being made by mistake, each behind a setting. None adds an option or
+ * Keeps four clicks from being made by mistake, each behind a setting. None adds an option or
  * saves a click.
  */
 class MenuGuard
@@ -55,6 +55,7 @@ class MenuGuard
 	private static final String POWER_UP = "Power-up";
 	private static final String CRAFT_RUNE = "Craft-rune";
 	private static final String ASSEMBLE = "Assemble";
+	private static final String CHOP_DOWN = "Chop down";
 	private static final Set<Integer> PILES = ImmutableSet.of(ObjectID.GOTR_GUARDIAN_SPAWN_EAST, ObjectID.GOTR_GUARDIAN_SPAWN_WEST);
 	private static final Set<Integer> STONES = ImmutableSet.of(
 		ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL,
@@ -92,6 +93,11 @@ class MenuGuard
 		else if (CRAFT_RUNE.equals(entry.getOption()) && config.guardCraftRune() && combinationAt(Altar.fromAltarObject(entry.getIdentifier())))
 		{
 			// The option stays in the right-click menu; a left click walks instead.
+			entry.setDeprioritized(true);
+		}
+		else if (CHOP_DOWN.equals(entry.getOption()) && config.guardChopDown() && plugin.getSnapshot().getLocation() == Location.ALTAR_ROOM)
+		{
+			// A left click takes the altar or the portal behind the tree, or walks.
 			entry.setDeprioritized(true);
 		}
 	}

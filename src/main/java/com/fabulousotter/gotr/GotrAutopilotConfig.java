@@ -758,6 +758,20 @@ public interface GotrAutopilotConfig extends Config
 		return false;
 	}
 
+	@ConfigItem(
+		keyName = "guardChopDown",
+		name = "Right-click only Chop down",
+		description = "Inside an altar during a game, take Chop down off the left<br>"
+			+ "click, so the dead trees of the fire altar do not stop you on<br>"
+			+ "the way. It stays in the right-click menu",
+		section = misclickSection,
+		position = 4
+	)
+	default boolean guardChopDown()
+	{
+		return true;
+	}
+
 	String LAST_VERSION = "lastVersion";
 
 	@ConfigItem(
