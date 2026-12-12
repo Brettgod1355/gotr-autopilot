@@ -123,6 +123,8 @@ public class Planner
 	private static final int SOLO_GUARDIAN_AWAY_SECONDS = 2;
 	/** Solo: handing in the stones on the way to an altar, which lets nobody in with them. */
 	private static final int SOLO_HAND_IN_SECONDS = 4;
+	/** Solo: the least to spare on the way to an overcharged altar with empty hands. */
+	private static final int SOLO_DASH_SECONDS = 2;
 	/** Solo: how close the next altars must be to wait for them with a strong cell in hand. */
 	private static final int STRONG_CELL_WAIT_SECONDS = 8;
 	/** Solo: time before the first altars in which a cell kept through the opening is placed. */
@@ -641,7 +643,8 @@ public class Planner
 			AltarChoice altar = after.getStep() == Step.GO_TO_ALTAR ? AltarChooser.choose(s, c) : null;
 			int left = s.getAltarSecondsRemaining();
 			if (altar == null || altar.getAltar() != after.getAltar()
-				|| (!altar.isViaTalisman() && left >= 0 && left <= altarWalkSeconds(s, altar) + SOLO_HAND_IN_SECONDS))
+				|| (!altar.isViaTalisman() && left >= 0 && left <= altarWalkSeconds(s, altar)
+					+ (altar.getAltar().getCellTier() == CellTier.OVERCHARGED ? SOLO_DASH_SECONDS + 1 : SOLO_HAND_IN_SECONDS)))
 			{
 				// Nor is one named that is closed by then.
 				return powerUp("");
@@ -1112,8 +1115,11 @@ public class Planner
 			return choice;
 		}
 		// A trip under way goes on for as long as the altar is open. From the huge remains the walk is not known.
-		int handIn = s.hasStones() && s.getLastStep() != Step.POWER_UP ? SOLO_HAND_IN_SECONDS : 0;
-		return choice.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, choice) + 3 + handIn
+		// An overcharged cell is worth a run that may come a moment too late; the Great Guardian stands on the way there.
+		boolean handsIn = s.hasStones() && s.getLastStep() != Step.POWER_UP;
+		int spare = choice.getAltar().getCellTier() == CellTier.OVERCHARGED ? SOLO_DASH_SECONDS + (handsIn ? 1 : 0)
+			: 3 + (handsIn ? SOLO_HAND_IN_SECONDS : 0);
+		return choice.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, choice) + spare
 			|| s.getLastStep() == Step.GO_TO_ALTAR || s.getLocation() == Location.HUGE_REMAINS ? choice : null;
 	}
 

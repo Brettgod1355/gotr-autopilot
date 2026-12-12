@@ -647,6 +647,22 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void anOverchargedAltarIsRunForWithLittleToSpare()
+	{
+		// Recorded, 8:28: fire open for 10 s more and 6 s away, the stones to be handed in on the way, and "Deposit your runes", then 27 s
+		// of crafting. The barrier at 24% fell a minute later.
+		Snapshot s = recorded(63).fragments(129).essence(0).freeSlots(20).catalyticStones(40).unchargedCells(4).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
+			.guardiansActive(2).guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.STRONG)).guardianHealth(40).barriers(centre(CellTier.STRONG, 24)).runecraftLevel(59)
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.MIND).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 20, Altar.MIND, 4)).altarSecondsRemaining(10).build();
+		assertEquals("Power up, then run to the fire altar", planner.plan(s, SOLO).getHeadline());
+		assertEquals(Altar.FIRE, planner.plan(s.toBuilder().catalyticStones(0).altarSecondsRemaining(9).build(), SOLO).getAltar());
+		// Not past hope, and not so for a lesser cell.
+		assertNotEquals("Power up, then run to the fire altar", planner.plan(s.toBuilder().altarSecondsRemaining(8).build(), SOLO).getHeadline());
+		Snapshot earth = s.toBuilder().activeElemental(Altar.EARTH).guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 20, Altar.MIND, 4)).build();
+		assertNotEquals("Power up, then run to the earth altar", planner.plan(earth, SOLO).getHeadline());
+	}
+
+	@Test
 	public void aStrongAltarIsNotPassedUpWithTheDefenceWornDown()
 	{
 		// Recorded, 5:38: 20 s beside the open law altar, a full load in hand, with the barrier and a guardian both at 40%. Only fire
@@ -816,9 +832,9 @@ public class SoloPlanTest
 		assertEquals("Power up now, then go to the fire altar", now.getHeadline());
 		assertTrue(now.getKeep().isEmpty());
 		// Not for an altar that closes before they are handed in.
-		Snapshot late = s.toBuilder().essence(0).freeSlots(20).fragments(50).altarSecondsRemaining(15).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 30)).build();
+		Snapshot late = s.toBuilder().essence(0).freeSlots(20).fragments(50).altarSecondsRemaining(12).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 30)).build();
 		assertNotEquals(Step.POWER_UP, planner.plan(late, SOLO).getStep());
-		assertEquals(Step.POWER_UP, planner.plan(late.toBuilder().altarSecondsRemaining(18).build(), SOLO).getStep());
+		assertEquals(Step.POWER_UP, planner.plan(late.toBuilder().altarSecondsRemaining(13).build(), SOLO).getStep());
 		assertEquals(Step.POWER_UP, planner.plan(late.toBuilder().lastStep(Step.POWER_UP).build(), SOLO).getStep());
 		// Without an altar worth the trip they are kept, and marked so whatever the step.
 		Snapshot none = s.toBuilder().essence(0).freeSlots(20).fragments(50).activeElemental(null).activeCatalytic(null).build();
