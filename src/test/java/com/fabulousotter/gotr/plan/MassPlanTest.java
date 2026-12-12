@@ -285,9 +285,9 @@ public class MassPlanTest
 		Instruction craft = planner.plan(s, MASS);
 		assertEquals(Step.CRAFT_ESSENCE, craft.getStep());
 		assertEquals("Portal in ~38s", craft.getDetail());
-		// 14 s for the trip, and ten to spare.
-		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(26).build(), MASS).getStep());
-		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(24).build(), MASS).getStep());
+		// 14 s for the trip, and three to spare.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(19).build(), MASS).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(17).build(), MASS).getStep());
 		// On the way there it is not turned back for a few more.
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(19).lastStep(Step.GO_TO_ALTAR).build(), MASS).getStep());
 	}
