@@ -25,10 +25,13 @@
 package com.fabulousotter.gotr;
 
 import com.fabulousotter.gotr.model.Altar;
+import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.state.Location;
 import com.google.common.collect.ImmutableSet;
+import java.util.Arrays;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
@@ -36,25 +39,31 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
+import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.eventbus.Subscribe;
 
 /**
- * Keeps two clicks from being made by mistake, each behind a setting that starts off. Neither
- * adds an option or saves a click.
+ * Keeps three clicks from being made by mistake, each behind a setting. None adds an option or
+ * saves a click.
  */
 class MenuGuard
 {
 	private static final String POWER_UP = "Power-up";
 	private static final String CRAFT_RUNE = "Craft-rune";
+	private static final String ASSEMBLE = "Assemble";
+	private static final Set<Integer> PILES = ImmutableSet.of(ObjectID.GOTR_GUARDIAN_SPAWN_EAST, ObjectID.GOTR_GUARDIAN_SPAWN_WEST);
 	private static final Set<Integer> STONES = ImmutableSet.of(
 		ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL,
 		ItemID.GOTR_GUARDIAN_STONE_CATALYTIC,
 		ItemID.GOTR_GUARDIAN_STONE_POLYELEMENTAL,
 		ItemID.GOTR_GUARDIAN_STONE_POLYCATALYTIC
 	);
+
+	private static final Set<Integer> CHARGED_CELLS = Arrays.stream(CellTier.values()).map(CellTier::getCellItemId).collect(Collectors.toSet());
 
 	private final Client client;
 	private final GotrAutopilotPlugin plugin;
@@ -75,7 +84,7 @@ class MenuGuard
 		if (POWER_UP.equals(entry.getOption()))
 		{
 			NPC npc = entry.getNpc();
-			if (config.hidePowerUp() && npc != null && npc.getId() == NpcID.GOTR_GREAT_GUARDIAN && !carryingStones())
+			if (config.hidePowerUp() && npc != null && npc.getId() == NpcID.GOTR_GREAT_GUARDIAN && !carrying(STONES))
 			{
 				client.getMenu().removeMenuEntry(entry);
 			}
@@ -87,8 +96,22 @@ class MenuGuard
 		}
 	}
 
+	/**
+	 * Running to the workbench with the camera still turning, the essence pile slides under the mouse, and one click
+	 * more sends the player there. It does nothing without a charged cell, so that click is dropped and the run goes on.
+	 */
+	@Subscribe
+	public void onMenuOptionClicked(MenuOptionClicked event)
+	{
+		if (config.ignoreEssencePile() && ASSEMBLE.equals(event.getMenuOption()) && PILES.contains(event.getId())
+			&& client.getItemContainer(InventoryID.INV) != null && !carrying(CHARGED_CELLS))
+		{
+			event.consume();
+		}
+	}
+
 	// Read from the inventory, as the plan is up to a tick behind.
-	private boolean carryingStones()
+	private boolean carrying(Set<Integer> items)
 	{
 		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
 		if (inventory == null)
@@ -97,7 +120,7 @@ class MenuGuard
 		}
 		for (Item item : inventory.getItems())
 		{
-			if (STONES.contains(item.getId()))
+			if (items.contains(item.getId()))
 			{
 				return true;
 			}

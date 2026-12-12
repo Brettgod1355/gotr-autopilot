@@ -13,7 +13,8 @@ There are three strategies: Mass (the default), General / team and Solo.
 
 - Despite the name it never clicks, types or moves the mouse, and it sends nothing anywhere.
 - Menu entries are only taken away to prevent a mis-click (`MenuGuard`): Power-up while no guardian stones are carried,
-  and, off by default, left-click Craft-rune when combination runes are meant. None is added or reordered to save a click.
+  and, off by default, left-click Craft-rune when combination runes are meant. A click on an essence pile is dropped while
+  no charged cell is carried, as it does nothing then. None is added or reordered to save a click.
 
 ## Where bugs have been
 

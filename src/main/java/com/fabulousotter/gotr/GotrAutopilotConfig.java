@@ -699,12 +699,26 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "ignoreEssencePile",
+		name = "Ignore essence pile without a cell",
+		description = "Drop clicks on the essence piles while you carry no charged<br>"
+			+ "cell. They do nothing then but stop you on the way to the<br>"
+			+ "workbench",
+		section = displaySection,
+		position = 17
+	)
+	default boolean ignoreEssencePile()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "updateMessage",
 		name = "Say when updated",
 		description = "One line in chat the first time you log in after an<br>"
 			+ "update, saying what is new",
 		section = displaySection,
-		position = 17
+		position = 18
 	)
 	default boolean updateMessage()
 	{

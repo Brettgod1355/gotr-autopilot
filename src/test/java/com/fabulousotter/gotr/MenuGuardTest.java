@@ -1,6 +1,7 @@
 package com.fabulousotter.gotr;
 
 import com.fabulousotter.gotr.model.Altar;
+import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Planner;
 import com.fabulousotter.gotr.plan.PlannerSettings;
@@ -15,14 +16,19 @@ import net.runelite.api.Menu;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.events.MenuEntryAdded;
+import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
+import net.runelite.api.gameval.ObjectID;
 import org.junit.Before;
 import org.junit.Test;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -98,6 +104,36 @@ public class MenuGuardTest
 		when(config.hidePowerUp()).thenReturn(false);
 		add("Power-up", NpcID.GOTR_GREAT_GUARDIAN, 0);
 		verify(menu, never()).removeMenuEntry(any());
+	}
+
+	private boolean dropped(String option, int id)
+	{
+		MenuOptionClicked click = mock(MenuOptionClicked.class);
+		when(click.getMenuOption()).thenReturn(option);
+		when(click.getId()).thenReturn(id);
+		guard.onMenuOptionClicked(click);
+		return mockingDetails(click).getInvocations().stream().anyMatch(i -> i.getMethod().getName().equals("consume"));
+	}
+
+	@Test
+	public void theEssencePileIsIgnoredOnlyWithoutAChargedCell()
+	{
+		// Recorded: the workbench clicked three times on the run, then the pile that had slid under the mouse.
+		when(config.ignoreEssencePile()).thenReturn(true);
+		assertFalse("the inventory is not known yet", dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
+		carry(ItemID.CHISEL, ItemID.GOTR_CELL_UNCHARGED);
+		assertTrue(dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
+		assertTrue(dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_WEST));
+		assertFalse(dropped("Work-at", ObjectID.GOTR_WORKBENCH));
+		assertFalse(dropped("Examine", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
+		for (CellTier tier : CellTier.values())
+		{
+			carry(ItemID.CHISEL, tier.getCellItemId());
+			assertFalse(tier.name(), dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
+		}
+		carry(ItemID.CHISEL);
+		when(config.ignoreEssencePile()).thenReturn(false);
+		assertFalse(dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
 	}
 
 	@Test
