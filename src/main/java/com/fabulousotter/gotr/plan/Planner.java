@@ -164,6 +164,8 @@ public class Planner
 	private static final int OPENING_LOAD = 24;
 	/** Back from an altar this long before the portal opens. It stays open for some 26 s more, so a slip on the way is no loss. */
 	private static final int BACK_FOR_PORTAL_SECONDS = 3;
+	/** A small load goes to an altar only if the player is in there this long before the portal opens. */
+	private static final int INSIDE_BEFORE_PORTAL_SECONDS = 2;
 	/** Joined late, with fragments short, back this long after it opens: enough of its 26 s is left to mine in there. */
 	private static final int LATE_BACK_SECONDS = 8;
 	// Climbing the rubble counts as a few steps of the path, but takes some three seconds more: 11 s from the first
@@ -1724,7 +1726,7 @@ public class Planner
 				}
 				// Too few for a trip, or no altar to be reached before the portal opens: then the portal comes first.
 				int toAltar = walkSeconds(s, choice.getAltar());
-				boolean portalFirst = essence < MIN_TRIP_ESSENCE || (!going && s.getSecondsToNextPortal() < toAltar && room >= c.getPortalMinCapacity());
+				boolean portalFirst = essence < MIN_TRIP_ESSENCE || (!going && s.getSecondsToNextPortal() < toAltar + INSIDE_BEFORE_PORTAL_SECONDS && room >= c.getPortalMinCapacity());
 				if (missesPortal && !missesClose && !portalFirst)
 				{
 					// The whole load does not fit before the portal, but part of it may: crafting goes on until
@@ -1743,7 +1745,7 @@ public class Planner
 					int affordable = (int) Math.floor(Math.max(0, eta - walkSeconds(s, Target.WORKBENCH, 10) - 3) / 0.6 * s.getCraftPerTick());
 					// With enough for a trip by then, there is one before the portal.
 					int few = MIN_TRIP_ESSENCE - essence;
-					if (few > 0 && few <= craftable && craftOnlySeconds(s, few) + walkSeconds(s, Target.WORKBENCH, 10) + toAltar + 1 <= eta)
+					if (few > 0 && few <= craftable && craftOnlySeconds(s, few) + walkSeconds(s, Target.WORKBENCH, 10) + toAltar + INSIDE_BEFORE_PORTAL_SECONDS + 2 <= eta)
 					{
 						return craftSome(s, c, few, thenGo(s, choice, few), "Before the portal in ~" + eta + "s");
 					}
