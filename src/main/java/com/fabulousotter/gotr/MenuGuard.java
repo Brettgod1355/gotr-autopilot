@@ -29,6 +29,7 @@ import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.state.Location;
 import com.google.common.collect.ImmutableSet;
+import com.google.common.collect.Sets;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -36,6 +37,7 @@ import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.events.MenuEntryAdded;
@@ -56,13 +58,22 @@ class MenuGuard
 	private static final String CRAFT_RUNE = "Craft-rune";
 	private static final String ASSEMBLE = "Assemble";
 	private static final String CHOP_DOWN = "Chop down";
-	private static final String ENTER = "Enter";
 	private static final Set<Integer> PILES = ImmutableSet.of(ObjectID.GOTR_GUARDIAN_SPAWN_EAST, ObjectID.GOTR_GUARDIAN_SPAWN_WEST);
 	private static final Set<Integer> STONES = ImmutableSet.of(
 		ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL,
 		ItemID.GOTR_GUARDIAN_STONE_CATALYTIC,
 		ItemID.GOTR_GUARDIAN_STONE_POLYELEMENTAL,
 		ItemID.GOTR_GUARDIAN_STONE_POLYCATALYTIC
+	);
+
+	private static final Set<MenuAction> OBJECT_OPTIONS = Sets.immutableEnumSet(
+		MenuAction.GAME_OBJECT_FIRST_OPTION,
+		MenuAction.GAME_OBJECT_SECOND_OPTION,
+		MenuAction.GAME_OBJECT_THIRD_OPTION,
+		MenuAction.GAME_OBJECT_FOURTH_OPTION,
+		MenuAction.GAME_OBJECT_FIFTH_OPTION,
+		MenuAction.WIDGET_TARGET_ON_GAME_OBJECT,
+		MenuAction.EXAMINE_OBJECT
 	);
 
 	private static final Set<Integer> CHARGED_CELLS = Arrays.stream(CellTier.values()).map(CellTier::getCellItemId).collect(Collectors.toSet());
@@ -85,6 +96,12 @@ class MenuGuard
 	public void onMenuEntryAdded(MenuEntryAdded event)
 	{
 		MenuEntry entry = event.getMenuEntry();
+		// All of them: without Enter, Toggle-talisman takes the left click.
+		if (OBJECT_OPTIONS.contains(entry.getType()) && altarHider.hides(entry.getIdentifier()))
+		{
+			client.getMenu().removeMenuEntry(entry);
+			return;
+		}
 		if (POWER_UP.equals(entry.getOption()))
 		{
 			NPC npc = entry.getNpc();
@@ -97,10 +114,6 @@ class MenuGuard
 		{
 			// The option stays in the right-click menu; a left click walks instead.
 			entry.setDeprioritized(true);
-		}
-		else if (ENTER.equals(entry.getOption()) && altarHider.hides(entry.getIdentifier()))
-		{
-			client.getMenu().removeMenuEntry(entry);
 		}
 		else if (CHOP_DOWN.equals(entry.getOption()) && config.hideFireTrees() && TreeHider.inFireAltar(plugin.getSnapshot()))
 		{

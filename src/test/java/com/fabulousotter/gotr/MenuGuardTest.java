@@ -16,6 +16,7 @@ import net.runelite.api.GameObject;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Menu;
+import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.events.MenuEntryAdded;
@@ -67,7 +68,13 @@ public class MenuGuardTest
 
 	private MenuEntry add(String option, int npcId, int identifier)
 	{
+		return add(option, npcId, identifier, npcId >= 0 ? MenuAction.NPC_FIRST_OPTION : MenuAction.GAME_OBJECT_FIRST_OPTION);
+	}
+
+	private MenuEntry add(String option, int npcId, int identifier, MenuAction type)
+	{
 		MenuEntry entry = mock(MenuEntry.class);
+		when(entry.getType()).thenReturn(type);
 		when(entry.getOption()).thenReturn(option);
 		when(entry.getIdentifier()).thenReturn(identifier);
 		if (npcId >= 0)
@@ -124,10 +131,16 @@ public class MenuGuardTest
 			add("Enter", -1, open);
 			assertFalse(hider.hides(open));
 		}
-		add("Examine", -1, ObjectID.GOTR_PORTAL_WATER);
+		// The same number is something else on a widget or an NPC.
+		add("Wield", -1, ObjectID.GOTR_PORTAL_WATER, MenuAction.CC_OP);
 		verify(menu, never()).removeMenuEntry(any());
-		MenuEntry closed = add("Enter", -1, ObjectID.GOTR_PORTAL_WATER);
-		verify(menu).removeMenuEntry(closed);
+		MenuEntry enter = add("Enter", -1, ObjectID.GOTR_PORTAL_WATER);
+		verify(menu).removeMenuEntry(enter);
+		// Found in game: with Enter gone, this was the left click.
+		MenuEntry toggle = add("Toggle-talisman", -1, ObjectID.GOTR_PORTAL_WATER, MenuAction.GAME_OBJECT_SECOND_OPTION);
+		verify(menu).removeMenuEntry(toggle);
+		MenuEntry examine = add("Examine", -1, ObjectID.GOTR_PORTAL_WATER, MenuAction.EXAMINE_OBJECT);
+		verify(menu).removeMenuEntry(examine);
 		// Drawn by the frame it goes; as part of the uploaded scene it stays, or it would not come back.
 		GameObject guardian = mock(GameObject.class);
 		when(guardian.getId()).thenReturn(ObjectID.GOTR_PORTAL_WATER);
