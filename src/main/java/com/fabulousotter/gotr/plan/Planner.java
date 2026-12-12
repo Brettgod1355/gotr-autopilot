@@ -128,6 +128,7 @@ public class Planner
 	private static final int SOLO_OPENING_FRAGMENTS = 120;
 	/** A whole altar rotation: Mass skips an altar of the type over the balance when nothing of the other is usable. */
 	private static final int BALANCE_WAIT_SECONDS = 20;
+	private static final int SKIP_SPARE_SECONDS = 10;
 	/** The first altars open two minutes into a game. */
 	private static final int FIRST_ALTARS_SECONDS = 120;
 	private static final int SOLO_GET_READY_SECONDS = 10;
@@ -170,6 +171,8 @@ public class Planner
 	/** From fully charged to the rift closing, and what crafting in an altar and handing in takes. */
 	public static final int FULL_TO_CLOSE_SECONDS = (int) Math.round(Snapshot.FULL_TO_CLOSE_TICKS * 0.6);
 	private static final int CRAFT_AND_HAND_IN_SECONDS = 9;
+	/** From the huge remains out to an altar and the stones handed in: 23 s in a recorded game. */
+	private static final int LAST_LOAD_SECONDS = 28;
 	/** About how long a portal leaves for mining in the huge remains, after the walk in and the pouches. */
 	private static final int PORTAL_MINING_TICKS = 32;
 	/** The workbench never moves. */
@@ -1558,7 +1561,8 @@ public class Planner
 		// Mass: the only usable altar is the type already over the balance, the points of which buy nothing without the
 		// other. The next pair, at most 20 s away, often brings one of the other type: meanwhile the rest of the plan goes on.
 		if (c.getStrategy() == Strategy.MASS && choice != null && rot >= 0 && rot <= BALANCE_WAIT_SECONDS && s.getLastStep() != Step.GO_TO_ALTAR
-			&& !choice.isViaTalisman() && AltarChooser.overSupplied(choice, s, c, s.essenceTotal()) && !AltarChooser.otherUsable(choice, s))
+			&& !choice.isViaTalisman() && AltarChooser.overSupplied(choice, s, c, s.essenceTotal()) && !AltarChooser.otherUsable(choice, s)
+			&& worthSkipping(s, c, choice, rot))
 		{
 			Instruction without = massPlan(s, c, true);
 			String skip = "Skip " + choice.getAltar().getLabel().toLowerCase();
@@ -1570,6 +1574,25 @@ public class Planner
 			return without.getDetail().isEmpty() ? without.toBuilder().detail(skip + ": " + why.toLowerCase()).build() : without;
 		}
 		return massPlan(s, c, false);
+	}
+
+	/**
+	 * Not an overcharged altar, whose cell is worth a trip by itself; not with a full load that would still be in hand
+	 * when the next portal opens; and not when the game may end before the next pair's load is handed in.
+	 */
+	private static boolean worthSkipping(Snapshot s, PlannerSettings c, AltarChoice choice, int rot)
+	{
+		if (choice.getAltar().getCellTier() == CellTier.OVERCHARGED)
+		{
+			return false;
+		}
+		int later = rot + (int) Math.round(AltarChooser.tripSeconds(s, choice.getAltar())) + SKIP_SPARE_SECONDS;
+		int eta = s.getSecondsToNextPortal();
+		if (s.capacity() < c.getPortalMinCapacity() && (s.isPortalOpen() || (eta >= 0 && eta <= later)))
+		{
+			return false;
+		}
+		return s.getSecondsToClose() < 0 || s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS > later;
 	}
 
 	private Instruction massPlan(Snapshot s, PlannerSettings c, boolean skipAltar)
@@ -2124,7 +2147,11 @@ public class Planner
 			return Instruction.builder().step(Step.LEAVE_HUGE_REMAINS).headline("Leave and hand in your stones")
 				.detail("The rifts are still open").target(Target.PORTAL).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
 		}
-		boolean stay = betweenRounds || graceTime(s, c);
+		// Inside, what counts is whether a load can still be taken out, crafted and handed in, not when the portal closes.
+		int toClose = s.getSecondsToClose() < 0 ? -1 : s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
+		boolean tripLeft = c.getStrategy() == Strategy.MASS && !betweenRounds && s.essenceTotal() >= MIN_TRIP_ESSENCE && !s.energyCapped()
+			&& toClose >= LAST_LOAD_SECONDS - (s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? 5 : 0);
+		boolean stay = betweenRounds || (graceTime(s, c) && !tripLeft);
 		Instruction done = stay
 			? Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait inside for the next game")
 				.detail("").urgency(Urgency.INFO).build()
