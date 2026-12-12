@@ -1399,4 +1399,16 @@ public class SoloPlanTest
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 65))).build(), SOLO).getStep());
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().altarSecondsRemaining(9).build(), SOLO).getStep());
 	}
+
+	@Test
+	public void aPortalIsLeftAloneWithoutAStrongGuardianAndAHalfStrongBarrier()
+	{
+		// Recorded, 5:10: in with a medium and a weak guardian and the strong barrier at 46%, out 30 s later with it at 16%, and lost.
+		Snapshot s = game().secondsSinceStart(310).portalOpen(true).portalSecondsRemaining(17).power(18).fragments(136).freeSlots(22)
+			.activeElemental(Altar.WATER).activeCatalytic(Altar.BODY).altarSecondsRemaining(8)
+			.barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 46))).guardianTiers(ImmutableList.of(CellTier.MEDIUM, CellTier.WEAK)).guardianHealth(93).build();
+		assertNotEquals(Step.ENTER_PORTAL, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 60))).build(), SOLO).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.WEAK)).build(), SOLO).getStep());
+	}
 }

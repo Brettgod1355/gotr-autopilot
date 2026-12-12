@@ -103,6 +103,8 @@ public class Planner
 	private static final int SOLO_BARRIER_DANGER_PERCENT = 30;
 	/** Solo: the health points a barrier needs to be left for a portal, to take more power, and not to be raised before a second guardian is made. */
 	private static final int SOLO_BARRIER_PORTAL_POINTS = 80;
+	/** The same, for a portal, without a strong guardian to keep the creatures off it. */
+	private static final int SOLO_BARRIER_ALONE_POINTS = 110;
 	/** The same with two overcharged guardians at this health or better, before the rift burns. */
 	private static final int SOLO_BARRIER_GUARDED_POINTS = 40;
 	private static final int SOLO_GUARDED_PERCENT = 50;
@@ -934,7 +936,8 @@ public class Planner
 			// meanwhile, and for an overcharged cell until the game is nearly won.
 			// Nearly won, the game may end before the barrier does.
 			int enough = s.powerPercent() >= SOLO_NEARLY_WON_PERCENT ? SOLO_BARRIER_FRAIL_POINTS
-				: soloGuarded(s, c) ? SOLO_BARRIER_GUARDED_POINTS : SOLO_BARRIER_PORTAL_POINTS;
+				: soloGuarded(s, c) ? SOLO_BARRIER_GUARDED_POINTS
+				: guardiansOf(s, CellTier.STRONG) == 0 ? SOLO_BARRIER_ALONE_POINTS : SOLO_BARRIER_PORTAL_POINTS;
 			if (soloBarrierPoints(s, c) < enough)
 			{
 				return true;
