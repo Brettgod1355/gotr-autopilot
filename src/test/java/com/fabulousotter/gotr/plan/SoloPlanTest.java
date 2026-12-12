@@ -42,6 +42,13 @@ public class SoloPlanTest
 			.unchargedCells(5);
 	}
 
+	// Whether the defence is too weak for the stones in hand. If not, they are handed in, at once or on the way to the altar.
+	private boolean held(Snapshot s)
+	{
+		Instruction next = planner.plan(s, SOLO);
+		return next.getStep() != Step.POWER_UP && !next.getDetail().contains("Hand in your stones later");
+	}
+
 	private static Snapshot.SnapshotBuilder loaded()
 	{
 		return game().essence(24).freeSlots(0).activeElemental(Altar.FIRE).activeCatalytic(Altar.MIND);
@@ -136,8 +143,8 @@ public class SoloPlanTest
 		Snapshot s = ready(55).fragments(99).elementalStones(30).freeSlots(20).guardianHealth(10).unchargedCells(3).chargedCell(CellTier.OVERCHARGED)
 			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).barriers(centre(CellTier.STRONG, 46))
 			.secondsSinceStart(444).activeElemental(Altar.WATER).activeCatalytic(Altar.COSMIC).altarSecondsRemaining(13).build();
-		assertNotEquals(Step.POWER_UP, planner.plan(s, SOLO).getStep());
-		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().guardianHealth(80).build(), SOLO).getStep());
+		assertTrue(held(s));
+		assertFalse(held(s.toBuilder().guardianHealth(80).build()));
 	}
 
 	@Test
@@ -483,8 +490,9 @@ public class SoloPlanTest
 		assertTrue(craft.getKeep().isEmpty());
 		Snapshot loaded = s.toBuilder().essence(22).freeSlots(0).activeElemental(Altar.FIRE).altarSecondsRemaining(18).lastStep(Step.CRAFT_ESSENCE).build();
 		assertEquals(Step.POWER_UP, planner.plan(loaded, SOLO).getStep());
-		// Beside the Great Guardian, on the way there, and with the stones that win, at once.
-		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().travelTicks(ImmutableMap.of(Target.GREAT_GUARDIAN, 2)).build(), SOLO).getStep());
+		// Recorded, 4:26: also beside the Great Guardian, with a cell just placed. It only brought the creatures 25 s sooner.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().travelTicks(ImmutableMap.of(Target.GREAT_GUARDIAN, 2)).lastStep(Step.CELL_BARRIER_UPGRADE).build(), SOLO).getStep());
+		// On the way there, and with the stones that win, at once.
 		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().lastStep(Step.POWER_UP).build(), SOLO).getStep());
 		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().power(240).build(), SOLO).getStep());
 		assertEquals(Step.POWER_UP, planner.plan(s, MASS).getStep());
@@ -821,7 +829,7 @@ public class SoloPlanTest
 			.barriers(centre(CellTier.MEDIUM, 50)).build();
 		Instruction held = planner.plan(s, SOLO);
 		assertEquals("Keep your stones, do not power up yet", held.getHeadline());
-		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.WEAK)).build(), SOLO).getStep());
+		assertFalse(held(s.toBuilder().guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.WEAK)).build()));
 	}
 
 	@Test
@@ -838,8 +846,8 @@ public class SoloPlanTest
 	{
 		Snapshot s = recorded(45).fragments(150).elementalStones(32).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED))
 			.barriers(centre(CellTier.OVERCHARGED, 70)).build();
-		assertEquals(Step.POWER_UP, planner.plan(s, SOLO).getStep());
-		assertNotEquals(Step.POWER_UP, planner.plan(s.toBuilder().fragments(20).build(), SOLO).getStep());
+		assertFalse(held(s));
+		assertTrue(held(s.toBuilder().fragments(20).build()));
 	}
 
 	@Test
@@ -879,12 +887,12 @@ public class SoloPlanTest
 		Instruction held = planner.plan(s, SOLO);
 		assertNotEquals(Step.POWER_UP, held.getStep());
 		assertTrue(held.getDetail().contains("too weak for it"));
-		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().elementalStones(5).guardianTiers(ImmutableList.of(CellTier.STRONG)).build(), SOLO).getStep());
+		assertFalse(held(s.toBuilder().elementalStones(5).guardianTiers(ImmutableList.of(CellTier.STRONG)).build()));
 		Snapshot firm = s.toBuilder().elementalStones(25).guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.STRONG)).build();
-		assertEquals(Step.POWER_UP, planner.plan(firm, SOLO).getStep());
-		assertEquals(Step.POWER_UP, planner.plan(firm.toBuilder().guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).build(), SOLO).getStep());
+		assertFalse(held(firm));
+		assertFalse(held(firm.toBuilder().guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).build()));
 		// Two strong guardians fell within a minute at 46% and 57% of a recorded game.
-		assertNotEquals(Step.POWER_UP, planner.plan(firm.toBuilder().power(33).build(), SOLO).getStep());
+		assertTrue(held(firm.toBuilder().power(33).build()));
 		assertEquals(Step.POWER_UP, planner.plan(s, MASS).getStep());
 	}
 
@@ -893,15 +901,15 @@ public class SoloPlanTest
 	{
 		Snapshot s = game().power(50).elementalStones(20).fragments(50).freeSlots(20)
 			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).barriers(centre(CellTier.MEDIUM, -1)).build();
-		assertNotEquals(Step.POWER_UP, planner.plan(s, SOLO).getStep());
-		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().barriers(centre(CellTier.STRONG, -1)).build(), SOLO).getStep());
+		assertTrue(held(s));
+		assertFalse(held(s.toBuilder().barriers(centre(CellTier.STRONG, -1)).build()));
 		Snapshot one = s.toBuilder().guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).build();
-		assertNotEquals(Step.POWER_UP, planner.plan(one.toBuilder().barriers(centre(CellTier.STRONG, -1)).build(), SOLO).getStep());
-		assertEquals(Step.POWER_UP, planner.plan(one.toBuilder().barriers(centre(CellTier.OVERCHARGED, -1)).build(), SOLO).getStep());
+		assertTrue(held(one.toBuilder().barriers(centre(CellTier.STRONG, -1)).build()));
+		assertFalse(held(one.toBuilder().barriers(centre(CellTier.OVERCHARGED, -1)).build()));
 		// A raise in hand is placed after the explosion, so the stones go first.
-		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().chargedCell(CellTier.STRONG).build(), SOLO).getStep());
-		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().power(61).build(), SOLO).getStep());
-		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().elementalStones(50).build(), SOLO).getStep());
+		assertFalse(held(s.toBuilder().chargedCell(CellTier.STRONG).build()));
+		assertFalse(held(s.toBuilder().power(61).build()));
+		assertFalse(held(s.toBuilder().elementalStones(50).build()));
 	}
 
 	@Test
