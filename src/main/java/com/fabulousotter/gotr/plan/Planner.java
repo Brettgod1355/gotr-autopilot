@@ -388,12 +388,12 @@ public class Planner
 		boolean cellReachable = t < 0 || t >= 15 || walkSeconds(s, Target.WEAK_CELL_TABLE, 0) <= t || soloSetupLeft(s, c);
 		// While the game goes on a cell still gives its energy.
 		boolean roundOn = s.getPhase() == GamePhase.ACTIVE;
-		if ((c.buildsBeforeGame() || (roundOn && c.isTakeWeakCell())) && !positioning && s.getChargedCell() == null && s.isWeakCellTablePresent() && cellReachable)
+		if ((c.buildsBeforeGame() || roundOn) && !positioning && s.getChargedCell() == null && s.isWeakCellTablePresent() && cellReachable)
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_WEAK_CELL).headline("Collect a weak cell")
 				.detail(when).target(Target.WEAK_CELL_TABLE).build();
 		}
-		if (!positioning && s.getChargedCell() != null && (c.getStrategy() != Strategy.MASS || c.buildsBeforeGame() || roundOn))
+		if (!positioning && s.getChargedCell() != null && (c.buildsBeforeGame() || roundOn))
 		{
 			Instruction spend = spendCellBeforeGame(s, c, when);
 			if (spend != null)
@@ -803,7 +803,7 @@ public class Planner
 	// Solo: the centre barrier, the first guardian or the weak barrier on the far right is still to be made.
 	private static boolean soloSetupLeft(Snapshot s, PlannerSettings c)
 	{
-		return c.getStrategy() == Strategy.SOLO && c.isTakeWeakCell()
+		return c.getStrategy() == Strategy.SOLO
 			&& (s.isWeakCellTablePresent() || s.getChargedCell() != null)
 			&& (soloTile(s) != null || (s.getGuardiansActive() == 0 && s.isChisel()) || weakRightTile(s, c, CellTier.WEAK) != null);
 	}

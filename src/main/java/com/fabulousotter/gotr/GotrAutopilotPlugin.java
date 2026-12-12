@@ -1030,7 +1030,6 @@ public class GotrAutopilotPlugin extends Plugin
 			.portalMinCapacity(config.portalMinCapacity())
 			.depositRunes(config.depositRunes())
 			.leaveAfterGame(config.leaveAfterGame().appliesTo(config.strategy()))
-			.takeWeakCell(config.takeWeakCell())
 			.massBuildsBefore(config.massBuildsBefore())
 			.mineAfterOpening(config.mineAfterOpening())
 			.build();

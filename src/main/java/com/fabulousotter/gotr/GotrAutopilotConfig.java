@@ -266,19 +266,6 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "takeWeakCell",
-		name = "Weak cells before the game",
-		description = "Before a game, pick up weak cells to build barriers or<br>"
-			+ "guardians with. Mass has its own setting for this",
-		section = strategySection,
-		position = 11
-	)
-	default boolean takeWeakCell()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "mineAfterOpening",
 		name = "Mine after the opening",
 		description = "Go back to the remains for more fragments once<br>"

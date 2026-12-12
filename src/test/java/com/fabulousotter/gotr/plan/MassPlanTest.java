@@ -244,10 +244,9 @@ public class MassPlanTest
 		{
 			assertEquals(Step.PRE_POSITION, planner.plan(s, MASS).getStep());
 			assertTrue(planner.plan(s, build).getHeadline(), cellSteps.contains(planner.plan(s, build).getStep()));
-			// The others keep to their own setting.
+			// The other plans always do.
 			PlannerSettings general = MASS.toBuilder().strategy(Strategy.GENERAL).build();
 			assertTrue(cellSteps.contains(planner.plan(s, general).getStep()));
-			assertFalse(cellSteps.contains(planner.plan(between, general.toBuilder().takeWeakCell(false).build()).getStep()));
 		}
 		// Uncharged cells are still fetched.
 		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(between.toBuilder().unchargedCells(0).build(), MASS).getStep());

@@ -79,15 +79,13 @@ public class PlannerSettings
 	// On for players who go after a game instead of getting ready for the next one.
 	@Builder.Default
 	boolean leaveAfterGame = false;
-	@Builder.Default
-	boolean takeWeakCell = true;
 	// Mass: what is built between games gives no energy, and on a busy world the others see to it.
 	@Builder.Default
 	boolean massBuildsBefore = false;
 
 	public boolean buildsBeforeGame()
 	{
-		return strategy == Strategy.MASS ? massBuildsBefore : takeWeakCell;
+		return strategy != Strategy.MASS || massBuildsBefore;
 	}
 
 	// Off: once the opening run is done, fragments come only from what is left and the portals.
