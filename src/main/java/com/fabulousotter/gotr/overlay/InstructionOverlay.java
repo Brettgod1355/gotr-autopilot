@@ -171,8 +171,8 @@ public class InstructionOverlay extends OverlayPanel
 	}
 
 	/**
-	 * The timers on two small rows: the game clock and portal on the first, points and
-	 * the cell on the second, with the necklace on a third only while it is worn.
+	 * The timers in small rows: the game clock and portal on the first, the reward points on the
+	 * second, then the cell and the necklace only while there is one.
 	 */
 	private void compactTimers(Snapshot s)
 	{
@@ -186,10 +186,8 @@ public class InstructionOverlay extends OverlayPanel
 			{
 				sb.append(clock(s.getSecondsSinceStart()));
 			}
-			// The rift closes some 19 s after fully charged.
-			int close = s.getSecondsToClose() >= 0 ? s.getSecondsToClose() + Planner.FULL_TO_CLOSE_SECONDS : s.getSecondsToRiftClose();
-			// Early on, with little power gained yet, the estimate runs to hours: that is noise, not a time.
-			if (close >= 0 && close <= MAX_CLOSE_SHOWN_SECONDS)
+			int close = secondsToClose(s);
+			if (close >= 0)
 			{
 				sb.append(sb.length() > 0 ? "  " : "").append("closes ~").append(clock(close));
 			}
@@ -217,18 +215,31 @@ public class InstructionOverlay extends OverlayPanel
 		{
 			smallLine(left, right, rightColor);
 		}
-		left = s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0
-			? "E " + Math.max(0, s.getSavedElementalPoints()) + " / C " + Math.max(0, s.getSavedCatalyticPoints())
-			: null;
-		right = s.getChargedCell() != null ? s.getChargedCell().getLabel() + " cell" : null;
-		if (left != null || right != null)
+		if (s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0)
 		{
-			smallLine(left, right, null);
+			smallLine("Reward points", rewardPoints(s), null);
+		}
+		if (s.getChargedCell() != null)
+		{
+			smallLine("Cell", s.getChargedCell().getLabel(), null);
 		}
 		if (s.isBindingNecklaceWorn())
 		{
-			smallLine("necklace", s.getNecklaceCharges() + " charges", s.getNecklaceCharges() <= 2 ? HIGH : null);
+			smallLine("Necklace", s.getNecklaceCharges() + " charges", s.getNecklaceCharges() <= 2 ? HIGH : null);
 		}
+	}
+
+	private static String rewardPoints(Snapshot s)
+	{
+		return "E " + Math.max(0, s.getSavedElementalPoints()) + " / C " + Math.max(0, s.getSavedCatalyticPoints());
+	}
+
+	// The rift closes some 19 s after fully charged. Early on, with little power gained yet, the
+	// estimate runs to hours: that is noise, not a time, and -1.
+	private static int secondsToClose(Snapshot s)
+	{
+		int close = s.getSecondsToClose() >= 0 ? s.getSecondsToClose() + Planner.FULL_TO_CLOSE_SECONDS : s.getSecondsToRiftClose();
+		return close <= MAX_CLOSE_SHOWN_SECONDS ? close : -1;
 	}
 
 	private void smallLine(@Nullable String left, @Nullable String right, @Nullable Color rightColor)
@@ -271,9 +282,10 @@ public class InstructionOverlay extends OverlayPanel
 			{
 				line("Next portal", "~" + s.getSecondsToNextPortal() + "s");
 			}
-			if (s.getSecondsToClose() >= 0)
+			int close = secondsToClose(s);
+			if (close >= 0)
 			{
-				line("Rift closes", "~" + clock(s.getSecondsToClose()), s.getSecondsToClose() < 60 ? HIGH : null);
+				line("Rift closes", "~" + clock(close), close < 60 ? HIGH : null);
 			}
 		}
 		else if (s.getPhase() == GamePhase.COUNTDOWN && s.getSecondsToStart() >= 0)
@@ -286,7 +298,7 @@ public class InstructionOverlay extends OverlayPanel
 		}
 		if (s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0)
 		{
-			line("Points", "E " + Math.max(0, s.getSavedElementalPoints()) + " / C " + Math.max(0, s.getSavedCatalyticPoints()));
+			line("Reward points", rewardPoints(s));
 		}
 		if (s.getChargedCell() != null)
 		{

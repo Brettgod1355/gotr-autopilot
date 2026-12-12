@@ -171,7 +171,7 @@ public interface GotrAutopilotConfig extends Config
 
 	@ConfigItem(
 		keyName = "balanceWithSaved",
-		name = "Balance with banked points",
+		name = "Balance with reward points",
 		description = "Count reward points you already hold<br>"
 			+ "when choosing which type to craft",
 		section = strategySection,
@@ -571,7 +571,7 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "compactOverlay",
 		name = "Compact overlay",
 		description = "A narrower panel in the small font with the timers<br>"
-			+ "folded onto two lines, for fixed and small layouts",
+			+ "in fewer lines, for fixed and small layouts",
 		section = displaySection,
 		position = 7
 	)
