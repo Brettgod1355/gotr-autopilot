@@ -38,6 +38,8 @@ class AltarChooser
 {
 	/** Mass: within this much energy, one reward point, the two types count as even, and the better cell decides. */
 	private static final int EVEN_ENERGY = 100;
+	/** To see the advice, click, and step through the guardian. */
+	private static final int REACTION_SECONDS = 2;
 	/** Mass: what each energy a type would be ahead of the other weighs against it. The points buy only in pairs. */
 	private static final double BALANCE_WEIGHT = 0.2;
 	/** A portal stays open for some 26 s: this much after it opens nothing of it is lost yet. */
@@ -73,7 +75,7 @@ class AltarChooser
 			return true;
 		}
 		int walk = (int) Math.round(tiles / 2.0 * 0.6);
-		return s.getLastStep() == Step.GO_TO_ALTAR ? walk <= left + 2 : walk + 1 <= left;
+		return s.getLastStep() == Step.GO_TO_ALTAR ? walk <= left + 2 : walk + REACTION_SECONDS <= left;
 	}
 
 	@Nullable

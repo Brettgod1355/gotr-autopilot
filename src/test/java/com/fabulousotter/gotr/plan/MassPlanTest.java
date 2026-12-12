@@ -276,6 +276,18 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void noCraftingIsBegunSecondsBeforeThePortal()
+	{
+		// Recorded, 7:08, from the deposit pool: "Craft essence at the workbench" with the portal 4 s away, and still at 1 s.
+		Snapshot s = game().fragments(37).freeSlots(22).depositableRunes(0).secondsToClose(78).secondsToNextPortal(4).lastStep(Step.DEPOSIT_RUNES).lastTarget(Target.DEPOSIT_POOL)
+			.travelTicks(ImmutableMap.of(Target.WORKBENCH, 3, Target.GUARDIAN_REMAINS_ENTRANCE, 20)).build();
+		assertEquals(Step.WAIT_FOR_PORTAL, planner.plan(s, MASS).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(12).build(), MASS).getStep());
+		// Under way it goes on until the portal opens.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().lastStep(Step.CRAFT_ESSENCE).build(), MASS).getStep());
+	}
+
+	@Test
 	public void theLastEssenceOfALoadIsFinishedBeforeTheWalkToTheCentre()
 	{
 		// Recorded, 5:07: "Altars open in 5s, wait in the centre" with four essence left to craft, the open pair out of reach.

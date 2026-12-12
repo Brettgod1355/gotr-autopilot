@@ -49,6 +49,15 @@ public class ReachTest
 	}
 
 	@Test
+	public void theWalkToAnAltarLeavesTimeForTheClick()
+	{
+		// Recorded, 2:14: sent to an altar 6 s away that closed in 7, reached as it closed.
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(loaded(20, 7, null), settings(Strategy.MASS)).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(loaded(20, 8, null), settings(Strategy.MASS)).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(loaded(20, 5, Step.GO_TO_ALTAR), settings(Strategy.MASS)).getStep());
+	}
+
+	@Test
 	public void aPortalOutOfReachIsIgnored()
 	{
 		for (Strategy strategy : Strategy.values())
@@ -66,14 +75,14 @@ public class ReachTest
 		{
 			for (int start = 10; start <= 50; start++)
 			{
-				// The least time in which the trip is begun at all, then two tiles and 0.6 s a tick.
+				// The least time in which the trip is begun at all, a second more for an altar, then two tiles and 0.6 s a tick.
 				int seconds = (int) Math.round(start / 2.0 * 0.6) + 1;
 				Step toAltar = null;
 				Step toPortal = null;
 				for (int tick = 0; start - 2 * tick >= 0; tick++)
 				{
 					int left = (int) (seconds - tick * 0.6);
-					toAltar = planner.plan(loaded(start - 2 * tick, left, toAltar), settings(strategy)).getStep();
+					toAltar = planner.plan(loaded(start - 2 * tick, left + 1, toAltar), settings(strategy)).getStep();
 					toPortal = planner.plan(portal(start - 2 * tick, left, toPortal), settings(strategy)).getStep();
 					assertEquals("altar from " + start + " at tick " + tick, Step.GO_TO_ALTAR, toAltar);
 					assertEquals("portal from " + start + " at tick " + tick, Step.ENTER_PORTAL, toPortal);

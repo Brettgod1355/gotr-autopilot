@@ -172,6 +172,7 @@ public class Planner
 	// Back in the centre this long before the first altars open, with a load already in hand.
 	private static final int FIRST_ALTAR_SPARE_SECONDS = 3;
 	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 40;
+	private static final int MIN_CRAFT_BEFORE_PORTAL_SECONDS = 8;
 	private static final int STAY_NEAR_PORTAL_SECONDS = 45;
 	/** From fully charged to the rift closing, and what crafting in an altar and handing in takes. */
 	public static final int FULL_TO_CLOSE_SECONDS = (int) Math.round(Snapshot.FULL_TO_CLOSE_TICKS * 0.6);
@@ -1786,7 +1787,10 @@ public class Planner
 			}
 			// Once begun it goes on until the portal opens, instead of sending the player off again as the seconds run down.
 			// Nor is mining by the entrance broken off for the few fragments it gives.
-			if (fragments > 0 && room > 0 && !miningByEntrance(s) && (craftSeconds <= portalEta || craftingUnderway(s)))
+			// From the pool, where it has yet to begin, only for a few essence at least.
+			boolean begun = craftingUnderway(s)
+				&& (s.getLastStep() != Step.DEPOSIT_RUNES || portalEta >= walkSeconds(s, Target.WORKBENCH, 10) + MIN_CRAFT_BEFORE_PORTAL_SECONDS);
+			if (fragments > 0 && room > 0 && !miningByEntrance(s) && (craftSeconds <= portalEta || begun))
 			{
 				return beforeThePortal(craftEssence(s, c), portalEta);
 			}
