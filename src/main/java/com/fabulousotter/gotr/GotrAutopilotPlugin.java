@@ -139,6 +139,9 @@ public class GotrAutopilotPlugin extends Plugin
 	private GotrAutopilotConfig config;
 
 	@Inject
+	private ConfigManager configManager;
+
+	@Inject
 	private OverlayManager overlayManager;
 
 	@Inject
@@ -221,10 +224,12 @@ public class GotrAutopilotPlugin extends Plugin
 	private boolean hintArrowSet;
 	private int sceneVersion = -1;
 	private boolean canUseShortcuts;
+	private boolean versionNoted;
 
 	@Override
 	protected void startUp()
 	{
+		versionNoted = false;
 		pathfinder = new Pathfinder(client);
 		overlayManager.add(instructionOverlay);
 		overlayManager.add(sceneOverlay);
@@ -285,6 +290,23 @@ public class GotrAutopilotPlugin extends Plugin
 		return configManager.getConfig(GotrAutopilotConfig.class);
 	}
 
+	// On the first tick in game, so the line is not lost to a login screen.
+	private void noteVersion()
+	{
+		String last = config.lastVersion();
+		if (WhatsNew.VERSION.equals(last))
+		{
+			return;
+		}
+		boolean hadOldVersion = configManager.getConfiguration(GotrAutopilotConfig.GROUP, WhatsNew.OLD_SETTING) != null;
+		String line = WhatsNew.message(last, hadOldVersion);
+		if (line != null && config.updateMessage())
+		{
+			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=00b3a1>" + line + "</col>", null);
+		}
+		configManager.setConfiguration(GotrAutopilotConfig.GROUP, GotrAutopilotConfig.LAST_VERSION, WhatsNew.VERSION);
+	}
+
 	// Entering or leaving an altar swaps the scene and unloads what the targets point at, which
 	// the overlay would otherwise go on drawing until the next tick finds them anew.
 	@Subscribe
@@ -303,6 +325,11 @@ public class GotrAutopilotPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick event)
 	{
+		if (!versionNoted)
+		{
+			versionNoted = true;
+			noteVersion();
+		}
 		tracker.tick();
 		Snapshot s = tracker.snapshot();
 		if (s.getLocation() == Location.OUTSIDE)

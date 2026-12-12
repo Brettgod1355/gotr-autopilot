@@ -70,7 +70,8 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "strategy",
 		name = "Strategy",
-		description = "General/team rotation or the solo single-barrier plan",
+		description = "Mass for busy worlds, General/team for a smaller group, or<br>"
+			+ "the solo single-barrier plan",
 		section = strategySection,
 		position = 0
 	)
@@ -661,5 +662,31 @@ public interface GotrAutopilotConfig extends Config
 	default boolean guardCraftRune()
 	{
 		return false;
+	}
+
+	@ConfigItem(
+		keyName = "updateMessage",
+		name = "Say when updated",
+		description = "One line in chat the first time you log in after an<br>"
+			+ "update, saying what is new",
+		section = displaySection,
+		position = 17
+	)
+	default boolean updateMessage()
+	{
+		return true;
+	}
+
+	String LAST_VERSION = "lastVersion";
+
+	@ConfigItem(
+		keyName = LAST_VERSION,
+		name = "Last version",
+		description = "The version that last said what is new",
+		hidden = true
+	)
+	default String lastVersion()
+	{
+		return "";
 	}
 }
