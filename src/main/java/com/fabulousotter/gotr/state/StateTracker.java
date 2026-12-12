@@ -247,13 +247,12 @@ public class StateTracker
 	// Both portal objects can be loaded at once.
 	private GameObject portal;
 	private GameObject hugeExitPortal;
-	@Getter
-	private GameObject altarObject;
+	// The air altar is loaded as well inside the mind altar, so the one near the player is used.
+	private final Map<Altar, GameObject> altarObjects = new EnumMap<>(Altar.class);
 	// Some altar rooms contain multiple exits; retain the arrival position for selection.
 	private final List<GameObject> altarExits = new ArrayList<>();
 	private WorldPoint altarArrival;
 	private Location lastLocation = Location.OUTSIDE;
-	private Altar altarRoom;
 	@Getter
 	private NPC greatGuardian;
 	// The client only keeps NPCs within about 15 tiles, and the guardian never moves, so its
@@ -383,9 +382,8 @@ public class StateTracker
 		shortcuts.clear();
 		portal = null;
 		hugeExitPortal = null;
-		altarObject = null;
+		altarObjects.clear();
 		altarExits.clear();
-		altarRoom = null;
 		greatGuardian = null;
 		greatGuardianCentre = null;
 		greatGuardianSize = 0;
@@ -689,8 +687,7 @@ public class StateTracker
 		Altar altar = Altar.fromAltarObject(id);
 		if (altar != null)
 		{
-			altarObject = object;
-			altarRoom = altar;
+			altarObjects.put(altar, object);
 			return;
 		}
 		if (Altar.fromExitPortal(id) != null)
@@ -751,10 +748,10 @@ public class StateTracker
 			portalGuardians.remove(guardian, object);
 			return;
 		}
-		if (altarObject == object)
+		Altar altar = Altar.fromAltarObject(id);
+		if (altar != null)
 		{
-			altarObject = null;
-			altarRoom = null;
+			altarObjects.remove(altar, object);
 		}
 		else if (altarExits.remove(object))
 		{
@@ -861,6 +858,31 @@ public class StateTracker
 		}
 		ObjectComposition def = client.getObjectDefinition(object.getId());
 		return def != null && "Portal".equals(def.getName());
+	}
+
+	@Nullable
+	public GameObject getAltarObject()
+	{
+		Player player = client.getLocalPlayer();
+		Altar altar = nearestAltar(altarObjects, player == null ? null : player.getWorldLocation());
+		return altar == null ? null : altarObjects.get(altar);
+	}
+
+	@Nullable
+	static Altar nearestAltar(Map<Altar, GameObject> loaded, @Nullable WorldPoint from)
+	{
+		Altar best = null;
+		int bestDist = Integer.MAX_VALUE;
+		for (Map.Entry<Altar, GameObject> entry : loaded.entrySet())
+		{
+			int d = from == null ? 0 : entry.getValue().getWorldLocation().distanceTo2D(from);
+			if (d < bestDist)
+			{
+				bestDist = d;
+				best = entry.getKey();
+			}
+		}
+		return best;
 	}
 
 	// Use the arrival position to avoid switching exits as the player moves.
@@ -1558,7 +1580,7 @@ public class StateTracker
 
 		return Snapshot.builder()
 			.location(location)
-			.altarRoom(location == Location.ALTAR_ROOM ? altarRoom : null)
+			.altarRoom(location == Location.ALTAR_ROOM ? nearestAltar(altarObjects, where) : null)
 			.playerLocation(where)
 			.phase(phase)
 			.secondsToStart(toStart)
@@ -1830,7 +1852,7 @@ public class StateTracker
 			return inLobby(where) ? Location.LOBBY : Location.TEMPLE;
 		}
 		// Shared altar scenes require a GOTR HUD or an active round.
-		if (altarObject != null && altarRoom != null && (hudVisible() || phase == GamePhase.ACTIVE || phase == GamePhase.CLOSING))
+		if (!altarObjects.isEmpty() && (hudVisible() || phase == GamePhase.ACTIVE || phase == GamePhase.CLOSING))
 		{
 			return Location.ALTAR_ROOM;
 		}
