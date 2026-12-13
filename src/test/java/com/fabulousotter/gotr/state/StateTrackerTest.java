@@ -307,6 +307,13 @@ public class StateTrackerTest
 		assertEquals(838, hud(1020, 18, 800).getPower());
 		assertEquals(838, hud(1021, 17, 838).getPower());
 		assertEquals(838, hud(1030, 8, 838).getPower());
+		// Recorded, 9:42: both in the same tick, and the stones counted twice, as if the game were won at 85%.
+		when(inventory.getItems()).thenReturn(new Item[]{new Item(ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL, 38)});
+		hud(1032, 20, 838);
+		when(inventory.getItems()).thenReturn(new Item[0]);
+		assertEquals(876, hud(1033, 19, 876).getPower());
+		assertEquals(876, hud(1034, 18, 876).getPower());
+		hud(1038, 16, 838);
 		// Stones that were destroyed add nothing for long.
 		when(inventory.getItems()).thenReturn(new Item[]{new Item(ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL, 10)});
 		hud(1040, 20, 838);

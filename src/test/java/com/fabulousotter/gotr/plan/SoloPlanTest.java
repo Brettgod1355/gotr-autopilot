@@ -1350,6 +1350,21 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theCellIsPlacedOnTheWayToAnotherOverchargedOne()
+	{
+		// Recorded, 7:58: a load of 37 and an overcharged cell, fire open for 18 s, the barrier at 72%: "keep your cell". The player placed it first, and had both.
+		Snapshot s = game().maxPower(263).power(146).essence(19).freeSlots(1).fragments(100).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false)))
+			.chargedCell(CellTier.OVERCHARGED).unchargedCells(8).activeElemental(Altar.FIRE).activeCatalytic(null).altarSecondsRemaining(18).secondsToNextPortal(101)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(80).barriers(centre(CellTier.OVERCHARGED, 72)).lastStep(Step.POWER_UP).build();
+		Instruction place = planner.plan(s, SOLO);
+		assertEquals(Step.CELL_BARRIER_RECHARGE, place.getStep());
+		assertEquals("Recharge the barrier, then run to the fire altar", place.getHeadline());
+		// Not without the time for both, nor for a barrier that is as good as new.
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().altarSecondsRemaining(10).build(), SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().barriers(centre(CellTier.OVERCHARGED, 96)).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void theCentreBarrierIsBuiltBeforeTheFirstGuardian()
 	{
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(25).unchargedCells(10).chargedCell(CellTier.WEAK)

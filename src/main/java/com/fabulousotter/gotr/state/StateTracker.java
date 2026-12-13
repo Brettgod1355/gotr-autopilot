@@ -339,6 +339,7 @@ public class StateTracker
 	private int handedIn;
 	private int handedInTick = -1;
 	private int powerAtHandIn;
+	private int powerLastTick;
 
 	@Inject
 	StateTracker(Client client, ClientThread clientThread, ItemManager itemManager, ConfigManager configManager,
@@ -1464,9 +1465,11 @@ public class StateTracker
 			rates.noteOwnHandIn(client.getTickCount());
 			handedIn = lastStones - stones;
 			handedInTick = client.getTickCount();
-			powerAtHandIn = hudPower;
+			// As it was a tick ago: now and then the power goes up in the tick the stones leave.
+			powerAtHandIn = powerLastTick;
 		}
 		lastStones = stones;
+		powerLastTick = hudPower;
 		if (hudTick >= 0 && hudMaxPower > 0 && phase == GamePhase.ACTIVE)
 		{
 			rates.samplePower(client.getTickCount(), hudPower);

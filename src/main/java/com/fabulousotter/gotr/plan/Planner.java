@@ -87,8 +87,10 @@ public class Planner
 	private static final int SOLO_BY_THE_TABLE_SECONDS = 2;
 	/** Solo: barrier health above which a good cell is kept for the next guardian. */
 	private static final int SOLO_KEEP_CELL_PERCENT = 25;
-	/** Solo: barrier health up to which an overcharged cell is not wasted on an overcharged barrier, which it gives a quarter. */
-	private static final int SOLO_HEAL_PERCENT = 75;
+	/** Solo: barrier health below which an overcharged cell is not wasted on an overcharged barrier, which it gives a quarter. */
+	private static final int SOLO_HEAL_PERCENT = 90;
+	/** Solo: a load with no more room than this goes to the altar as it is. */
+	private static final int SOLO_NEARLY_LOADED_ROOM = 12;
 	/** Solo: with the defence complete, barrier health below which the cell in hand is swapped for a new one also without a load. */
 	private static final int SOLO_SWAP_FOR_BARRIER_PERCENT = 60;
 	/** Solo: time the altars must have left to place the cell in hand and still fetch an overcharged one. */
@@ -3136,8 +3138,8 @@ public class Planner
 		// With the defence complete only for a barrier that is worn, or one it heals and a load that goes there anyway.
 		boolean complete = soloDone(s, barrier.getTier().getRank());
 		if (s.getLocation() != Location.TEMPLE || s.getUnchargedCells() == 0
-			|| (complete && ((!soloBarrierUnder(s, c, SOLO_SWAP_FOR_BARRIER_PERCENT) && (s.capacity() > 0 || s.essenceTotal() < MIN_TRIP_ESSENCE))
-				|| barrier.getHealthPercent() < 0 || barrier.getHealthPercent() > SOLO_HEAL_PERCENT)))
+			|| (complete && ((!soloBarrierUnder(s, c, SOLO_SWAP_FOR_BARRIER_PERCENT) && (s.capacity() > SOLO_NEARLY_LOADED_ROOM || s.essenceTotal() < MIN_TRIP_ESSENCE))
+				|| barrier.getHealthPercent() < 0 || barrier.getHealthPercent() >= SOLO_HEAL_PERCENT)))
 		{
 			return false;
 		}
