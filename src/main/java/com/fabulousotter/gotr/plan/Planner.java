@@ -791,7 +791,9 @@ public class Planner
 		return c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.essenceTotal() > 0
 			// A trip under way, or the wait for one, is not given up for what a stray creature took.
 			&& s.getPower() + s.stonesTotal() + s.essenceTotal()
-				>= s.getMaxPower() + (s.getLastStep() == Step.GO_TO_ALTAR || s.getLastStep() == Step.WAIT_FOR_ALTAR || s.getLastStep() == Step.CELL_BARRIER_RECHARGE ? 0 : 3);
+				>= s.getMaxPower() + (s.getLastStep() == Step.GO_TO_ALTAR || s.getLastStep() == Step.WAIT_FOR_ALTAR ? 0
+					// The cell is on its way to the barrier for the altar after it.
+					: s.getLastStep() == Step.CELL_BARRIER_RECHARGE ? -3 : 3);
 	}
 
 	/**
@@ -905,7 +907,8 @@ public class Planner
 		{
 			// One guardian does not last alone, and with none the barrier is gone within a minute. Stones
 			// on their way to the Great Guardian are handed in first.
-			return (s.getLastStep() != Step.POWER_UP || !s.hasStones()) && soloAnyGuardian(s, c) && pastOpening(s) && canTakeWeakCell(s) && s.powerPercent() < RUMBLE_PERCENT && soloUsefulAltar(s, c) == null
+			// Nor is a player on the way into a portal turned round for a second one.
+			return (s.getLastStep() != Step.POWER_UP || !s.hasStones()) && (s.getLastStep() != Step.ENTER_PORTAL || s.getGuardiansActive() == 0) && soloAnyGuardian(s, c) && pastOpening(s) && canTakeWeakCell(s) && s.powerPercent() < RUMBLE_PERCENT && soloUsefulAltar(s, c) == null
 				? takeWeakCell(s.getGuardiansActive() == 0 ? "Make a guardian with it: you have none" : "Make a second guardian with it", Urgency.HIGH) : null;
 		}
 		BarrierState barrier = soloBarrier(s, c);
@@ -1102,15 +1105,17 @@ public class Planner
 	 */
 	private static boolean soloSparesCell(Snapshot s, PlannerSettings c)
 	{
+		boolean placing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
+		// The guardians are seen again on the way to the barrier.
+		int sound = placing ? SOLO_GUARDIAN_LOW_PERCENT : SOLO_GUARDIAN_WORN_PERCENT;
 		if (!soloWinsWithEssence(s, c) || s.getChargedCell() == null || s.getUnchargedCells() == 0 || guardianMissing(s, c)
 			|| soloBarrier(s, c) == null || s.hasStones()
-			|| (s.getGuardianHealth() >= 0 && s.getGuardianHealth() < SOLO_GUARDIAN_WORN_PERCENT))
+			|| (s.getGuardianHealth() >= 0 && s.getGuardianHealth() < sound))
 		{
 			return false;
 		}
 		AltarChoice next = AltarChooser.nearestInReach(s, c);
 		int left = s.getAltarSecondsRemaining();
-		boolean placing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
 		// A walk to either goes on, whatever the seconds say on the way. A worn barrier is worth waiting for the next altars.
 		return placing || soloBarrierUnder(s, c, SOLO_BARRIER_WORN_PERCENT) || next == null || left < 0 || left > altarWalkSeconds(s, next) + SOLO_PLACE_ON_THE_WAY_SECONDS + (s.getLastStep() == Step.GO_TO_ALTAR ? 5 : 2);
 	}
@@ -2940,7 +2945,7 @@ public class Planner
 		BarrierState barrier = soloBarrier(s, c);
 		if (barrier != null && tier.getRank() > barrier.getTier().getRank() && guardiansOf(s, CellTier.OVERCHARGED) > 0
 			&& s.powerPercent() < SOLO_FINISH_PERCENT
-			&& (soloBarrierUnder(s, c, SOLO_BARRIER_DANGER_PERCENT) || soloBarrierPoints(s, c) < SOLO_BARRIER_RAISE_POINTS))
+			&& (soloBarrierUnder(s, c, SOLO_BARRIER_DANGER_PERCENT + (s.getLastStep() == Step.CELL_BARRIER_UPGRADE ? 5 : 0)) || soloBarrierPoints(s, c) < SOLO_BARRIER_RAISE_POINTS))
 		{
 			return true;
 		}

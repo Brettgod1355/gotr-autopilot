@@ -8,10 +8,11 @@ import java.util.*;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * A solo game played by the advice, with places, barrier health and cell values from recordings and the wiki. How many
- * creatures come and what they do is fitted by hand to three recorded games (41 to 43 Runecraft), so it is good for
- * comparing one plan with another, not for a real chance of winning. It also looks for advice that changes its mind
- * while nothing in the game has changed.
+ * A solo game played by the advice, with places, barrier health and cell values from recordings and the wiki. The
+ * creatures are fitted to 23 recorded games (41 to 59 Runecraft, 16 of them won): how many come, what they do to the barrier
+ * and the guardians and how fast they are killed as counted beside the altars, and how much that varies from the health lost
+ * between two looks with the same power, cells and guardians. It wins about as often as the player did, but is still better
+ * for comparing one plan with another. It also looks for advice that changes its mind while nothing in the game has changed.
  */
 class SoloGame
 {
@@ -186,7 +187,7 @@ class SoloGame
 				wave = noise(WAVE);
 				waveEnd = tick + 35;
 			}
-			double spawn = luck * wave * (SPAWN + SPAWN_POWER * power / 263), kill = 0, all = creatures + through;
+			double spawn = STRENGTH * luck * wave * (SPAWN + (power * 100 / 263 >= 60 ? BURN : 0)), kill = 0, all = creatures + through;
 			for (double[] g : guards)
 				kill += KILL[(int) g[0]];
 			double left = all <= 0 ? 1 : Math.max(0, 1 - .6 * kill / (all + 1));
@@ -229,8 +230,11 @@ class SoloGame
 			}
 		}
 	}
-	static double[] KILL = {.068, .070, .072, .176}, TOUGH = {.6, .8, 1, 1.3}, MAX = {50, 100, 200, 400}, HEAL = {10, 25, 50, 100};
-	static double SPAWN = .0516, SPAWN_POWER = .1314, GREAT_GUARDIAN_KILL = .12, HIT = .082, WEAR = .0061, GAME = .25, WAVE = .5, HARDY = .35;
+	static double[] KILL = {.102, .109, .114, .181}, TOUGH = {.35, .7, 1, 1.5}, MAX = {50, 100, 200, 400}, HEAL = {10, 25, 50, 100};
+	// About eight creatures a minute whatever the power, and fourteen once the rift burns at 60%. STRENGTH: at 0.8
+	// the games won and the barriers lost are those of the last 17 recorded games, at 1 every number is as fitted.
+	static double STRENGTH = .8, SPAWN = .124, BURN = .0998, GREAT_GUARDIAN_KILL = .12, HIT = .127, WEAR = .00974, GAME = .0852, WAVE = .958,
+		HARDY = 1.09;
 	double seenHp;
 	int seenAt;
 	CellTier seenTier;

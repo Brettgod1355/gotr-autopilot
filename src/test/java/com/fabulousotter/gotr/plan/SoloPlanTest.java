@@ -1452,4 +1452,16 @@ public class SoloPlanTest
 		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(s.toBuilder().unchargedCells(0).build(), SOLO).getStep());
 		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(s.toBuilder().power(65).build(), SOLO).getStep());
 	}
+
+	@Test
+	public void theWayIntoAPortalIsNotLeftForASecondGuardian()
+	{
+		// Simulated: into the portal, a weak cell, into the portal, as the altars changed on the way there.
+		Snapshot s = recorded(9).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).barriers(centre(CellTier.MEDIUM, 48)).fragments(123)
+			.secondsSinceStart(169).portalOpen(true).portalSecondsRemaining(16).activeElemental(Altar.AIR).activeCatalytic(null).altarSecondsRemaining(19).build();
+		assertEquals(Step.PRE_TAKE_WEAK_CELL, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().lastStep(Step.ENTER_PORTAL).build(), SOLO).getStep());
+		// With none left there is nothing to mine for.
+		assertNotEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().lastStep(Step.ENTER_PORTAL).guardiansActive(0).guardianTiers(ImmutableList.of()).build(), SOLO).getStep());
+	}
 }
