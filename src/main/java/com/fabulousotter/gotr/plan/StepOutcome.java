@@ -48,6 +48,10 @@ final class StepOutcome
 	// Where the altars bring the player back to.
 	private static final WorldPoint BACK_FROM_ALTAR = new WorldPoint(3615, 9491, 0);
 	private static final int NEW_BARRIER_PERCENT = 40;
+	// What a weak cell gives a weak barrier.
+	private static final int WEAK_CELL_PERCENT = 20;
+	// A step of the setup takes no longer than this.
+	private static final int SETUP_STEP_SECONDS = 15;
 
 	private StepOutcome()
 	{
@@ -76,6 +80,8 @@ final class StepOutcome
 					.guardianTiers(ImmutableList.<CellTier>builder().addAll(s.getGuardianTiers()).add(cell).build()).build();
 			case PRE_BUILD_BARRIER:
 				return cell == null || now.getLocation() == null ? null : built(s, now.getLocation(), after);
+			case CELL_BARRIER_RECHARGE:
+				return cell == CellTier.WEAK && settingUp(s) && now.getLocation() != null ? recharged(s, now.getLocation(), after) : null;
 			default:
 				return null;
 		}
@@ -88,11 +94,34 @@ final class StepOutcome
 	static List<Snapshot> variations(Snapshot after)
 	{
 		Snapshot far = after.toBuilder().travelTicks(ImmutableMap.of()).guardianTravelTicks(ImmutableMap.of()).returnTicks(ImmutableMap.of()).build();
+		if (settingUp(after))
+		{
+			// No altar opens meanwhile, and there is no portal yet: only the time goes on.
+			int left = after.getAltarSecondsRemaining();
+			return ImmutableList.of(far, after.toBuilder().altarSecondsRemaining(left < 0 ? left : Math.max(0, left - SETUP_STEP_SECONDS)).build());
+		}
 		return ImmutableList.of(far,
 			far.toBuilder().activeElemental(null).activeCatalytic(null).altarSecondsRemaining(-1).build(),
 			after.toBuilder().activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).altarSecondsRemaining(18).build(),
 			after.toBuilder().activeElemental(Altar.FIRE).activeCatalytic(Altar.MIND).altarSecondsRemaining(18).build(),
 			after.toBuilder().portalOpen(after.getSecondsSinceStart() >= 0).portalSecondsRemaining(after.getSecondsSinceStart() >= 0 ? 22 : -1).build());
+	}
+
+	// Solo: before the game, or so early in it that the first altars are still closed.
+	static boolean settingUp(Snapshot s)
+	{
+		return s.getActiveElemental() == null && s.getActiveCatalytic() == null && !s.isAnyPortalThisGame() && !s.isAltarVisitedThisGame()
+			&& (s.getPhase() == GamePhase.WAITING || s.getPhase() == GamePhase.COUNTDOWN || s.getPhase() == GamePhase.ACTIVE);
+	}
+
+	private static Snapshot recharged(Snapshot s, WorldPoint tile, Snapshot.SnapshotBuilder after)
+	{
+		ImmutableList.Builder<BarrierState> barriers = ImmutableList.builder();
+		for (BarrierState barrier : s.getBarriers())
+		{
+			barriers.add(barrier.getLocation().equals(tile) ? new BarrierState(tile, barrier.getTier(), barrier.getHealthPercent() + WEAK_CELL_PERCENT) : barrier);
+		}
+		return after.chargedCell(null).freeSlots(s.getFreeSlots() + 1).barriers(barriers.build()).build();
 	}
 
 	private static Snapshot outOfAltar(Snapshot s, boolean crafted, Snapshot.SnapshotBuilder after)

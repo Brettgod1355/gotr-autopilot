@@ -234,6 +234,8 @@ public class Planner
 	// Solo: the steps that follow from the one before in at least 95 of 100 simulated games.
 	private static final Set<Step> CERTAIN_ENOUGH = ImmutableSet.of(Step.CELL_GUARDIAN, Step.CELL_BARRIER_BUILD, Step.CELL_BARRIER_UPGRADE,
 		Step.CELL_BARRIER_RECHARGE, Step.PRE_TAKE_WEAK_CELL, Step.PRE_BUILD_GUARDIAN, Step.PRE_BUILD_BARRIER);
+	// Solo: while setting up these are certain as well.
+	private static final Set<Step> AFTER_SETUP = ImmutableSet.of(Step.PRE_TAKE_CELLS, Step.PRE_POSITION, Step.MINE_FRAGMENTS);
 	private static final String NO_CHISEL = "no chisel to make a guardian";
 	private static final String KEEP_WEAK = "Never recharge it: the 60% explosion then does it little harm";
 
@@ -279,8 +281,9 @@ public class Planner
 		Snapshot after = c.getStrategy() == Strategy.SOLO ? StepOutcome.of(s, now) : null;
 		Instruction next = after == null ? null : plan(after, c);
 		// What a weak cell fetched in the middle of a game is for may have changed by the time it is in hand.
-		if (next == null || !CERTAIN_ENOUGH.contains(next.getStep())
-			|| (now.getStep() == Step.PRE_TAKE_WEAK_CELL && (next.getStep() == Step.CELL_GUARDIAN || next.getStep() == Step.CELL_BARRIER_RECHARGE)))
+		boolean settingUp = after != null && StepOutcome.settingUp(after);
+		if (next == null || !(CERTAIN_ENOUGH.contains(next.getStep()) || (settingUp && AFTER_SETUP.contains(next.getStep())))
+			|| (!settingUp && now.getStep() == Step.PRE_TAKE_WEAK_CELL && (next.getStep() == Step.CELL_GUARDIAN || next.getStep() == Step.CELL_BARRIER_RECHARGE)))
 		{
 			return null;
 		}
@@ -292,7 +295,8 @@ public class Planner
 				return null;
 			}
 		}
-		return next;
+		// Without the seconds, which run on until then.
+		return next.getStep() == Step.MINE_FRAGMENTS ? next.toBuilder().headline("Mine until the altars open").build() : next;
 	}
 
 	private static String makeGuardian(CellTier tier, Alignment alignment)

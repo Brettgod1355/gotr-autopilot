@@ -81,4 +81,37 @@ public class NextStepTest
 		assertEquals(Step.PRE_TAKE_WEAK_CELL, next(s, SOLO).getStep());
 		assertEquals(Step.PRE_BUILD_BARRIER, next(s.toBuilder().unchargedCells(10).build(), SOLO).getStep());
 	}
+
+	@Test
+	public void everyStepOfTheSetupNamesTheNext()
+	{
+		// With one weak cell on the centre barrier or two, before the game and with the last of it in the round.
+		for (boolean second : new boolean[]{true, false})
+		{
+			PlannerSettings c = PlannerSettings.builder().strategy(Strategy.SOLO).secondWeakCell(second).build();
+			for (boolean round : new boolean[]{false, true})
+			{
+				WorldPoint right = new WorldPoint(3625, 9502, 0);
+				Snapshot s = Snapshot.builder().location(Location.TEMPLE).phase(round ? GamePhase.ACTIVE : GamePhase.COUNTDOWN).secondsToStart(round ? -1 : 60)
+					.secondsSinceStart(round ? 3 : -1).altarSecondsRemaining(round ? 117 : -1).secondsToNextPortal(round ? 157 : -1).maxPower(263).guardiansMax(2)
+					.chisel(true).pickaxe(true).unchargedCells(10).freeSlots(20).weakCellTablePresent(true)
+					.portalGuardians(ImmutableMap.of(Altar.FIRE, new WorldPoint(3617, 9514, 0), Altar.BLOOD, new WorldPoint(3613, 9514, 0)))
+					.emptyTiles(ImmutableList.of(CENTRE, right)).build();
+				int weakCells = 0;
+				Instruction now = planner.plan(s, c);
+				while (now.getStep() != Step.MINE_FRAGMENTS && now.getStep() != Step.PRE_POSITION)
+				{
+					Instruction next = planner.next(s, c, now);
+					assertNotNull(second + " " + round + " " + now.getHeadline(), next);
+					weakCells += now.getStep() == Step.PRE_TAKE_WEAK_CELL ? 1 : 0;
+					s = StepOutcome.of(s, now);
+					now = planner.plan(s, c);
+					assertEquals(next.getStep(), now.getStep());
+					assertEquals(next.getLocation(), now.getLocation());
+				}
+				// Before the game one more is fetched, to have in hand.
+				assertEquals((second ? 4 : 3) + (round ? 0 : 1), weakCells);
+			}
+		}
+	}
 }
