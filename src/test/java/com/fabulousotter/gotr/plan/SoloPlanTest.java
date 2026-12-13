@@ -1487,6 +1487,20 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void noRunIsNamedThatTheWinningLoadComesBefore()
+	{
+		// Recorded, 9:02: "Recharge the barrier, then run to the fire altar", and with the stones in "Craft your last load".
+		Snapshot s = game().activeElemental(Altar.FIRE).activeCatalytic(null).altarSecondsRemaining(14).maxPower(263).power(212).elementalStones(38).fragments(57).freeSlots(20)
+			.pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 0, 18, false))).chargedCell(CellTier.STRONG).barriers(centre(CellTier.OVERCHARGED, 56))
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).guardianHealth(63).secondsToNextPortal(37).lastStep(Step.LEAVE_ALTAR).build();
+		Instruction place = planner.plan(s, SOLO);
+		assertEquals(Step.CELL_BARRIER_RECHARGE, place.getStep());
+		assertEquals("Recharge the overcharged barrier", place.getHeadline());
+		// With more than a load to go the altar is named.
+		assertEquals("Recharge the barrier, then run to the fire altar", planner.plan(s.toBuilder().power(120).build(), SOLO).getHeadline());
+	}
+
+	@Test
 	public void theRunForTheLastGuardiansCellGoesOnWithOneLoadLeft()
 	{
 		// Recorded, 9:13: the cell placed "then run to the fire altar", the stones in, 88%, guardians at 0% and 6%: "Craft your last load".

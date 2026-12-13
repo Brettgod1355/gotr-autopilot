@@ -850,6 +850,12 @@ public class Planner
 			&& needed <= s.essenceTotal() + Math.min(s.getFragments(), s.capacity());
 	}
 
+	// Solo: what is crafted next wins the game, so there is no run for another cell, unless a guardian is about to fall.
+	private static boolean soloCraftsLastLoad(Snapshot s, PlannerSettings c)
+	{
+		return soloOneLoadLeft(s, c) && !soloWinsWithEssence(s, c) && s.getFragments() > 0 && s.capacity() > 0 && !soloGuardianLow(s, c);
+	}
+
 	/**
 	 * Solo: with a portal about to open, essence crafted now only takes the room the portal fills
 	 * for nothing, so a load is not begun and the wait is spent mining nearby. One already begun is
@@ -2990,7 +2996,8 @@ public class Planner
 				.headline((raises ? "Strengthen the " : "Recharge the ") + target.getTier().getLabel().toLowerCase() + " barrier")
 				.detail(note)
 				.target(Target.CELL_TILE).location(target.getLocation()).items(cell);
-			if (c.getStrategy() == Strategy.SOLO && !guardianMissing(s, c) && s.getPhase() == GamePhase.ACTIVE && soloSwapsCell(s, c, target))
+			if (c.getStrategy() == Strategy.SOLO && !guardianMissing(s, c) && s.getPhase() == GamePhase.ACTIVE && soloSwapsCell(s, c, target)
+				&& !soloCraftsLastLoad(s, c))
 			{
 				// Only one charged cell can be carried. Without the altar it looks like something that can wait.
 				AltarChoice open = AltarChooser.choose(s, c);

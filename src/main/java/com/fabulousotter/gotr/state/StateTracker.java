@@ -334,6 +334,11 @@ public class StateTracker
 	private int lastFragments;
 	private int lastEssence;
 	private int lastStones;
+	// Stones handed in that the power does not show yet, and the power it showed then.
+	private static final int HAND_IN_SHOWN_TICKS = 3;
+	private int handedIn;
+	private int handedInTick = -1;
+	private int powerAtHandIn;
 
 	@Inject
 	StateTracker(Client client, ClientThread clientThread, ItemManager itemManager, ConfigManager configManager,
@@ -1433,6 +1438,14 @@ public class StateTracker
 		observedCatalytic = catalytic;
 	}
 
+	// The stones leave the inventory a tick or two before the power goes up: without them the load that wins seemed too small.
+	private int power()
+	{
+		int since = client.getTickCount() - handedInTick;
+		return handedInTick >= 0 && since >= 0 && since < HAND_IN_SHOWN_TICKS && hudPower <= powerAtHandIn && hudPower > 0
+			? Math.min(hudMaxPower, hudPower + handedIn) : hudPower;
+	}
+
 	// Ignore negative inventory deltas caused by pouch transfers.
 	private void observeRates()
 	{
@@ -1449,6 +1462,9 @@ public class StateTracker
 		if (stones < lastStones)
 		{
 			rates.noteOwnHandIn(client.getTickCount());
+			handedIn = lastStones - stones;
+			handedInTick = client.getTickCount();
+			powerAtHandIn = hudPower;
 		}
 		lastStones = stones;
 		if (hudTick >= 0 && hudMaxPower > 0 && phase == GamePhase.ACTIVE)
@@ -1654,7 +1670,7 @@ public class StateTracker
 			.secondsToNextGame(toNextGame)
 			.elementalEnergy(elemental)
 			.catalyticEnergy(catalytic)
-			.power(hudPower)
+			.power(power())
 			.maxPower(hudMaxPower)
 			.activeElemental(useObserved ? observedElemental : Altar.fromHud(Alignment.ELEMENTAL, hudElementalIndex))
 			.activeCatalytic(useObserved ? observedCatalytic : Altar.fromHud(Alignment.CATALYTIC, hudCatalyticIndex))

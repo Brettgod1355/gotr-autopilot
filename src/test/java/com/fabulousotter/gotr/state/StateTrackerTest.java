@@ -293,6 +293,29 @@ public class StateTrackerTest
 	}
 
 	@Test
+	public void stonesHandedInCountBeforeThePowerShowsThem()
+	{
+		// Recorded, 9:10: the stones gone at 80% and the power at 95% two ticks later, with an altar named in between.
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9500, 0));
+		ItemContainer inventory = mock(ItemContainer.class);
+		when(client.getItemContainer(InventoryID.INV)).thenReturn(inventory);
+		when(inventory.getItems()).thenReturn(new Item[]{new Item(ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL, 38)});
+		chat(10, "The rift becomes active!");
+		assertEquals(800, hud(1018, 20, 800).getPower());
+		when(inventory.getItems()).thenReturn(new Item[0]);
+		assertEquals(838, hud(1019, 19, 800).getPower());
+		assertEquals(838, hud(1020, 18, 800).getPower());
+		assertEquals(838, hud(1021, 17, 838).getPower());
+		assertEquals(838, hud(1030, 8, 838).getPower());
+		// Stones that were destroyed add nothing for long.
+		when(inventory.getItems()).thenReturn(new Item[]{new Item(ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL, 10)});
+		hud(1040, 20, 838);
+		when(inventory.getItems()).thenReturn(new Item[0]);
+		hud(1041, 19, 838);
+		assertEquals(838, hud(1044, 16, 838).getPower());
+	}
+
+	@Test
 	public void unchangedInventoryDoesNotRepeatItemDefinitionLookups()
 	{
 		when(player.getWorldLocation()).thenReturn(new WorldPoint(3610, 9500, 0));
