@@ -1520,7 +1520,8 @@ public class Planner
 			return false;
 		}
 		AltarChoice choice = AltarChooser.choose(s, c);
-		int margin = s.getLastStep() == Step.GO_TO_ALTAR || s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? 0 : 5;
+		// Out of the portal with it the player does not turn back in as the estimate of the close drifts.
+		int margin = s.getLastStep() == Step.GO_TO_ALTAR ? -8 : s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? 0 : 5;
 		return choice != null && s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS >= AltarChooser.tripSeconds(s, choice.getAltar()) + margin;
 	}
 
@@ -2026,9 +2027,9 @@ public class Planner
 				// What is in hand is crafted first: a walk back to the remains for the rest of a load is mostly
 				// cut short by the next portal, and any amount is worth crafting in the last seconds before one.
 				// A run under way is finished.
-				// The parts by the entrance, once begun, are not left for the few fragments they gave.
+				// The parts, once begun, are not left for the few fragments they gave.
 				boolean beforePortal = s.getSecondsToNextPortal() >= 0 && s.getSecondsToNextPortal() <= CRAFT_BEFORE_PORTAL_SECONDS
-					&& !(miningByEntrance(s) && fragments < MIN_LOAD_IN_HAND);
+					&& !((miningByEntrance(s) || miningParts(s)) && fragments < MIN_LOAD_IN_HAND);
 				boolean enoughInHand = fragments >= MIN_LOAD_IN_HAND && s.getLastStep() != Step.MINE_FRAGMENTS;
 				if (fragments >= room || enoughInHand || beforePortal
 					|| (fragments >= c.getMinFragmentsToCraft() && portalTooSoon))
@@ -2331,6 +2332,11 @@ public class Planner
 	private static boolean miningByEntrance(Snapshot s)
 	{
 		return s.getLastStep() == Step.MINE_FRAGMENTS && s.getLastTarget() == Target.GUARDIAN_REMAINS_ENTRANCE;
+	}
+
+	private static boolean miningParts(Snapshot s)
+	{
+		return s.getLastStep() == Step.MINE_FRAGMENTS && s.getLastTarget() == Target.GUARDIAN_REMAINS;
 	}
 
 	private static Instruction waitForPortal(int eta)

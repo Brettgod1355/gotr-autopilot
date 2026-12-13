@@ -66,6 +66,9 @@ import net.runelite.api.coords.WorldPoint;
  */
 final class GameSim
 {
+	/** Of the time inside an altar, what is not walking. */
+	private static final int CRAFT_TICKS = 4;
+
 	static final class Finding
 	{
 		final int tick;
@@ -604,7 +607,7 @@ final class GameSim
 				}
 				location = Location.ALTAR_ROOM;
 				altarRoom = i.getAltar();
-				insideRemaining = i.getAltar().getInsideTiles();
+				insideRemaining = i.getAltar().getInsideTicks() - CRAFT_TICKS;
 				cellChargedThisTrip = false;
 				altarTrips++;
 				busy = 1;
@@ -664,9 +667,9 @@ final class GameSim
 				{
 					return RateTracker.Activity.NONE;
 				}
-				if (insideRemaining < altarRoom.getInsideTiles())
+				if (insideRemaining < altarRoom.getInsideTicks() - CRAFT_TICKS)
 				{
-					insideRemaining = Math.min(altarRoom.getInsideTiles(), insideRemaining + 2);
+					insideRemaining = Math.min(altarRoom.getInsideTicks() - CRAFT_TICKS, insideRemaining + 2);
 					return RateTracker.Activity.NONE;
 				}
 				location = Location.TEMPLE;

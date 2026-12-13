@@ -438,11 +438,24 @@ public class MassPlanTest
 		Instruction craft = planner.plan(s, MASS);
 		assertEquals(Step.CRAFT_ESSENCE, craft.getStep());
 		assertEquals("Before the portal in ~38s", craft.getDetail());
-		// 14 s for the trip, and three to spare.
-		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(19).build(), MASS).getStep());
-		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(17).build(), MASS).getStep());
+		// 17 s for the trip, and three to spare.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(22).build(), MASS).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(20).build(), MASS).getStep());
 		// On the way there it is not turned back for a few more.
-		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(19).lastStep(Step.GO_TO_ALTAR).build(), MASS).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(22).lastStep(Step.GO_TO_ALTAR).build(), MASS).getStep());
+	}
+
+	@Test
+	public void theNearbyPartsAreNotLeftForAFewFragments()
+	{
+		// Simulated, 6:33: mine, craft two, mine and craft again with the portal 47 s away.
+		Snapshot s = game().fragments(3).freeSlots(10).secondsToNextPortal(47).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.GUARDIAN_REMAINS)
+			.travelTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS, 1, Target.LARGE_REMAINS, 45, Target.WORKBENCH, 6))
+			.returnTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS, 6, Target.LARGE_REMAINS, 45)).build();
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s, MASS).getStep());
+		// Enough for a load, or not mining yet: craft it.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().fragments(20).build(), MASS).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().fragments(20).lastStep(null).lastTarget(null).build(), MASS).getStep());
 	}
 
 	@Test

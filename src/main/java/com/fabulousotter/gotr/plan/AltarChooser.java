@@ -332,7 +332,7 @@ class AltarChooser
 		Integer back = s.getTravelTicks().get(Target.GREAT_GUARDIAN);
 		double walkTicks = walk == null ? 25 : walk;
 		double backTicks = back == null ? 20 : back;
-		return ((walkTicks + backTicks) / 2.0 + altar.getInsideTiles() + 4) * 0.6;
+		return ((walkTicks + backTicks) / 2.0 + altar.getInsideTicks()) * 0.6;
 	}
 
 	private static int effectiveTier(AltarChoice choice)
