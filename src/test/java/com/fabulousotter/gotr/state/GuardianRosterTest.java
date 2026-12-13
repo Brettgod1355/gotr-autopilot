@@ -20,14 +20,21 @@ public class GuardianRosterTest
 	}
 
 	@Test
-	public void guardiansAreRememberedOutOfViewAndDroppedStrongestFirst()
+	public void guardiansAreRememberedOutOfViewAndTheOneWithTheLeastLeftIsDropped()
 	{
+		// Recorded, 4:42: the weak one had fallen out of sight, and the overcharged one was taken to be gone.
 		roster.seen(1, CellTier.WEAK);
 		roster.seen(2, CellTier.OVERCHARGED);
 		roster.outOfView();
 		assertEquals(2, roster.standing(2).size());
-		assertEquals(ImmutableList.of(CellTier.WEAK), roster.standing(1));
+		assertEquals(ImmutableList.of(CellTier.OVERCHARGED), roster.standing(1));
 		assertTrue(roster.standing(0).isEmpty());
+		// A strong one nearly gone goes before a weak one that is not.
+		roster.seen(3, CellTier.STRONG);
+		roster.seen(4, CellTier.WEAK);
+		roster.health(3, 10);
+		roster.outOfView();
+		assertEquals(ImmutableList.of(CellTier.WEAK), roster.standing(1));
 	}
 
 	@Test

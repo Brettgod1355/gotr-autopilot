@@ -124,6 +124,8 @@ public class Planner
 	private static final int SOLO_BARRIER_GUARDED_POINTS = 40;
 	private static final int SOLO_GUARDED_PERCENT = 50;
 	private static final int SOLO_BARRIER_FRAIL_POINTS = 45;
+	/** The same for the power it can take, behind an overcharged guardian. */
+	private static final int SOLO_BARRIER_FRAIL_GUARDED_POINTS = 30;
 	/** Solo: the health points with which it lasts a portal visit even if a guardian falls meanwhile. */
 	private static final int SOLO_BARRIER_STANDS_POINTS = 100;
 	private static final int SOLO_BARRIER_RAISE_POINTS = 30;
@@ -1298,7 +1300,8 @@ public class Planner
 	// Solo: the power the defence can take, short of one ready for the end.
 	private static int soloLimit(Snapshot s, PlannerSettings c)
 	{
-		if (soloBarrierUnder(s, c, SOLO_BARRIER_DANGER_PERCENT) || soloBarrierPoints(s, c) < SOLO_BARRIER_FRAIL_POINTS)
+		int frail = guardiansOf(s, CellTier.OVERCHARGED) >= 1 ? SOLO_BARRIER_FRAIL_GUARDED_POINTS : SOLO_BARRIER_FRAIL_POINTS;
+		if (soloBarrierUnder(s, c, SOLO_BARRIER_DANGER_PERCENT) || soloBarrierPoints(s, c) < frail)
 		{
 			return SOLO_BARE_PERCENT;
 		}

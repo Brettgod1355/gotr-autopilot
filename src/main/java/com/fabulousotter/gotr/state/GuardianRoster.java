@@ -40,6 +40,8 @@ import java.util.stream.Collectors;
  */
 class GuardianRoster
 {
+	// About what a guardian of each tier stands, by the hits in recorded games.
+	private static final int[] HEALTH = {10, 20, 30, 45};
 	private final Map<Integer, CellTier> guardians = new HashMap<>();
 	private final Set<Integer> visible = new HashSet<>();
 	private final Map<Integer, Integer> health = new HashMap<>();
@@ -108,9 +110,15 @@ class GuardianRoster
 		health.clear();
 	}
 
-	// With more remembered than stand, the ones out of view are dropped, the strongest first: a
-	// defence thought too weak is safer than one thought too strong. One in view stands, even
-	// while the count has yet to include it.
+	// What is left of it as last seen, and all of it with no health bar seen yet.
+	private int pointsLeft(int index)
+	{
+		return HEALTH[guardians.get(index).ordinal()] * health.getOrDefault(index, 100) / 100;
+	}
+
+	// With more remembered than stand, the ones out of view are dropped, the one with the least health left first: that
+	// was the one that had fallen in five of six recorded cases, and the strongest in one of three. One in view stands,
+	// even while the count has yet to include it.
 	List<CellTier> standing(int count)
 	{
 		while (guardians.size() > count && guardians.size() > visible.size())
@@ -118,8 +126,7 @@ class GuardianRoster
 			Integer gone = null;
 			for (Map.Entry<Integer, CellTier> entry : guardians.entrySet())
 			{
-				if (!visible.contains(entry.getKey())
-					&& (gone == null || entry.getValue().getRank() > guardians.get(gone).getRank()))
+				if (!visible.contains(entry.getKey()) && (gone == null || pointsLeft(entry.getKey()) < pointsLeft(gone)))
 				{
 					gone = entry.getKey();
 				}

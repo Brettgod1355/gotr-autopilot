@@ -1315,6 +1315,19 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void anOverchargedGuardianCarriesAWornBarrier()
+	{
+		// Recorded, 4:00: 10% power, 42 stones and a medium barrier at 44%, "Keep your stones, do not power up yet". The player handed them in and won.
+		Snapshot s = game().maxPower(263).power(26).elementalStones(42).essence(0).fragments(105).freeSlots(0).chargedCell(CellTier.OVERCHARGED)
+			.barriers(centre(CellTier.MEDIUM, 44)).guardiansActive(2).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.WEAK)).guardianHealth(-1)
+			.activeElemental(Altar.WATER).activeCatalytic(null).altarSecondsRemaining(18).secondsToNextPortal(60).secondsSinceStart(240).lastStep(Step.CRAFT_ESSENCE).build();
+		assertEquals(Step.POWER_UP, planner.plan(s, SOLO).getStep());
+		// Not with the barrier in danger, nor behind lesser guardians.
+		assertNotEquals(Step.POWER_UP, planner.plan(s.toBuilder().barriers(centre(CellTier.MEDIUM, 25)).build(), SOLO).getStep());
+		assertNotEquals(Step.POWER_UP, planner.plan(s.toBuilder().guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.WEAK)).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void theCentreBarrierIsBuiltBeforeTheFirstGuardian()
 	{
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(25).unchargedCells(10).chargedCell(CellTier.WEAK)
