@@ -1056,13 +1056,14 @@ public class SoloPlanTest
 	}
 
 	@Test
-	public void theOpeningIsMinedUntilTheAltarsOpen()
+	public void theOpeningIsMinedUntilItIsTimeToBeBackForTheAltars()
 	{
 		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).fragments(111).freeSlots(22).altarSecondsRemaining(47)
 			.lastStep(Step.MINE_FRAGMENTS).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.WEAK)).barriers(centre(CellTier.WEAK, 50))
 			.emptyTiles(ImmutableList.of(LEFT)).build();
 		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s, SOLO).getStep());
-		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().fragments(170).altarSecondsRemaining(1).build(), SOLO).getStep());
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().fragments(160).altarSecondsRemaining(12).build(), SOLO).getStep());
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s.toBuilder().fragments(170).altarSecondsRemaining(1).build(), SOLO).getStep());
 		Snapshot open = s.toBuilder().fragments(170).activeElemental(Altar.EARTH).altarSecondsRemaining(19).build();
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(open, SOLO).getStep());
 		// A cell kept through the opening is placed just before the altars open, not at the start of the run.
@@ -1076,9 +1077,20 @@ public class SoloPlanTest
 	{
 		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).freeSlots(24).altarSecondsRemaining(110)
 			.lastStep(Step.PRE_POSITION).guardianTiers(ImmutableList.of(CellTier.WEAK)).emptyTiles(ImmutableList.of(LEFT)).build();
-		assertEquals("Mine until the altars open in 110s", planner.plan(s, SOLO).getHeadline());
-		assertEquals("Mine until the altars open in 40s", planner.plan(s.toBuilder().fragments(118).altarSecondsRemaining(40).build(), SOLO).getHeadline());
-		assertEquals("Keep mining, then run: altars open in 6s", planner.plan(s.toBuilder().fragments(150).altarSecondsRemaining(6).build(), SOLO).getHeadline());
+		// 21 tiles and the rubble between the large remains and the altars: 9 s.
+		Snapshot mining = s.toBuilder().agilityLevel(59).travelTicks(ImmutableMap.of(Target.GREAT_GUARDIAN, 21, Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 40))
+			.lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS).build();
+		Instruction early = planner.plan(mining, SOLO);
+		assertEquals("Mine for 101s more", early.getHeadline());
+		assertEquals(-1, early.getLeaveInSeconds());
+		Instruction soon = planner.plan(mining.toBuilder().fragments(140).altarSecondsRemaining(15).build(), SOLO);
+		assertEquals("Mine for 6s more", soon.getHeadline());
+		assertEquals(6, soon.getLeaveInSeconds());
+		// Back as they open, whichever pair it is, and not sent to the remains again once past the rubble.
+		Snapshot leave = mining.toBuilder().fragments(149).altarSecondsRemaining(9).build();
+		assertEquals("Run back: the altars open in 9s", planner.plan(leave, SOLO).getHeadline());
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(leave.toBuilder().altarSecondsRemaining(6).lastStep(Step.WAIT_FOR_ALTAR)
+			.travelTicks(ImmutableMap.of(Target.GREAT_GUARDIAN, 4, Target.LARGE_REMAINS, 35, Target.GUARDIAN_REMAINS, 20)).build(), SOLO).getStep());
 		Snapshot before = s.toBuilder().phase(GamePhase.COUNTDOWN).secondsToStart(8).unchargedCells(10).build();
 		assertEquals("Get ready to mine until the altars open", planner.plan(before, SOLO).getHeadline());
 		assertEquals("Get ready to mine", planner.plan(before, MASS).getHeadline());

@@ -164,7 +164,6 @@ public class Planner
 	private static final int SKIP_SPARE_SECONDS = 10;
 	/** The first altars open two minutes into a game. */
 	private static final int FIRST_ALTARS_SECONDS = 120;
-	private static final int SOLO_GET_READY_SECONDS = 10;
 	/** Solo: too close to the next portal to begin crafting. Waiting any longer costs more than it saves. */
 	private static final int SOLO_PORTAL_SOON_SECONDS = 12;
 	/** Solo: the setup is left for the remains once the first altars are this close. */
@@ -300,7 +299,7 @@ public class Planner
 			}
 		}
 		// Without the seconds, which run on until then.
-		return next.getStep() == Step.MINE_FRAGMENTS ? next.toBuilder().headline("Mine until the altars open").build() : next;
+		return next.getStep() == Step.MINE_FRAGMENTS ? next.toBuilder().headline("Mine until the altars are about to open").build() : next;
 	}
 
 	private static String makeGuardian(CellTier tier, Alignment alignment)
@@ -2846,18 +2845,24 @@ public class Planner
 	}
 
 	/**
-	 * Solo mines until the altars open: the first cell needs no essence, and the fragments last the
-	 * game. The headline says so, as it is also the label over the remains.
+	 * Solo mines until it is time to be back as the altars open: the first cell needs no essence, the fragments last the
+	 * game, and the seconds gained are worth more than theirs, as the second cell and the first portal follow on the
+	 * first. The headline says so, as it is also the label over the remains.
 	 */
 	private static Instruction soloOpeningMine(Snapshot s)
 	{
 		int rot = s.getAltarSecondsRemaining();
-		String headline = rot < 0 ? "Mine until the altars open"
-			: rot <= SOLO_GET_READY_SECONDS ? "Keep mining, then run: altars open in " + rot + "s"
-			: "Mine until the altars open in " + rot + "s";
-		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline(headline)
-			.detail(s.getFragments() + " fragments" + (s.isPickaxe() ? "" : " - no pickaxe!"))
-			.target(miningTarget(s, SOLO_OPENING_FRAGMENTS)).build();
+		Target remains = miningTarget(s, SOLO_OPENING_FRAGMENTS);
+		int leave = rot < 0 ? -1 : rot - walkSeconds(s, Target.GREAT_GUARDIAN, 7) - (remains == Target.LARGE_REMAINS ? RUBBLE_SECONDS : 0);
+		// Once on the way back the rubble is behind the player, and the walk shorter than it was.
+		if (rot >= 0 && (leave <= 0 || (s.getLastStep() == Step.WAIT_FOR_ALTAR && rot <= OPENING_NOTICE_SECONDS)))
+		{
+			return waitInCentre(s).toBuilder().headline("Run back: the altars open in " + rot + "s").build();
+		}
+		String fragments = s.getFragments() + " fragments" + (s.isPickaxe() ? "" : " - no pickaxe!");
+		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline(rot < 0 ? "Mine until the altars open" : "Mine for " + leave + "s more")
+			.detail(rot < 0 ? fragments : fragments + " - The altars open in " + rot + "s")
+			.target(remains).leaveInSeconds(leave > 0 && leave <= OPENING_NOTICE_SECONDS ? leave : -1).build();
 	}
 
 	private Instruction mineFragments(Snapshot s, PlannerSettings c, int target)
