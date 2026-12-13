@@ -165,6 +165,8 @@ public class Planner
 	private static final int SOLO_PORTAL_SOON_SECONDS = 12;
 	/** Solo: the setup is left for the remains once the first altars are this close. */
 	private static final int SOLO_SETUP_UNTIL_SECONDS = 60;
+	/** Solo: a barrier is built at 40% of its health, and a weak cell gives a weak one another 20%. */
+	private static final int SOLO_NEW_BARRIER_PERCENT = 50;
 	/** The first portal opens 160 s into the game and closes within half a minute. */
 	private static final int FIRST_PORTAL_OVER_SECONDS = 200;
 	private static final int CRITICAL_PERCENT = 25;
@@ -458,6 +460,13 @@ public class Planner
 		Set<Integer> cell = ImmutableSet.of(s.getChargedCell().getCellItemId());
 		if (c.getStrategy() == Strategy.SOLO)
 		{
+			BarrierState made = s.getChargedCell() == CellTier.WEAK ? soloNewBarrier(s, c) : null;
+			if (made != null)
+			{
+				return Instruction.builder().step(Step.CELL_BARRIER_RECHARGE).headline("Use a second weak cell on the barrier")
+					.detail("A new barrier has only 40% of its health")
+					.target(Target.CELL_TILE).location(made.getLocation()).items(cell).build();
+			}
 			// The centre barrier first: it draws the creatures, and losing it loses the game.
 			if (soloTile(s) == null && s.getGuardiansActive() == 0 && s.isChisel())
 			{
@@ -863,12 +872,29 @@ public class Planner
 			.detail(s.getFragments() + " fragments - Keep your inventory free for the portal").target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
 	}
 
-	// Solo: the centre barrier, the first guardian or the weak barrier on the far right is still to be made.
+	// Solo: the centre barrier, the second cell on it, the first guardian or the weak barrier on the far right is still to come.
 	private static boolean soloSetupLeft(Snapshot s, PlannerSettings c)
 	{
 		return c.getStrategy() == Strategy.SOLO
 			&& (s.isWeakCellTablePresent() || s.getChargedCell() != null)
-			&& (soloTile(s) != null || (s.getGuardiansActive() == 0 && s.isChisel()) || weakRightTile(s, c, CellTier.WEAK) != null);
+			&& (soloTile(s) != null || soloNewBarrier(s, c) != null || (s.getGuardiansActive() == 0 && s.isChisel())
+				|| weakRightTile(s, c, CellTier.WEAK) != null);
+	}
+
+	/**
+	 * Solo: the centre barrier as it was built, for a second weak cell. It has to last until the first good cell raises it,
+	 * which can be after the first portal.
+	 */
+	@Nullable
+	private static BarrierState soloNewBarrier(Snapshot s, PlannerSettings c)
+	{
+		if (!c.isSecondWeakCell() || pastOpening(s) || s.getPhase() == GamePhase.CLOSING || s.getPhase() == GamePhase.ENDED || soloTile(s) != null)
+		{
+			return null;
+		}
+		BarrierState barrier = soloBarrier(s, c);
+		return barrier != null && barrier.getTier() == CellTier.WEAK && barrier.getHealthPercent() >= 0
+			&& barrier.getHealthPercent() < SOLO_NEW_BARRIER_PERCENT ? barrier : null;
 	}
 
 	/**

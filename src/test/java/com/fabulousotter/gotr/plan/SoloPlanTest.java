@@ -1294,6 +1294,27 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theNewBarrierGetsASecondWeakCell()
+	{
+		// Recorded: built at 38 to 40% of its health before the game, and down to 4% in the first portal.
+		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(25).unchargedCells(10).anyPortalThisGame(false).altarVisitedThisGame(false)
+			.weakCellTablePresent(true).freeSlots(20).guardiansActive(0).barriers(centre(CellTier.WEAK, 38)).emptyTiles(ImmutableList.of(LEFT, RIGHT)).build();
+		Snapshot cell = s.toBuilder().chargedCell(CellTier.WEAK).build();
+		Instruction second = planner.plan(cell, SOLO);
+		assertEquals(Step.CELL_BARRIER_RECHARGE, second.getStep());
+		assertEquals(CENTRE, second.getLocation());
+		// Two on it are enough: the guardian is next.
+		assertEquals(Step.PRE_BUILD_GUARDIAN, planner.plan(cell.toBuilder().barriers(centre(CellTier.WEAK, 60)).build(), SOLO).getStep());
+		// It is worth the first seconds of a round as well, but not a game under way.
+		Snapshot round = s.toBuilder().phase(GamePhase.ACTIVE).secondsToStart(-1).secondsSinceStart(5).altarSecondsRemaining(115).build();
+		assertEquals(Step.PRE_TAKE_WEAK_CELL, planner.plan(round, SOLO).getStep());
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(round.toBuilder().chargedCell(CellTier.WEAK).build(), SOLO).getStep());
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(round.toBuilder().altarSecondsRemaining(50).build(), SOLO).getStep());
+		PlannerSettings one = PlannerSettings.builder().strategy(Strategy.SOLO).secondWeakCell(false).build();
+		assertEquals(Step.PRE_BUILD_GUARDIAN, planner.plan(cell, one).getStep());
+	}
+
+	@Test
 	public void theCentreBarrierIsBuiltBeforeTheFirstGuardian()
 	{
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(25).unchargedCells(10).chargedCell(CellTier.WEAK)

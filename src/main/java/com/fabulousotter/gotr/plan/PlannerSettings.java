@@ -65,6 +65,9 @@ public class PlannerSettings
 	int maxImbalance = 200;
 	@Builder.Default
 	boolean protectRightBarrier = true;
+	// Solo: the new front barrier gets a second weak cell before the first guardian is made.
+	@Builder.Default
+	boolean secondWeakCell = true;
 	@Builder.Default
 	Set<Altar> preferredAltars = ImmutableSet.of();
 	@Builder.Default

@@ -203,6 +203,19 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "secondWeakCell",
+		name = "Second weak cell at the start",
+		description = "Put two weak cells on the front barrier before you make<br>"
+			+ "the first guardian. A new barrier has only 40% of its health",
+		section = soloSection,
+		position = 1
+	)
+	default boolean secondWeakCell()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "massBuildsBefore",
 		name = "Build before the game",
 		description = "Between games, fetch weak cells and build barriers or<br>"

@@ -42,7 +42,7 @@ Selectable in the Strategy settings:
 
 - **Mass** (default): Perfect for mass worlds, best for adapting to larger groups of players. It works out how long to mine before the first altars and has you back in time for them, or has you mine until the first portal if you joined late. It takes the better cell while your points are even and the type you are short of otherwise, and passes up an altar when you have plenty of its type and the next pair is close.
 - **General / team**: Uses the Wiki strategy as a base for what you should be doing and when.
-- **Solo**: Single-barrier strat that leaves the right-most barrier weak. It sets up the barrier and a guardian before the game, fetches good cells first, keeps a spare one while a guardian is weak and heals the barrier with it otherwise, and only powers up The Great Guardian as far as your guardians and barrier can take. The panel shows the health of your barrier and of each guardian, and the next step when that is all but certain.
+- **Solo**: Single-barrier strat that leaves the right-most barrier weak. It sets up the barrier with two weak cells (one if you prefer, in the Solo settings) and a guardian before the game, fetches good cells first, keeps a spare one while a guardian is weak and heals the barrier with it otherwise, and only powers up The Great Guardian as far as your guardians and barrier can take. The panel shows the health of your barrier and of each guardian, and the next step when that is all but certain.
 
 ## Trying 1.1
 
