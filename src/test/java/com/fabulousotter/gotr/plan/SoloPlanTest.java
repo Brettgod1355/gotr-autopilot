@@ -1377,6 +1377,33 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theStonesGoInForAnOverchargedAltarPastSixty()
+	{
+		// Recorded, 7:25: out of the portal for the fire altar with 41 stones, and then "Keep your stones, do not power up yet - Mine the large guardian remains".
+		Snapshot s = game().maxPower(263).power(148).elementalStones(41).essence(4).fragments(29).freeSlots(18).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 0, 18, false)))
+			.chargedCell(null).unchargedCells(6).activeElemental(Altar.FIRE).activeCatalytic(null).altarSecondsRemaining(12).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 14))
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(70).barriers(centre(CellTier.STRONG, 72)).portalOpen(true)
+			.portalSecondsRemaining(11).secondsToNextPortal(-1).secondsSinceStart(445).lastStep(Step.LEAVE_HUGE_REMAINS).build();
+		assertEquals(Step.POWER_UP, planner.plan(s, SOLO).getStep());
+		// Without one the fragments to finish come first, as before.
+		assertNotEquals(Step.POWER_UP, planner.plan(s.toBuilder().activeElemental(Altar.AIR).portalOpen(false).portalSecondsRemaining(-1).secondsToNextPortal(100).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theReasonToLeaveAnAltarEarlyIsTheOneThatHolds()
+	{
+		// Recorded, 3:46: "Your cell is needed", and outside "keep your cell for the next guardian".
+		Snapshot s = game().location(Location.ALTAR_ROOM).altarRoom(Altar.EARTH).maxPower(263).power(26).essence(0).elementalStones(21).fragments(112).freeSlots(18)
+			.pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).chargedCell(CellTier.OVERCHARGED).unchargedCells(6)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.WEAK)).guardianHealth(-1).barriers(centre(CellTier.MEDIUM, 50)).build();
+		Instruction leave = planner.plan(s, SOLO);
+		assertEquals("Leave through the portal now", leave.getHeadline());
+		assertTrue(leave.getDetail(), leave.getDetail().startsWith("Your defences are not ready for more power"));
+		Instruction needed = planner.plan(s.toBuilder().guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).build(), SOLO);
+		assertTrue(needed.getDetail(), needed.getDetail().startsWith("Your cell is needed"));
+	}
+
+	@Test
 	public void theCentreBarrierIsBuiltBeforeTheFirstGuardian()
 	{
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(25).unchargedCells(10).chargedCell(CellTier.WEAK)

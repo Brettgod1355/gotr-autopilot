@@ -1299,9 +1299,22 @@ public class Planner
 		}
 		if (soloReady(s, c, rank))
 		{
-			return after >= RUMBLE_PERCENT && soloShort(s) >= MIN_MINING_LEG;
+			return after >= RUMBLE_PERCENT && soloShort(s) >= MIN_MINING_LEG && !soloOverchargedInReach(s, c);
 		}
 		return after >= soloLimit(s, c);
+	}
+
+	// Solo: no cell in hand, and an overcharged altar open that can be reached. It lets nobody in with stones.
+	private static boolean soloOverchargedInReach(Snapshot s, PlannerSettings c)
+	{
+		if (s.getChargedCell() != null || s.getUnchargedCells() == 0)
+		{
+			return false;
+		}
+		AltarChoice open = AltarChooser.choose(s, c);
+		int left = s.getAltarSecondsRemaining();
+		return open != null && open.getAltar().getCellTier() == CellTier.OVERCHARGED
+			&& (open.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, open) + SOLO_HAND_IN_SECONDS);
 	}
 
 	// Solo: the power the defence can take, short of one ready for the end.
@@ -2398,8 +2411,10 @@ public class Planner
 			&& s.powerPercent() < SOLO_NEARLY_WON_PERCENT && !soloReady(s, c, soloBarrierRank(s, c)) && !soloWinsWithEssence(s, c)
 			&& (s.pouchStored() > SOLO_BIG_POUCHES || soloUrgent(s, c)))
 		{
+			// The same trip also keeps the power down: the cell may well be kept for the next guardian.
+			boolean placed = cellPlan(s.toBuilder().location(Location.TEMPLE).altarRoom(null).build(), c) != null;
 			return Instruction.builder().step(Step.LEAVE_ALTAR).headline("Leave through the portal now")
-				.detail("Your cell is needed - Keep the essence in your pouches for later").target(Target.ALTAR_EXIT).urgency(Urgency.HIGH).build();
+				.detail((placed ? "Your cell is needed" : "Your defences are not ready for more power") + " - Keep the essence in your pouches for later").target(Target.ALTAR_EXIT).urgency(Urgency.HIGH).build();
 		}
 		if (s.essenceTotal() <= 0 || altar == null)
 		{
