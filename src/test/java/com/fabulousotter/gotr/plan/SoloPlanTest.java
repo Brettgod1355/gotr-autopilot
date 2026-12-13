@@ -523,7 +523,7 @@ public class SoloPlanTest
 			.barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 12))).build();
 		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s, SOLO).getStep());
 		// A guardian falling on the way there does not turn the player round for a moment.
-		Snapshot near = s.toBuilder().barriers(centre(CellTier.STRONG, 16)).build();
+		Snapshot near = s.toBuilder().barriers(centre(CellTier.STRONG, 23)).build();
 		assertEquals(Step.CELL_GUARDIAN, planner.plan(near, SOLO).getStep());
 		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(near.toBuilder().lastStep(Step.CELL_BARRIER_RECHARGE).build(), SOLO).getStep());
 	}
@@ -617,7 +617,7 @@ public class SoloPlanTest
 	{
 		Snapshot s = recorded(12).fragments(80).barriers(centre(CellTier.WEAK, 50)).activeElemental(Altar.WATER).altarSecondsRemaining(18).build();
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
-		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().barriers(centre(CellTier.MEDIUM, 50)).build(), SOLO).getStep());
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().barriers(centre(CellTier.MEDIUM, 60)).build(), SOLO).getStep());
 	}
 
 	@Test
@@ -775,7 +775,7 @@ public class SoloPlanTest
 	public void altarsAboutToChangeAreWaitedFor()
 	{
 		// Recorded, 3:32: sent to the far remains with 7 s to go, the player went to the water altar, and fire opened a second later.
-		Snapshot s = third(11, CellTier.STRONG, CellTier.WEAK).fragments(130).essence(26).freeSlots(0)
+		Snapshot s = third(11, CellTier.STRONG, CellTier.WEAK).barriers(centre(CellTier.MEDIUM, 60)).fragments(130).essence(26).freeSlots(0)
 			.activeElemental(Altar.WATER).activeCatalytic(Altar.DEATH).altarSecondsRemaining(7).lastStep(Step.CRAFT_ESSENCE).build();
 		Instruction wait = planner.plan(s, SOLO);
 		assertEquals(Step.WAIT_FOR_ALTAR, wait.getStep());
@@ -1029,7 +1029,7 @@ public class SoloPlanTest
 	{
 		Snapshot s = game().essence(1).fragments(77).freeSlots(21).activeElemental(Altar.FIRE).altarSecondsRemaining(19)
 			.lastStep(Step.CRAFT_ESSENCE)
-			.guardianTiers(ImmutableList.of(CellTier.WEAK, CellTier.OVERCHARGED)).barriers(centre(CellTier.MEDIUM, 50)).build();
+			.guardianTiers(ImmutableList.of(CellTier.WEAK, CellTier.OVERCHARGED)).barriers(centre(CellTier.MEDIUM, 60)).build();
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
 		for (Altar altar : new Altar[]{Altar.AIR, Altar.WATER})
 		{
@@ -1360,7 +1360,7 @@ public class SoloPlanTest
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().lastStep(Step.POWER_UP).lastTarget(Target.GREAT_GUARDIAN).build(), SOLO).getStep());
 		// At the bench they are finished.
-		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().travelTicks(ImmutableMap.of(Target.WORKBENCH, 1)).build(), SOLO).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().barriers(centre(CellTier.OVERCHARGED, 60)).travelTicks(ImmutableMap.of(Target.WORKBENCH, 1)).build(), SOLO).getStep());
 	}
 
 	@Test
@@ -1499,5 +1499,53 @@ public class SoloPlanTest
 		// The load is finished with fewer, but not begun.
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().fragments(120).lastStep(Step.CRAFT_ESSENCE).build(), SOLO).getStep());
 		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().fragments(120).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theBarrierIsLookedAtBeforeTheCellGoesToAGuardian()
+	{
+		// Recorded, 8:22: back with a second overcharged cell, one overcharged guardian, the strong barrier last seen at 30%, perhaps 22% by now. The
+		// cell made a guardian, a load was begun, and 18 s later the barrier fell, and with it the game.
+		Snapshot s = recorded(64).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).guardianHealth(95).chargedCell(CellTier.OVERCHARGED)
+			.barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 30, 22))).fragments(94).freeSlots(20).lastStep(Step.LEAVE_ALTAR).build();
+		Instruction look = planner.plan(s, SOLO);
+		assertEquals(Step.CHECK_BARRIER, look.getStep());
+		assertEquals(Target.CENTRE_WAIT, look.getTarget());
+		assertTrue(look.getDetail().contains("Last seen at 30%, now perhaps 22%"));
+		// Seen, it is saved below 40%, and else the guardian comes first.
+		Snapshot seen = s.toBuilder().lastStep(Step.CHECK_BARRIER).build();
+		assertEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(seen.toBuilder().barriers(centre(CellTier.STRONG, 22)).build(), SOLO).getStep());
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(seen.toBuilder().barriers(centre(CellTier.STRONG, 48)).build(), SOLO).getStep());
+		// Not once at the piles, nor with a weak cell.
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(s.toBuilder().lastStep(Step.CELL_GUARDIAN).barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 48, 35))).build(), SOLO).getStep());
+		assertNotEquals(Step.CHECK_BARRIER, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void aLowBarrierIsToppedUpWithWeakCells()
+	{
+		// Recorded, 8:33: both guardians overcharged, the strong barrier perhaps at 15%, no altar of use: "Craft essence at the workbench".
+		Snapshot s = recorded(64).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(95).barriers(centre(CellTier.STRONG, 30))
+			.fragments(90).freeSlots(20).activeElemental(Altar.AIR).activeCatalytic(Altar.DEATH).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).altarSecondsRemaining(10)
+			.secondsToNextPortal(60).lastStep(Step.CRAFT_ESSENCE).build();
+		Instruction take = planner.plan(s, SOLO);
+		assertEquals(Step.PRE_TAKE_WEAK_CELL, take.getStep());
+		assertTrue(take.getDetail().contains("For your barrier"));
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).build(), SOLO).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().barriers(centre(CellTier.STRONG, 60)).build(), SOLO).getStep());
+		// A better cell comes first, and from beside the table the weak one is taken along if there is time.
+		Snapshot water = s.toBuilder().activeElemental(Altar.WATER).altarSecondsRemaining(18).guardianTravelTicks(ImmutableMap.of(Altar.WATER, 10)).travelTicks(ImmutableMap.of(Target.WEAK_CELL_TABLE, 5)).build();
+		assertEquals("For your barrier, on the way to the water altar", planner.plan(water, SOLO).getDetail().replaceAll(".*(For your.*altar).*", "$1"));
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(water.toBuilder().altarSecondsRemaining(11).build(), SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(water.toBuilder().travelTicks(ImmutableMap.of(Target.WEAK_CELL_TABLE, 25)).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void aMediumCellIsWorthTheTripForAWornBarrier()
+	{
+		Snapshot s = recorded(40).barriers(centre(CellTier.OVERCHARGED, 50)).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(80)
+			.fragments(90).freeSlots(20).activeElemental(Altar.WATER).activeCatalytic(null).altarSecondsRemaining(18).secondsToNextPortal(80).lastStep(Step.CRAFT_ESSENCE).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().barriers(centre(CellTier.OVERCHARGED, 60)).build(), SOLO).getStep());
 	}
 }

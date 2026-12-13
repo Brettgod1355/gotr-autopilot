@@ -72,8 +72,19 @@ public class Planner
 	private static final int SOLO_THIN_PERCENT = 18;
 	private static final int SOLO_FIRM_PERCENT = 40;
 	/** Solo: barrier health below which it takes the cell from an empty guardian slot, before and after 60%. */
-	private static final int SOLO_BARRIER_FIRST_PERCENT = 15;
-	private static final int SOLO_BARRIER_FIRST_LATE_PERCENT = 10;
+	private static final int SOLO_BARRIER_FIRST_PERCENT = 20;
+	private static final int SOLO_BARRIER_FIRST_LATE_PERCENT = 20;
+	/** Solo: with an overcharged guardian standing, barrier health below which a better cell raises it before it makes a guardian. */
+	private static final int SOLO_BARRIER_SAVE_PERCENT = 40;
+	/** Solo: perhaps below this by now, and this much down since it was seen, it is looked at before a good cell is used. */
+	private static final int SOLO_LOOK_PERCENT = 40;
+	private static final int SOLO_LOOK_DROP_PERCENT = 8;
+	/** Solo: below this it gets a weak cell from the table whenever there is nothing but fragments and essence to see to. */
+	private static final int SOLO_TOP_UP_PERCENT = 40;
+	/** Solo: below this a weak cell is taken along to it on the way to an altar, with this long to the next change. */
+	private static final int SOLO_WEAK_CELL_ALONG_PERCENT = 35;
+	private static final int SOLO_WEAK_CELL_ALONG_SECONDS = 13;
+	private static final int SOLO_BY_THE_TABLE_SECONDS = 2;
 	/** Solo: barrier health above which a good cell is kept for the next guardian. */
 	private static final int SOLO_KEEP_CELL_PERCENT = 25;
 	/** Solo: barrier health up to which an overcharged cell is not wasted on an overcharged barrier, which it gives a quarter. */
@@ -93,7 +104,11 @@ public class Planner
 	/** Solo: a guardian last seen with no more health than this is about to fall. */
 	private static final int SOLO_GUARDIAN_LOW_PERCENT = 25;
 	/** Solo: with the barrier last seen below this any cell that heals it is fetched, rather than waiting for a better one. */
-	private static final int SOLO_BARRIER_LOW_PERCENT = 35;
+	private static final int SOLO_BARRIER_LOW_PERCENT = 55;
+	/** Solo: a medium barrier below this takes an overcharged cell that would be kept for a guardian. */
+	private static final int SOLO_RAISE_MEDIUM_PERCENT = 35;
+	/** Solo: from here down its health is named with whatever else there is to do. */
+	private static final int SOLO_BARRIER_NAMED_PERCENT = 35;
 	/** Solo: with a guardian or the barrier down to this a strong cell is fetched, rather than waiting for an overcharged one. */
 	private static final int SOLO_GUARDIAN_WORN_PERCENT = 40;
 	private static final int SOLO_BARRIER_WORN_PERCENT = 45;
@@ -668,7 +683,15 @@ public class Planner
 				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").build();
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
-		if (c.getStrategy() == Strategy.SOLO && pastOpening(s) && soloBarrierUnder(s, c, SOLO_BARRIER_LOW_PERCENT))
+		if (soloTopsUpBarrier(s, c, next))
+		{
+			next = takeWeakCell("For your barrier: it is low, and no better cell can be had", Urgency.NORMAL);
+		}
+		else if (soloTakesWeakAlong(s, c, next))
+		{
+			next = takeWeakCell("For your barrier, on the way to the " + next.getAltar().getLabel().toLowerCase() + " altar", Urgency.NORMAL);
+		}
+		if (c.getStrategy() == Strategy.SOLO && pastOpening(s) && soloBarrierUnder(s, c, SOLO_BARRIER_NAMED_PERCENT))
 		{
 			BarrierState barrier = soloBarrier(s, c);
 			String low = "Your barrier was last seen at " + barrier.getHealthPercent() + "%"
@@ -980,7 +1003,7 @@ public class Planner
 		return !guardianMissing(s, c) && guardiansOf(s, CellTier.OVERCHARGED) >= 2 && s.powerPercent() < RUMBLE_PERCENT
 			&& (s.getGuardianHealth() < 0 || s.getGuardianHealth() >= SOLO_GUARDED_PERCENT)
 			// Far down, the creatures are at the barrier already.
-			&& !soloBarrierUnder(s, c, SOLO_BARRIER_LOW_PERCENT);
+			&& !soloBarrierUnder(s, c, SOLO_BARRIER_NAMED_PERCENT);
 	}
 
 	/**
@@ -2875,6 +2898,12 @@ public class Planner
 	private Instruction cellPlan(Snapshot s, PlannerSettings c)
 	{
 		CellTier tier = s.getChargedCell();
+		if (soloLooksFirst(s, c))
+		{
+			return Instruction.builder().step(Step.CHECK_BARRIER).headline("Check your barrier first")
+				.detail("Last seen at " + soloBarrier(s, c).getHealthPercent() + "%, now perhaps " + soloBarrier(s, c).getEstimatedPercent() + "% - Your cell may have to save it")
+				.target(Target.CENTRE_WAIT).urgency(Urgency.HIGH).build();
+		}
 		if (soloKeepsCell(s, c))
 		{
 			return null;
@@ -2951,6 +2980,41 @@ public class Planner
 	}
 
 	/**
+	 * Solo: a good cell in hand, and a barrier out of sight long enough that it may be about to fall. Lost, the game is as
+	 * good as lost with it: of nine recorded games in which it fell one was won, of seventeen in which it stood sixteen.
+	 */
+	private static boolean soloLooksFirst(Snapshot s, PlannerSettings c)
+	{
+		Step last = s.getLastStep();
+		// Only while the cell could go either way, and not for a player who is at the piles or on the way to the barrier already.
+		if (c.getStrategy() != Strategy.SOLO || s.getGuardiansActive() == 0 || !guardianMissing(s, c) || !s.getChargedCell().isAtLeast(CellTier.STRONG)
+			|| last == Step.CELL_GUARDIAN || last == Step.CELL_BARRIER_UPGRADE || last == Step.CELL_BARRIER_RECHARGE || s.getPhase() != GamePhase.ACTIVE)
+		{
+			return false;
+		}
+		BarrierState barrier = soloBarrier(s, c);
+		return barrier != null && barrier.getHealthPercent() >= 0 && barrier.getEstimatedPercent() < SOLO_LOOK_PERCENT
+			&& barrier.getHealthPercent() - barrier.getEstimatedPercent() >= SOLO_LOOK_DROP_PERCENT;
+	}
+
+	// Solo: the barrier low, and nothing to do but mine, craft or wait: a weak cell is ten health, a good half minute of what it
+	// loses, and loads can be crafted later. A lost barrier is worth more than all of them.
+	private static boolean soloTopsUpBarrier(Snapshot s, PlannerSettings c, Instruction next)
+	{
+		return c.getStrategy() == Strategy.SOLO && pastOpening(s) && canTakeWeakCell(s) && s.getUnchargedCells() > 0
+			&& (next.getStep() == Step.MINE_FRAGMENTS || next.getStep() == Step.WAIT_FOR_ALTAR || next.getStep() == Step.CRAFT_ESSENCE)
+			&& soloBarrierUnder(s, c, SOLO_TOP_UP_PERCENT + (s.getLastStep() == Step.PRE_TAKE_WEAK_CELL ? 5 : 0)) && !soloOneLoadLeft(s, c);
+	}
+
+	// Solo: beside the table, about to leave for an altar with time to spare, and the barrier low: a weak cell is little, but on the way.
+	private static boolean soloTakesWeakAlong(Snapshot s, PlannerSettings c, Instruction next)
+	{
+		return c.getStrategy() == Strategy.SOLO && next.getStep() == Step.GO_TO_ALTAR && s.getLastStep() != Step.GO_TO_ALTAR && pastOpening(s)
+			&& s.getChargedCell() == null && canTakeWeakCell(s) && soloBarrierUnder(s, c, SOLO_WEAK_CELL_ALONG_PERCENT)
+			&& walkSeconds(s, Target.WEAK_CELL_TABLE, 30) <= SOLO_BY_THE_TABLE_SECONDS && s.getAltarSecondsRemaining() >= SOLO_WEAK_CELL_ALONG_SECONDS - (s.getLastStep() == Step.PRE_TAKE_WEAK_CELL ? 5 : 0);
+	}
+
+	/**
 	 * Solo: whether the one barrier needs the cell more than an empty guardian slot does: only
 	 * when it is about to fall, or when the cell raises one in danger early in the game, with an
 	 * overcharged guardian standing. Without guardians the creatures pile up faster than cells can
@@ -2968,8 +3032,7 @@ public class Planner
 		}
 		BarrierState barrier = soloBarrier(s, c);
 		if (barrier != null && tier.getRank() > barrier.getTier().getRank() && guardiansOf(s, CellTier.OVERCHARGED) > 0
-			&& s.powerPercent() < SOLO_FINISH_PERCENT
-			&& (soloBarrierUnder(s, c, SOLO_BARRIER_DANGER_PERCENT + (s.getLastStep() == Step.CELL_BARRIER_UPGRADE ? 5 : 0)) || soloBarrierPoints(s, c) < SOLO_BARRIER_RAISE_POINTS))
+			&& (soloBarrierUnder(s, c, SOLO_BARRIER_SAVE_PERCENT + (s.getLastStep() == Step.CELL_BARRIER_UPGRADE ? 5 : 0)) || soloBarrierPoints(s, c) < SOLO_BARRIER_RAISE_POINTS))
 		{
 			return true;
 		}
@@ -3001,7 +3064,7 @@ public class Planner
 		// With the guardians in good health a worn barrier comes first. A walk there goes on, whatever is seen on the way.
 		// An overcharged cell makes a low medium one strong, with four times the health it had left.
 		boolean healing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
-		int worn = tier == CellTier.STRONG ? SOLO_BARRIER_WORN_PERCENT : barrier.getTier() == CellTier.MEDIUM ? SOLO_BARRIER_LOW_PERCENT : 0;
+		int worn = tier == CellTier.STRONG ? SOLO_BARRIER_WORN_PERCENT : barrier.getTier() == CellTier.MEDIUM ? SOLO_RAISE_MEDIUM_PERCENT : 0;
 		if (worn > 0 && soloBarrierUnder(s, c, worn + (healing ? 10 : 0))
 			&& (healing || s.getGuardianHealth() < 0 || s.getGuardianHealth() >= SOLO_GUARDIAN_SOUND_PERCENT))
 		{

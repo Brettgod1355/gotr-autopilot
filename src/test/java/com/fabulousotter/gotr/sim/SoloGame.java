@@ -9,10 +9,10 @@ import net.runelite.api.coords.WorldPoint;
 
 /**
  * A solo game played by the advice, with places, barrier health and cell values from recordings and the wiki. The
- * creatures are fitted to 23 recorded games (41 to 59 Runecraft, 16 of them won): how many come, what they do to the barrier
- * and the guardians and how fast they are killed as counted beside the altars, and how much that varies from the health lost
- * between two looks with the same power, cells and guardians. It wins about as often as the player did, but is still better
- * for comparing one plan with another. It also looks for advice that changes its mind while nothing in the game has changed.
+ * creatures are fitted to 25 recorded games (41 to 59 Runecraft, 17 of them won): how many come and what they do as counted
+ * beside the altars, how much that varies from the health the barrier and the guardians lost between two looks, and the rest so
+ * that games are won and barriers lost as often as in truth. Still better for comparing one plan with another than for a real
+ * chance of winning. It also looks for advice that changes its mind while nothing in the game has changed.
  */
 class SoloGame
 {
@@ -107,12 +107,20 @@ class SoloGame
 		// Its health is seen from near the altars only, and remembered.
 		if (barrier != seenTier || (loc == Location.TEMPLE && d(me, CENTRE) <= 14))
 		{
+			int gone = tick - seenAt;
+			if (barrier != seenTier || seenAt == 0)
+				fall = 0;
+			else if (gone > 0 && hp <= seenHp)
+			{
+				double keep = Math.exp(-gone / 100.);
+				fall = fall * keep + (1 - keep) * 100 * (seenHp - hp) / gone;
+			}
 			seenTier = barrier;
 			seenHp = hp;
 			seenAt = tick;
 		}
 		if (barrier != null)
-			b.add(new BarrierState(CENTRE, barrier, (int) (100 * seenHp)));
+			b.add(new BarrierState(CENTRE, barrier, (int) (100 * seenHp), (int) Math.max(1, Math.round(100 * seenHp - fall * (tick - seenAt)))));
 		else if (broken)
 			k.add(CENTRE);
 		else
@@ -190,9 +198,8 @@ class SoloGame
 			double spawn = STRENGTH * luck * wave * (SPAWN + (power * 100 / 263 >= 60 ? BURN : 0)), kill = 0, all = creatures + through;
 			for (double[] g : guards)
 				kill += KILL[(int) g[0]];
-			double left = all <= 0 ? 1 : Math.max(0, 1 - .6 * kill / (all + 1));
-			creatures *= left;
-			through *= left;
+			// The guardians see to those at the barrier. Those that got past it stay on the Great Guardian, which takes its time.
+			creatures *= Math.max(0, 1 - .6 * kill / (creatures + 1));
 			through = Math.max(0, through - .6 * GREAT_GUARDIAN_KILL * through / (through + 1));
 			// Those that got past a broken barrier stay on the Great Guardian when it is rebuilt.
 			if (barrier != null)
@@ -221,7 +228,7 @@ class SoloGame
 			for (Iterator<double[]> i = guards.iterator(); i.hasNext();)
 			{
 				double[] g = i.next();
-				g[1] -= .6 * WEAR * g[2] * all / n / TOUGH[(int) g[0]];
+				g[1] -= .6 * WEAR * g[2] * Math.min(all, CROWD) / n / TOUGH[(int) g[0]];
 				if (g[1] <= 0)
 				{
 					i.remove();
@@ -230,12 +237,12 @@ class SoloGame
 			}
 		}
 	}
-	static double[] KILL = {.102, .109, .114, .181}, TOUGH = {.35, .7, 1, 1.5}, MAX = {50, 100, 200, 400}, HEAL = {10, 25, 50, 100};
-	// About eight creatures a minute whatever the power, and fourteen once the rift burns at 60%. STRENGTH: at 0.8
-	// the games won and the barriers lost are those of the last 17 recorded games, at 1 every number is as fitted.
-	static double STRENGTH = .8, SPAWN = .124, BURN = .0998, GREAT_GUARDIAN_KILL = .12, HIT = .127, WEAR = .00974, GAME = .0852, WAVE = .958,
-		HARDY = 1.09;
-	double seenHp;
+	static double[] KILL = {.08, .09, .12, .19}, TOUGH = {.35, .7, 1, 1.5}, MAX = {50, 100, 200, 400}, HEAL = {10, 25, 50, 100};
+	// About eight creatures a minute whatever the power, and fourteen once the rift burns at 60%, as counted beside the altars. With
+	// STRENGTH at 0.75 as many games are won (76%), as many lose a barrier (27%) and as few of those are won (11%) as in the recorded ones.
+	static double STRENGTH = .75, SPAWN = .137, BURN = .095, GREAT_GUARDIAN_KILL = .12, HIT = .2, WEAR = .0075, CROWD = 3, GAME = .08, WAVE = .8,
+		HARDY = .5;
+	double seenHp, fall;
 	int seenAt;
 	CellTier seenTier;
 	double luck, wave;
