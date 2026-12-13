@@ -578,4 +578,39 @@ public class PlannerTest
 		assertEquals(Step.PRE_POSITION, i.getStep());
 		assertEquals(Target.LARGE_REMAINS, i.getTarget());
 	}
+
+	@Test
+	public void lateInTheGameThePartsByTheWorkbenchAreMined()
+	{
+		// Issue 18: at 75 to 80%, from the workbench, "go all the way back to the remains".
+		Snapshot bench = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.ACTIVE).anyPortalThisGame(true).altarVisitedThisGame(true)
+			.secondsSinceStart(420).maxPower(1000).power(500).secondsToClose(100).secondsToNextPortal(110).secondsSinceLastPortal(40)
+			.guardiansActive(10).unchargedCells(7).chisel(true).pickaxe(true).freeSlots(22).runecraftLevel(85).agilityLevel(70)
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.NATURE).altarSecondsRemaining(14)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false)))
+			.travelTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS, 7, Target.LARGE_REMAINS, 45, Target.WORKBENCH, 1))
+			.returnTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS, 7, Target.LARGE_REMAINS, 45)).build();
+		PlannerSettings c = PlannerSettings.builder().strategy(Strategy.GENERAL).build();
+		assertEquals(Target.LARGE_REMAINS, planner.plan(bench, c).getTarget());
+		for (int power : new int[]{600, 760, 800, 920})
+		{
+			Snapshot late = bench.toBuilder().power(power).build();
+			assertEquals("at " + power, Target.GUARDIAN_REMAINS, planner.plan(late, c).getTarget());
+			// A trip begun is finished, so the advice does not turn round on the way.
+			assertEquals("at " + power, Target.LARGE_REMAINS, planner.plan(late.toBuilder()
+				.lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS).build(), c).getTarget());
+		}
+	}
+
+	@Test
+	public void lateInTheGameTheLargeRemainsNeedTimeToUseTheLoad()
+	{
+		// No closer to the parts than to the large remains: these save a lot, if there is time to craft it all.
+		Snapshot s = Snapshot.builder().agilityLevel(70).anyPortalThisGame(true).maxPower(1000).power(700).fragmentsPerTick(0.8).partsPerTick(0.4)
+			.travelTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS, 35, Target.LARGE_REMAINS, 45))
+			.returnTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS, 7, Target.LARGE_REMAINS, 45)).build();
+		assertEquals(Target.LARGE_REMAINS, Planner.miningTarget(s.toBuilder().secondsToClose(200).build(), 60));
+		assertEquals(Target.GUARDIAN_REMAINS, Planner.miningTarget(s.toBuilder().secondsToClose(60).build(), 60));
+		assertEquals(Target.LARGE_REMAINS, Planner.miningTarget(s, 60));
+	}
 }

@@ -15,6 +15,7 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 - A countdown to the tenth of a second over the open altars, and the reward points of the game so far.
 - Guards against mis-clicks, each with its own setting.
 - Portals and altars you cannot reach in time are left out.
+- Late in a game you mine by the workbench, unless the large remains are clearly worth the walk.
 - Prefer or avoid any altar, and choose which barrier to tend.
 - Over 250 automated tests, which play whole games in a simulator as well.
 

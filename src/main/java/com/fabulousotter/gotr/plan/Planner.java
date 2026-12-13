@@ -173,6 +173,9 @@ public class Planner
 	private static final int MIN_TRIP_ESSENCE = 10;
 	// Hysteresis prevents close-time jitter from alternating mine and craft instructions.
 	private static final int MIN_MINING_LEG = 8;
+	/** From here on the large remains must save this much over the parts, and leave time to use what is mined. */
+	private static final int LATE_MINING_PERCENT = 60;
+	private static final int LATE_MINING_SAVED_SECONDS = 20;
 	// craftingUnderway() lets an existing run finish below this threshold.
 	private static final int MIN_TOPUP = 5;
 	private static final int GRACE_MARGIN_SECONDS = 20;
@@ -3302,7 +3305,28 @@ public class Planner
 		int backParts = s.getReturnTicks().getOrDefault(Target.GUARDIAN_REMAINS, toParts);
 		double largeSeconds = (toLarge + backLarge) / 2.0 * 0.6 + needed / s.getFragmentsPerTick() * 0.6;
 		double partsSeconds = (toParts + backParts) / 2.0 * 0.6 + needed / s.getPartsPerTick() * 0.6;
-		return largeSeconds <= partsSeconds ? Target.LARGE_REMAINS : Target.GUARDIAN_REMAINS;
+		return largeSeconds <= partsSeconds && largeRemainsPay(s, needed, partsSeconds - largeSeconds) ? Target.LARGE_REMAINS : Target.GUARDIAN_REMAINS;
+	}
+
+	/**
+	 * Late in a game the large remains have to be worth their long walk: by the parts a load can be cut short at any moment,
+	 * and over there it is of no use before the way back. A trip once begun is finished.
+	 */
+	private static boolean largeRemainsPay(Snapshot s, int needed, double saved)
+	{
+		boolean begun = s.getLastStep() == Step.MINE_FRAGMENTS && s.getLastTarget() == Target.LARGE_REMAINS;
+		if (begun || !pastOpening(s) || s.powerPercent() < LATE_MINING_PERCENT
+			|| walkSeconds(s, Target.LARGE_REMAINS, 0) <= walkSeconds(s, Target.GUARDIAN_REMAINS, 0))
+		{
+			return true;
+		}
+		if (saved < LATE_MINING_SAVED_SECONDS)
+		{
+			return false;
+		}
+		int load = walkSeconds(s, Target.LARGE_REMAINS, 0) + (int) Math.round(needed / s.getFragmentsPerTick() * 0.6) + returnSeconds(s, Target.LARGE_REMAINS, 0)
+			+ craftOnlySeconds(s, needed) + (int) Math.round(AltarChooser.tripSeconds(s, Altar.AIR));
+		return s.getSecondsToClose() < 0 || load <= s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
 	}
 
 	private static Target miningTarget(Snapshot s)
