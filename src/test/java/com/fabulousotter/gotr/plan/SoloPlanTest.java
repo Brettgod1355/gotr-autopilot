@@ -1328,6 +1328,28 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theLastCellIsForItsEnergyAsSoonAsTheStonesAreIn()
+	{
+		// Recorded, 10:22: "Recharge the overcharged barrier" for a moment between the winning stones and "Use your cell on an empty tile".
+		Snapshot s = game().maxPower(263).power(263).elementalStones(0).chargedCell(CellTier.WEAK).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED))
+			.barriers(centre(CellTier.OVERCHARGED, 84)).emptyTiles(ImmutableList.of(LEFT)).lastStep(Step.POWER_UP).build();
+		assertEquals("Use your cell on an empty tile", planner.plan(s, SOLO).getHeadline());
+	}
+
+	@Test
+	public void anAltarThatClosesAsThePlayerArrivesIsNotRunTo()
+	{
+		// Recorded, 7:53: "Enter the air portal guardian" with 4 s left, 4 s away, and law three seconds later.
+		Snapshot s = game().maxPower(263).power(168).essence(20).fragments(68).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false)))
+			.activeElemental(Altar.AIR).activeCatalytic(null).altarSecondsRemaining(4).guardianTravelTicks(ImmutableMap.of(Altar.AIR, 13)).secondsToNextPortal(106)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).barriers(centre(CellTier.OVERCHARGED, 50)).lastStep(Step.CELL_BARRIER_UPGRADE).build();
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().altarSecondsRemaining(8).build(), SOLO).getStep());
+		// On the way there the player is not turned round.
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().lastStep(Step.GO_TO_ALTAR).lastAltar(Altar.AIR).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void theCentreBarrierIsBuiltBeforeTheFirstGuardian()
 	{
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(25).unchargedCells(10).chargedCell(CellTier.WEAK)

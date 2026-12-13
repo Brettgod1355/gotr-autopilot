@@ -626,6 +626,12 @@ public class Planner
 			return inHugeRemains(s, c, false);
 		}
 
+		// The winning stones count before the power shows them, and with that the game as won.
+		Instruction won = s.hasStones() ? null : soloLastCell(s, c);
+		if (won != null)
+		{
+			return won;
+		}
 		Instruction setup = soloSetup(s, c);
 		if (setup != null)
 		{
@@ -2534,9 +2540,9 @@ public class Planner
 		// The load that wins the game needs no cell, only an altar that is still open.
 		boolean wins = soloWinsWithEssence(s, c);
 		AltarChoice choice = wins ? AltarChooser.nearestInReach(s, c) : AltarChooser.choose(s, c);
-		// Solo weighs the distance where it goes for the cell. With essence alone it is not sent to an altar that closes first.
+		// Solo weighs the distance where it goes for the cell. With essence alone it is not sent to an altar that closes as it arrives.
 		boolean late = solo && !wins && choice != null && !choice.isViaTalisman() && rot >= 0
-			&& walkSeconds(s, choice.getAltar()) > rot + (s.getLastStep() == Step.GO_TO_ALTAR ? 2 : s.getLastStep() == Step.WAIT_FOR_ALTAR ? -2 : 0);
+			&& walkSeconds(s, choice.getAltar()) > rot + (s.getLastStep() == Step.GO_TO_ALTAR ? 2 : -2);
 		if (late || (choice == null && (wins ? AltarChooser.choose(s, c) != null : AltarChooser.tooFar(s, c))))
 		{
 			return waitInCentre(s);
