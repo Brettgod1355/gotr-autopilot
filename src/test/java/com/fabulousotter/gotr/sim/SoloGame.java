@@ -31,7 +31,7 @@ class SoloGame
 		AT.put(Target.DEPOSIT_POOL, p(3609, 9487));
 		AT.put(Target.ESSENCE_PILE_CATALYTIC, p(3611, 9490));
 		AT.put(Target.ESSENCE_PILE_ELEMENTAL, p(3618, 9490));
-		AT.put(Target.GREAT_GUARDIAN, p(3615, 9499));
+		AT.put(Target.GREAT_GUARDIAN, p(3615, 9503));
 		AT.put(Target.LARGE_REMAINS, p(3650, 9498));
 		AT.put(Target.GUARDIAN_REMAINS, p(3605, 9488));
 		AT.put(Target.GUARDIAN_REMAINS_ENTRANCE, p(3605, 9488));
@@ -123,7 +123,7 @@ class SoloGame
 		Map<Target, Integer> tr = new HashMap<>(), ret = new HashMap<>();
 		AT.forEach((t, w) ->
 		{
-			tr.put(t, d(me, w));
+			tr.put(t, t == Target.GREAT_GUARDIAN ? Math.max(0, d(me, besideGuardian()) - 1) : d(me, w));
 			ret.put(t, d(w, AT.get(Target.WORKBENCH)));
 		});
 		Map<Altar, Integer> ga = new HashMap<>();
@@ -253,8 +253,16 @@ class SoloGame
 		return h < .25 ? 0 : h < .35 ? 1 : h < .5 ? 2 : h < .6 ? 3 : h < .9 ? 4 : 5;
 	}
 
+	// The Great Guardian takes up five by five tiles.
+	WorldPoint besideGuardian()
+	{
+		return p(Math.max(3613, Math.min(3617, me.getX())), Math.max(9501, Math.min(9505, me.getY())));
+	}
+
 	boolean walk(WorldPoint to)
 	{
+		if (to == AT.get(Target.GREAT_GUARDIAN))
+			to = besideGuardian();
 		int dist = d(me, to);
 		if (dist <= 1)
 			return true;
