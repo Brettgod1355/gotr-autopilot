@@ -127,6 +127,9 @@ public class Planner
 	/** Solo: with a portal this close no run to the far remains is begun, and one begun goes on until this before it. */
 	private static final int SOLO_STAY_FOR_PORTAL_SECONDS = 50;
 	private static final int SOLO_LEAVE_REMAINS_SECONDS = 20;
+	/** Solo: with this many fragments a wait for a good altar is spent on a load, and a load begun is finished down to the second. */
+	private static final int SOLO_CRAFT_MEANWHILE_FRAGMENTS = 130;
+	private static final int SOLO_CRAFT_ON_FRAGMENTS = 85;
 	/** Solo: handing in the stones on the way to an altar, which lets nobody in with them. */
 	private static final int SOLO_HAND_IN_SECONDS = 4;
 	/** Solo: the least to spare on the way to an overcharged altar with empty hands. */
@@ -743,6 +746,11 @@ public class Planner
 			return false;
 		}
 		Step last = s.getLastStep();
+		if (byTheBench(last) && soloBeforePortal(s, c) != null && afterStones(s, c).getStep() == Step.MINE_FRAGMENTS)
+		{
+			// A portal is about to open: there is no time to walk to the Great Guardian and back, and they can be taken in.
+			return true;
+		}
 		boolean placed = last == Step.CELL_BARRIER_RECHARGE || last == Step.CELL_BARRIER_UPGRADE || last == Step.CELL_BARRIER_BUILD;
 		return byTheBench(withCells(s, c, withoutMining(s, c, afterStones(s, c))).getStep())
 			&& !(placed && 100 * (s.getPower() + s.stonesTotal()) / s.getMaxPower() >= RUMBLE_PERCENT);
@@ -1137,7 +1145,7 @@ public class Planner
 	{
 		if (c.getStrategy() != Strategy.SOLO || s.getChargedCell() != null || s.getUnchargedCells() == 0
 			|| soloNearlyThere(s, c)
-			|| soloOneLoadLeft(s, c))
+			|| (soloOneLoadLeft(s, c) && !soloRunGoesOn(s, c)))
 		{
 			return null;
 		}
@@ -1167,6 +1175,19 @@ public class Planner
 			: 3 + (handsIn ? SOLO_HAND_IN_SECONDS : 0);
 		return choice.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, choice) + spare
 			|| s.getLastStep() == Step.GO_TO_ALTAR || s.getLocation() == Location.HUGE_REMAINS ? choice : null;
+	}
+
+	// Solo: the last load would win, but the cell in hand was just placed for an overcharged altar, and a guardian is gone or
+	// about to fall: without that altar's cell there may be none left by the time the load is in.
+	private static boolean soloRunGoesOn(Snapshot s, PlannerSettings c)
+	{
+		Step last = s.getLastStep();
+		if ((last != Step.CELL_BARRIER_RECHARGE && last != Step.POWER_UP && last != Step.GO_TO_ALTAR) || (!guardianMissing(s, c) && !soloGuardianLow(s, c)))
+		{
+			return false;
+		}
+		AltarChoice open = AltarChooser.choose(s, c);
+		return open != null && open.getAltar().getCellTier() == CellTier.OVERCHARGED;
 	}
 
 	// Solo: the defence complete and the game nearly won, so a spare cell is no longer fetched. The stones in hand count, as
@@ -1251,7 +1272,9 @@ public class Planner
 		// short to go mining for: there would be nothing left but to stand about.
 		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS;
 		boolean enough = over >= (mining ? 0 : -MIN_MINING_LEG);
-		boolean toCraft = loaded || enough;
+		// A full opening's fragments last for the cells still to come, and the load makes the next trip count for more than its cell.
+		boolean meanwhile = s.getFragments() >= (craftingUnderway(s) ? SOLO_CRAFT_ON_FRAGMENTS : SOLO_CRAFT_MEANWHILE_FRAGMENTS);
+		boolean toCraft = loaded || enough || meanwhile;
 		if (toCraft && s.capacity() > 0 && s.getFragments() > 0 && (topUpWorthIt(s, s.essenceTotal()) || craftingUnderway(s)))
 		{
 			return craftEssence(s, c);
@@ -1567,7 +1590,8 @@ public class Planner
 			return massPlan(s, c);
 		}
 
-		if (soloOneLoadLeft(s, c) && !soloWinsWithEssence(s, c) && s.getFragments() > 0 && s.capacity() > 0)
+		if (soloOneLoadLeft(s, c) && !soloWinsWithEssence(s, c) && s.getFragments() > 0 && s.capacity() > 0
+			&& !(soloRunGoesOn(s, c) && soloCellRun(s, c) != null))
 		{
 			return craftEssence(s, c);
 		}

@@ -833,7 +833,7 @@ public class SoloPlanTest
 	@Test
 	public void thePowerStaysAtTheStartWithoutAStrongGuardian()
 	{
-		Snapshot s = third(10, CellTier.WEAK, CellTier.WEAK).elementalStones(12).fragments(130).freeSlots(20).altarSecondsRemaining(15)
+		Snapshot s = third(10, CellTier.WEAK, CellTier.WEAK).elementalStones(12).fragments(120).freeSlots(20).altarSecondsRemaining(15)
 			.barriers(centre(CellTier.MEDIUM, 50)).build();
 		Instruction held = planner.plan(s, SOLO);
 		assertEquals("Keep your stones, do not power up yet", held.getHeadline());
@@ -1463,5 +1463,41 @@ public class SoloPlanTest
 		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().lastStep(Step.ENTER_PORTAL).build(), SOLO).getStep());
 		// With none left there is nothing to mine for.
 		assertNotEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().lastStep(Step.ENTER_PORTAL).guardiansActive(0).guardianTiers(ImmutableList.of()).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theRunForTheLastGuardiansCellGoesOnWithOneLoadLeft()
+	{
+		// Recorded, 9:13: the cell placed "then run to the fire altar", the stones in, 88%, guardians at 0% and 6%: "Craft your last load".
+		Snapshot s = recorded(88).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).guardianHealth(6).barriers(centre(CellTier.OVERCHARGED, 78))
+			.fragments(45).freeSlots(22).unchargedCells(9).pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 0, 18, false))).activeElemental(Altar.FIRE)
+			.activeCatalytic(null).altarSecondsRemaining(5).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 6)).lastStep(Step.POWER_UP).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
+		// With both sound, or from the workbench, the load that wins comes first.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().guardiansActive(2).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(70).build(), SOLO).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().lastStep(Step.CRAFT_ESSENCE).altarSecondsRemaining(17).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theWorkbenchIsNotLeftWithStonesJustBeforeAPortal()
+	{
+		// Recorded, 4:48: at the workbench with 11 stones and 12 s to the portal, sent to the Great Guardian, and back to craft 8 s later.
+		Snapshot s = recorded(26).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.WEAK)).barriers(centre(CellTier.OVERCHARGED, 50)).fragments(151).freeSlots(20)
+			.elementalStones(11).activeElemental(Altar.WATER).activeCatalytic(Altar.NATURE).altarSecondsRemaining(10).secondsToNextPortal(12).secondsSinceStart(288)
+			.travelTicks(ImmutableMap.of(Target.GREAT_GUARDIAN, 14, Target.WORKBENCH, 2)).lastStep(Step.DEPOSIT_RUNES).lastTarget(Target.DEPOSIT_POOL).build();
+		assertNotEquals(Step.POWER_UP, planner.plan(s, SOLO).getStep());
+		assertNotEquals(Step.POWER_UP, planner.plan(s.toBuilder().lastStep(Step.CRAFT_ESSENCE).lastTarget(Target.WORKBENCH).secondsToNextPortal(9).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theWaitForAGoodAltarIsSpentOnALoadWithFragmentsToSpare()
+	{
+		// Recorded, 4:07: 162 fragments, an overcharged cell in hand and air and nature open: "Mine nearby", and fire came 13 s later.
+		Snapshot s = recorded(26).guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.WEAK)).barriers(centre(CellTier.STRONG, 50)).chargedCell(CellTier.OVERCHARGED)
+			.fragments(162).freeSlots(22).activeElemental(Altar.AIR).activeCatalytic(null).altarSecondsRemaining(12).secondsToNextPortal(53).lastStep(Step.LEAVE_ALTAR).build();
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, SOLO).getStep());
+		// The load is finished with fewer, but not begun.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().fragments(120).lastStep(Step.CRAFT_ESSENCE).build(), SOLO).getStep());
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().fragments(120).build(), SOLO).getStep());
 	}
 }
