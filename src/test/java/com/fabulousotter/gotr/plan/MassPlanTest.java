@@ -88,17 +88,17 @@ public class MassPlanTest
 		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(null).activeCatalytic(null).secondsToClose(-1).secondsToNextPortal(80).agilityLevel(59)
 			.fragments(70).altarSecondsRemaining(60).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS)
 			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 40)).returnTicks(ImmutableMap.of(Target.LARGE_REMAINS, 50, Target.GUARDIAN_REMAINS, 6)).build();
-		// Automatic: 18 s back, with the climb, and 14 s for 24 essence: 32 s before they open.
+		// Automatic: 18 s back, with the climb, and 10 s for 16 essence: 28 s before they open.
 		Instruction early = planner.plan(s, MASS);
 		assertEquals(Step.MINE_FRAGMENTS, early.getStep());
 		assertEquals("70 fragments", early.getDetail());
-		assertEquals("70 fragments - Leave in 8s", planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getDetail());
+		assertEquals("70 fragments - Leave in 12s", planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getDetail());
 		// Shown on the remains as well.
-		assertEquals(8, planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getLeaveInSeconds());
+		assertEquals(12, planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getLeaveInSeconds());
 		assertEquals(-1, planner.plan(s.toBuilder().altarSecondsRemaining(80).build(), MASS).getLeaveInSeconds());
 		// The same with the largest pouches: the rest is crafted once they are open.
 		Snapshot colossal = s.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).build();
-		assertEquals(8, planner.plan(colossal.toBuilder().altarSecondsRemaining(40).build(), MASS).getLeaveInSeconds());
+		assertEquals(12, planner.plan(colossal.toBuilder().altarSecondsRemaining(40).build(), MASS).getLeaveInSeconds());
 		// A number set also ends it there.
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, MASS.toBuilder().openingFragmentTarget(70).build()).getStep());
 		assertEquals("60 / 70 fragments", planner.plan(s.toBuilder().fragments(60).build(), MASS.toBuilder().openingFragmentTarget(70).build()).getDetail());
@@ -384,7 +384,7 @@ public class MassPlanTest
 		Snapshot leave = soon.toBuilder().fragments(91).secondsSinceStart(157).altarSecondsRemaining(4).secondsToNextPortal(3).build();
 		assertNotEquals(Target.LARGE_REMAINS, planner.plan(leave, MASS).getTarget());
 		// There from the start, the first altars come first as before.
-		Snapshot full = s.toBuilder().fragments(90).secondsSinceStart(95).altarSecondsRemaining(25).secondsToNextPortal(65).build();
+		Snapshot full = s.toBuilder().fragments(90).secondsSinceStart(100).altarSecondsRemaining(20).secondsToNextPortal(60).build();
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(full, MASS).getStep());
 		assertEquals("40 fragments", planner.plan(full.toBuilder().fragments(40).secondsSinceStart(40).altarSecondsRemaining(80).secondsToNextPortal(120).build(), MASS).getDetail());
 	}
@@ -459,7 +459,7 @@ public class MassPlanTest
 			assertEquals(Step.ENTER_PORTAL, planner.plan(out.toBuilder().secondsToClose(0).lastStep(null).build(), c).getStep());
 			assertEquals(Step.ENTER_PORTAL, planner.plan(out.toBuilder().essence(0).freeSlots(22).build(), c).getStep());
 			// Inside, the judgement does not turn as the portal's own seconds run out.
-			Snapshot in = out.toBuilder().location(Location.HUGE_REMAINS).secondsToClose(6).lastStep(Step.WAIT_FOR_PORTAL).build();
+			Snapshot in = out.toBuilder().location(Location.HUGE_REMAINS).secondsToClose(3).lastStep(Step.WAIT_FOR_PORTAL).build();
 			for (int left = 8; left >= 0; left--)
 			{
 				assertEquals("" + left, Step.WAIT_FOR_PORTAL, planner.plan(in.toBuilder().portalSecondsRemaining(left).build(), c).getStep());

@@ -171,8 +171,9 @@ public class Planner
 	// Mass, after the opening: with this many fragments, or any this close to a portal, no new run for more is begun.
 	private static final int MIN_LOAD_IN_HAND = 20;
 	// Mass, the opening run: it ends in time to craft this much before the first altars open, whatever the pouches hold. The
-	// rest is crafted once they are, until the first portal. Best or within 0.3% of it for pouches of 3 to 40 in simulation.
-	private static final int OPENING_LOAD = 24;
+	// rest is crafted once they are, until the first portal. A quick player does best with less still, a slow one
+	// with large pouches with more.
+	private static final int OPENING_LOAD = 16;
 	/** Back from an altar this long before the portal opens. It stays open for some 26 s more, so a slip on the way is no loss. */
 	private static final int BACK_FOR_PORTAL_SECONDS = 3;
 	/** A small load goes to an altar only if the player is in there this long before the portal opens. */
@@ -188,14 +189,14 @@ public class Planner
 	private static final int FIRST_ALTAR_SPARE_SECONDS = 3;
 	// The longest walk back for which the mining goes on until the altars open. They change after 20 s.
 	private static final int STAY_WALK_SECONDS = 13;
-	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 40;
+	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 52;
 	private static final int MIN_CRAFT_BEFORE_PORTAL_SECONDS = 8;
 	private static final int STAY_NEAR_PORTAL_SECONDS = 45;
 	/** From fully charged to the rift closing, and what crafting in an altar and handing in takes. */
 	public static final int FULL_TO_CLOSE_SECONDS = (int) Math.round(Snapshot.FULL_TO_CLOSE_TICKS * 0.6);
 	private static final int CRAFT_AND_HAND_IN_SECONDS = 9;
 	/** From the huge remains out to an altar and the stones handed in: 23 s in a recorded game. */
-	private static final int LAST_LOAD_SECONDS = 28;
+	private static final int LAST_LOAD_SECONDS = 24;
 	/** About how long a portal leaves for mining in the huge remains, after the walk in and the pouches. */
 	private static final int PORTAL_MINING_TICKS = 32;
 	/** The workbench never moves. */

@@ -117,8 +117,8 @@ public class PlannerTest
 		for (Strategy st : new Strategy[]{Strategy.GENERAL, Strategy.MASS})
 		{
 			PlannerSettings cfg = settings.toBuilder().strategy(st).build();
-			Snapshot s = active().activeElemental(null).activeCatalytic(null).altarSecondsRemaining(31)
-				.secondsSinceStart(29).fragments(13).build();
+			Snapshot s = active().activeElemental(null).activeCatalytic(null).altarSecondsRemaining(25)
+				.secondsSinceStart(35).fragments(13).build();
 			assertEquals(st.name(), Step.MINE_FRAGMENTS, planner.plan(s, cfg).getStep());
 			s = s.toBuilder().fragments(30).build();
 			assertEquals(st.name(), Step.CRAFT_ESSENCE, planner.plan(s, cfg).getStep());

@@ -73,7 +73,7 @@ class MassGame
 		Map<Target, Integer> tr = new HashMap<>(), ret = new HashMap<>(), pt = new HashMap<>();
 		SoloGame.AT.forEach((t, w) ->
 		{
-			tr.put(t, SoloGame.d(me, w));
+			tr.put(t, t == Target.GREAT_GUARDIAN ? Math.max(0, SoloGame.d(me, SoloGame.besideGuardian(me)) - 1) : SoloGame.d(me, w));
 			ret.put(t, SoloGame.d(w, SoloGame.AT.get(Target.WORKBENCH)));
 		});
 		Map<Altar, Integer> ga = new HashMap<>();
@@ -347,6 +347,8 @@ class MassGame
 
 	private boolean SoloGameWalk(WorldPoint to)
 	{
+		if (to == SoloGame.AT.get(Target.GREAT_GUARDIAN))
+			to = SoloGame.besideGuardian(me);
 		int dist = SoloGame.d(me, to);
 		if (dist <= 1)
 			return true;

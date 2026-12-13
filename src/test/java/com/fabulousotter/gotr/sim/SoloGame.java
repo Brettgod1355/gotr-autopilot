@@ -123,7 +123,7 @@ class SoloGame
 		Map<Target, Integer> tr = new HashMap<>(), ret = new HashMap<>();
 		AT.forEach((t, w) ->
 		{
-			tr.put(t, t == Target.GREAT_GUARDIAN ? Math.max(0, d(me, besideGuardian()) - 1) : d(me, w));
+			tr.put(t, t == Target.GREAT_GUARDIAN ? Math.max(0, d(me, besideGuardian(me)) - 1) : d(me, w));
 			ret.put(t, d(w, AT.get(Target.WORKBENCH)));
 		});
 		Map<Altar, Integer> ga = new HashMap<>();
@@ -254,7 +254,7 @@ class SoloGame
 	}
 
 	// The Great Guardian takes up five by five tiles.
-	WorldPoint besideGuardian()
+	static WorldPoint besideGuardian(WorldPoint me)
 	{
 		return p(Math.max(3613, Math.min(3617, me.getX())), Math.max(9501, Math.min(9505, me.getY())));
 	}
@@ -262,7 +262,7 @@ class SoloGame
 	boolean walk(WorldPoint to)
 	{
 		if (to == AT.get(Target.GREAT_GUARDIAN))
-			to = besideGuardian();
+			to = besideGuardian(me);
 		int dist = d(me, to);
 		if (dist <= 1)
 			return true;
