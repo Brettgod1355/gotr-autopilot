@@ -46,6 +46,8 @@ class AltarChooser
 	private static final int LATE_FOR_PORTAL_SECONDS = 5;
 	/** The altar the player is on the way to still counts as in time this much later, so that the two do not take turns. */
 	private static final int UNDER_WAY_SECONDS = 6;
+	/** The load that wins goes by talisman when that trip is no longer than this above the other. */
+	private static final int TALISMAN_WORTH_SECONDS = 5;
 
 	private AltarChooser()
 	{
@@ -139,7 +141,7 @@ class AltarChooser
 			int liking = best == null ? 0 : preference(altar, c) - preference(best.getAltar(), c);
 			boolean win = best == null || (c.getStrategy() == Strategy.MASS
 				? liking > 0 || (liking == 0 && massBetter(choice, score, best, bestScore, s, c, essence))
-				: nearest ? tripSeconds(s, altar) < tripSeconds(s, best.getAltar())
+				: nearest ? sureTripSeconds(s, choice) < sureTripSeconds(s, best)
 				: better(choice, best, s, c, essence));
 			if (win)
 			{
@@ -324,6 +326,12 @@ class AltarChooser
 		}
 		// Keep a nonzero value for building when no recharge target exists.
 		return s.getEmptyTiles().isEmpty() ? 0 : 4 + tier.getRechargeEnergy();
+	}
+
+	// An altar open by talisman does not close on the way there, which is worth a slightly longer walk.
+	private static double sureTripSeconds(Snapshot s, AltarChoice choice)
+	{
+		return tripSeconds(s, choice.getAltar()) - (choice.isViaTalisman() ? TALISMAN_WORTH_SECONDS : 0);
 	}
 
 	static double tripSeconds(Snapshot s, Altar altar)

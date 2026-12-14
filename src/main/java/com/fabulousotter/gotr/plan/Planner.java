@@ -1404,7 +1404,8 @@ public class Planner
 		// Walking shifts every figure here: a trip under way goes on for as long as the altar is open.
 		boolean now = s.getLastStep() == Step.GO_TO_ALTAR || s.getLastStep() == Step.PRE_TAKE_CELLS
 			|| ((left < 0 || left > altarWalkSeconds(s, choice) + 3) && eta <= trip + 10 && eta >= trip - 5);
-		return now ? goToAltar(s, choice, "To be back for the portal - " + choice.getReason()) : null;
+		// The same trip goes on when the portal is still far off, but then not for its sake.
+		return now ? goToAltar(s, choice, (eta <= trip + 10 ? "To be back for the portal - " : "") + choice.getReason()) : null;
 	}
 
 	// Solo: a defence that stands up to the first creatures.

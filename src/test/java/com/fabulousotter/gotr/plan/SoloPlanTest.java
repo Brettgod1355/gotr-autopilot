@@ -227,6 +227,34 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theWinningLoadGoesByTalisman()
+	{
+		// Recorded, 11:08: a fire talisman in the bag, and "run to the water altar" with 6 s left of it. It closed on the way.
+		Snapshot s = recorded(80).fragments(0).essence(28).freeSlots(0).elementalStones(35).unchargedCells(7).runecraftLevel(62).lastStep(Step.CRAFT_ESSENCE)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).barriers(centre(CellTier.OVERCHARGED, 86)).secondsSinceStart(658)
+			.activeElemental(Altar.WATER).activeCatalytic(Altar.DEATH).altarSecondsRemaining(17).talismans(ImmutableSet.of(Altar.FIRE))
+			.guardianTravelTicks(ImmutableMap.of(Altar.WATER, 10, Altar.FIRE, 16)).build();
+		assertEquals("Power up, then run to the fire altar", planner.plan(s, SOLO).getHeadline());
+		// Not for a much longer walk, nor without one.
+		assertEquals("Power up, then run to the water altar", planner.plan(s.toBuilder()
+			.guardianTravelTicks(ImmutableMap.of(Altar.WATER, 10, Altar.FIRE, 40)).build(), SOLO).getHeadline());
+		assertEquals("Power up, then run to the water altar", planner.plan(s.toBuilder().talismans(ImmutableSet.of()).build(), SOLO).getHeadline());
+	}
+
+	@Test
+	public void aTripIsNotForAPortalFarOff()
+	{
+		// Recorded, 7:43: "To be back for the portal", with the next one 110 s away.
+		Snapshot s = ready(44).fragments(80).essence(37).freeSlots(0).unchargedCells(8).chargedCell(CellTier.OVERCHARGED).lastStep(Step.GO_TO_ALTAR).lastAltar(Altar.MIND)
+			.barriers(centre(CellTier.OVERCHARGED, 50)).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).guardianHealth(56)
+			.activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).altarSecondsRemaining(14).secondsToNextPortal(110).build();
+		Instruction trip = planner.plan(s, SOLO);
+		assertEquals(Step.GO_TO_ALTAR, trip.getStep());
+		assertFalse(trip.getDetail(), trip.getDetail().contains("portal"));
+		assertTrue(planner.plan(s.toBuilder().secondsToNextPortal(30).build(), SOLO).getDetail().startsWith("To be back for the portal"));
+	}
+
+	@Test
 	public void aPouchNearlyWornIsSaidBeforeTheGame()
 	{
 		// Recorded: the medium pouch was at 338 of 400 at the start, and held 3 from the last load on.
