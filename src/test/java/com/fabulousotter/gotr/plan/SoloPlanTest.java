@@ -227,6 +227,23 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void anEssenceMakesRoomForAWeakCell()
+	{
+		// Recorded, 5:37: one guardian left, no useful altar, and 20 s of waiting with a full load and the table close by.
+		Snapshot s = ready(26).fragments(106).essence(20).freeSlots(0).elementalStones(39).unchargedCells(5).weakCellTablePresent(true)
+			.guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).barriers(centre(CellTier.OVERCHARGED, 45))
+			.activeElemental(Altar.AIR).activeCatalytic(null).altarSecondsRemaining(18).lastStep(Step.MINE_FRAGMENTS).build();
+		Instruction drop = planner.plan(s, SOLO);
+		assertEquals(Step.DROP_ESSENCE, drop.getStep());
+		assertEquals("Make a second guardian with it", drop.getDetail());
+		assertEquals(Step.PRE_TAKE_WEAK_CELL, planner.plan(s.toBuilder().essence(19).freeSlots(1).lastStep(Step.DROP_ESSENCE).build(), SOLO).getStep());
+		// Not with both guardians, nor with nothing to drop.
+		assertNotEquals(Step.DROP_ESSENCE, planner.plan(s.toBuilder().guardiansActive(2)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).build(), SOLO).getStep());
+		assertNotEquals(Step.DROP_ESSENCE, planner.plan(s.toBuilder().essence(0).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void theWinningLoadGoesByTalisman()
 	{
 		// Recorded, 11:08: a fire talisman in the bag, and "run to the water altar" with 6 s left of it. It closed on the way.
@@ -235,6 +252,8 @@ public class SoloPlanTest
 			.activeElemental(Altar.WATER).activeCatalytic(Altar.DEATH).altarSecondsRemaining(17).talismans(ImmutableSet.of(Altar.FIRE))
 			.guardianTravelTicks(ImmutableMap.of(Altar.WATER, 10, Altar.FIRE, 16)).build();
 		assertEquals("Power up, then run to the fire altar", planner.plan(s, SOLO).getHeadline());
+		// Recorded, 9:46: named without it, with the altar shut, and the talisman was dropped.
+		assertEquals("Your load wins the game - Keep your fire talisman, it opens that altar", planner.plan(s, SOLO).getDetail());
 		// Not for a much longer walk, nor without one.
 		assertEquals("Power up, then run to the water altar", planner.plan(s.toBuilder()
 			.guardianTravelTicks(ImmutableMap.of(Altar.WATER, 10, Altar.FIRE, 40)).build(), SOLO).getHeadline());

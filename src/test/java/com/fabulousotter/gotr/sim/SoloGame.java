@@ -292,6 +292,10 @@ class SoloGame
 			: n.getTarget() == Target.CELL_TILE ? n.getLocation() : AT.get(n.getTarget());
 		switch (n.getStep())
 		{
+			case DROP_ESSENCE :
+				ess--;
+				change++;
+				return;
 			case CRAFT_RUNES :
 				if (tick % 6 == 0)
 				{

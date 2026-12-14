@@ -704,17 +704,18 @@ public class Planner
 				return powerUp("");
 			}
 			// Without the altar it looks like something that can wait, and that one closes meanwhile.
-			return powerUp(soloWinsWithEssence(s, c) ? "Your load wins the game" : after.getAltar().getCellTier().getLabel() + " cell there").toBuilder()
+			return powerUp((soloWinsWithEssence(s, c) ? "Your load wins the game" : after.getAltar().getCellTier().getLabel() + " cell there")
+				+ (talisman ? " - Keep your " + after.getAltar().getLabel().toLowerCase() + " talisman, it opens that altar" : "")).toBuilder()
 				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").build();
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
 		if (soloTopsUpBarrier(s, c, next))
 		{
-			next = takeWeakCell("For your barrier: it is low, and no better cell can be had", Urgency.NORMAL);
+			next = takeWeakCell(s, "For your barrier: it is low, and no better cell can be had", Urgency.NORMAL);
 		}
 		else if (soloTakesWeakAlong(s, c, next))
 		{
-			next = takeWeakCell("For your barrier, on the way to the " + next.getAltar().getLabel().toLowerCase() + " altar", Urgency.NORMAL);
+			next = takeWeakCell(s, "For your barrier, on the way to the " + next.getAltar().getLabel().toLowerCase() + " altar", Urgency.NORMAL);
 		}
 		if (c.getStrategy() == Strategy.SOLO && pastOpening(s) && soloBarrierUnder(s, c, SOLO_BARRIER_NAMED_PERCENT))
 		{
@@ -933,18 +934,24 @@ public class Planner
 		{
 			return spendCellBeforeGame(s, c, "");
 		}
-		return canTakeWeakCell(s) ? takeWeakCell("Finish setting up before you mine", Urgency.NORMAL) : null;
+		return canTakeWeakCell(s) ? takeWeakCell(s, "Finish setting up before you mine", Urgency.NORMAL) : null;
 	}
 
-	private static Instruction takeWeakCell(String detail, Urgency urgency)
+	private static Instruction takeWeakCell(Snapshot s, String detail, Urgency urgency)
 	{
+		if (s.getFreeSlots() <= 0)
+		{
+			return Instruction.builder().step(Step.DROP_ESSENCE).headline("Drop one essence for a weak cell")
+				.detail(detail).items(ESSENCE_ITEM).urgency(urgency).build();
+		}
 		return Instruction.builder().step(Step.PRE_TAKE_WEAK_CELL).headline("Collect a weak cell")
 			.detail(detail).target(Target.WEAK_CELL_TABLE).urgency(urgency).build();
 	}
 
+	// With a full load an essence makes room for it: the guardian or barrier is worth more.
 	private static boolean canTakeWeakCell(Snapshot s)
 	{
-		return s.getChargedCell() == null && s.isWeakCellTablePresent() && s.getFreeSlots() > 0;
+		return s.getChargedCell() == null && s.isWeakCellTablePresent() && (s.getFreeSlots() > 0 || (pastOpening(s) && s.getEssence() > 0));
 	}
 
 	/**
@@ -980,7 +987,7 @@ public class Planner
 		boolean down = soloTile(s) != null && !openingRunUnderway(s, c);
 		if (down && canTakeWeakCell(s))
 		{
-			return takeWeakCell("Rebuild the centre barrier with it", Urgency.HIGH);
+			return takeWeakCell(s, "Rebuild the centre barrier with it", Urgency.HIGH);
 		}
 		if (s.getChargedCell() == null)
 		{
@@ -988,7 +995,7 @@ public class Planner
 			// on their way to the Great Guardian are handed in first.
 			// Nor is a player on the way into a portal turned round for a second one.
 			return (s.getLastStep() != Step.POWER_UP || !s.hasStones()) && (s.getLastStep() != Step.ENTER_PORTAL || s.getGuardiansActive() == 0) && soloAnyGuardian(s, c) && pastOpening(s) && canTakeWeakCell(s) && s.powerPercent() < RUMBLE_PERCENT && soloUsefulAltar(s, c) == null
-				? takeWeakCell(s.getGuardiansActive() == 0 ? "Make a guardian with it: you have none" : "Make a second guardian with it", Urgency.HIGH) : null;
+				? takeWeakCell(s, s.getGuardiansActive() == 0 ? "Make a guardian with it: you have none" : "Make a second guardian with it", Urgency.HIGH) : null;
 		}
 		BarrierState barrier = soloBarrier(s, c);
 		boolean failing = barrier != null && barrier.getHealthPercent() >= 0 && barrier.getHealthPercent() < CRITICAL_PERCENT;
@@ -1451,7 +1458,7 @@ public class Planner
 		WorldPoint right = weakRightTile(s, c, CellTier.WEAK);
 		if (right != null && canTakeWeakCell(s) && s.getGuardiansActive() > 0 && !soloBarrierFirst(s, c, CellTier.WEAK))
 		{
-			return takeWeakCell("For the far right, to soften the 60% explosion", Urgency.NORMAL);
+			return takeWeakCell(s, "For the far right, to soften the 60% explosion", Urgency.NORMAL);
 		}
 		int missing = soloShort(s);
 		// A run under way is finished; one is not begun for a handful.
