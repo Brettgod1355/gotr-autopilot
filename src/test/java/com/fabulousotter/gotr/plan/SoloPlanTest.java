@@ -1737,4 +1737,27 @@ public class SoloPlanTest
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
 		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().barriers(centre(CellTier.OVERCHARGED, 60)).build(), SOLO).getStep());
 	}
+
+	@Test
+	public void noMoreIsMinedThanWinsTheGame()
+	{
+		// Recorded, 12:49: 98%, 5 fragments, and "Mine the large guardian remains, 5 / 39 fragments" where three more won the game.
+		Snapshot s = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.ACTIVE).anyPortalThisGame(true).altarVisitedThisGame(true)
+			.secondsSinceStart(769).maxPower(263).power(258).secondsToNextPortal(100).secondsSinceLastPortal(40)
+			.guardiansActive(2).unchargedCells(5).chisel(true).pickaxe(true).freeSlots(21).runecraftLevel(64).agilityLevel(59)
+			.activeElemental(Altar.AIR).activeCatalytic(Altar.BLOOD).altarSecondsRemaining(4).fragments(5).barriers(centre(CellTier.OVERCHARGED, 74))
+			.pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 0, 18, false)))
+			.travelTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS, 12, Target.LARGE_REMAINS, 35, Target.WORKBENCH, 10))
+			.returnTicks(ImmutableMap.of(Target.GUARDIAN_REMAINS, 7, Target.LARGE_REMAINS, 45)).lastStep(Step.POWER_UP).build();
+		Instruction next = planner.plan(s, SOLO);
+		assertEquals(Step.MINE_FRAGMENTS, next.getStep());
+		assertEquals(Target.GUARDIAN_REMAINS, next.getTarget());
+		assertEquals("5 / 8 fragments - Enough to win the game", next.getDetail());
+		// Nothing in hand, and a little more to go.
+		assertEquals("0 / 8 fragments - Enough to win the game", planner.plan(s.toBuilder().fragments(0).build(), SOLO).getDetail());
+		assertEquals("5 / 16 fragments - Enough to win the game", planner.plan(s.toBuilder().power(250).build(), SOLO).getDetail());
+		// Enough in hand is crafted, and earlier in the game a run is a full load.
+		assertEquals("Craft your last load: it wins the game", planner.plan(s.toBuilder().fragments(8).build(), SOLO).getHeadline());
+		assertEquals("5 / 39 fragments", planner.plan(s.toBuilder().power(180).build(), SOLO).getDetail());
+	}
 }

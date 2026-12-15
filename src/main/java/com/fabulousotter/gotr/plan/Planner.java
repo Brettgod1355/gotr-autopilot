@@ -859,9 +859,28 @@ public class Planner
 	 */
 	private static boolean soloOneLoadLeft(Snapshot s, PlannerSettings c)
 	{
-		int needed = s.getMaxPower() - s.getPower() - s.stonesTotal() + 3;
 		return c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.powerPercent() >= RUMBLE_PERCENT
-			&& needed <= s.essenceTotal() + Math.min(s.getFragments(), s.capacity());
+			&& soloEssenceToWin(s) <= s.essenceTotal() + Math.min(s.getFragments(), s.capacity());
+	}
+
+	private static int soloEssenceToWin(Snapshot s)
+	{
+		return s.getMaxPower() - s.getPower() - s.stonesTotal() + 3;
+	}
+
+	/**
+	 * How many fragments a run is for: a full load, or in Solo no more than win the game. For a handful the parts by the
+	 * workbench are quicker than the walk to the large remains.
+	 */
+	private static int loadFragments(Snapshot s, PlannerSettings c)
+	{
+		int room = s.capacity();
+		if (c.getStrategy() != Strategy.SOLO || s.getMaxPower() <= 0 || s.powerPercent() < RUMBLE_PERCENT)
+		{
+			return room;
+		}
+		int wins = soloEssenceToWin(s) - s.essenceTotal();
+		return wins > 0 ? Math.min(room, wins) : room;
 	}
 
 	// Solo: what is crafted next wins the game, so there is no run for another cell, unless a guardian is about to fall.
@@ -1801,7 +1820,7 @@ public class Planner
 			return soloOpeningMine(s);
 		}
 		// The opening run is the configured size; with the altars open a run is a load.
-		return mineFragments(s, c, s.isAnyPortalThisGame() || altarsOpen(s) ? s.capacity() : c.getOpeningFragmentTarget());
+		return mineLoad(s, c, s.isAnyPortalThisGame() || altarsOpen(s) ? loadFragments(s, c) : c.getOpeningFragmentTarget());
 	}
 
 	private Instruction massPlan(Snapshot s, PlannerSettings c)
@@ -2710,10 +2729,11 @@ public class Planner
 		{
 			return null;
 		}
-		int room = s.capacity();
+		int room = loadFragments(s, c);
 		int fragments = s.getFragments();
 		int remaining = room - fragments;
-		if (remaining <= 0 || !miningLegWorthIt(s, remaining))
+		// The last few that win the game are worth any walk: crafted without them, it takes one more altar.
+		if (remaining <= 0 || (room == s.capacity() && !miningLegWorthIt(s, remaining)))
 		{
 			return null;
 		}
@@ -2732,7 +2752,13 @@ public class Planner
 		{
 			return null;
 		}
-		return mineFragments(s, c, room);
+		return mineLoad(s, c, room);
+	}
+
+	private Instruction mineLoad(Snapshot s, PlannerSettings c, int target)
+	{
+		Instruction mine = mineFragments(s, c, target);
+		return target < s.capacity() && target == loadFragments(s, c) ? mine.toBuilder().detail(mine.getDetail() + " - Enough to win the game").build() : mine;
 	}
 
 	/**
