@@ -696,7 +696,7 @@ public class Planner
 			Instruction after = afterStones(s, c);
 			Altar altar = after.getStep() == Step.GO_TO_ALTAR ? after.getAltar() : null;
 			int left = s.getAltarSecondsRemaining();
-			boolean talisman = altar != s.getActiveElemental() && altar != s.getActiveCatalytic();
+			boolean talisman = altar != null && AltarChooser.byTalisman(altar, s);
 			if (altar == null || (!talisman && left >= 0 && left <= walkSeconds(s, altar)
 				+ (altar.getCellTier() == CellTier.OVERCHARGED ? SOLO_DASH_SECONDS + 1 : SOLO_HAND_IN_SECONDS)))
 			{
@@ -705,7 +705,7 @@ public class Planner
 			}
 			// Without the altar it looks like something that can wait, and that one closes meanwhile.
 			return powerUp((soloWinsWithEssence(s, c) ? "Your load wins the game" : after.getAltar().getCellTier().getLabel() + " cell there")
-				+ (talisman ? " - Keep your " + after.getAltar().getLabel().toLowerCase() + " talisman, it opens that altar" : "")).toBuilder()
+				+ (talisman ? keepTalisman(after.getAltar()) : "")).toBuilder()
 				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").build();
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
@@ -935,6 +935,12 @@ public class Planner
 			return spendCellBeforeGame(s, c, "");
 		}
 		return canTakeWeakCell(s) ? takeWeakCell(s, "Finish setting up before you mine", Urgency.NORMAL) : null;
+	}
+
+	// Named while it is shut, the altar looks like a mistake and the talisman like something to drop.
+	private static String keepTalisman(Altar altar)
+	{
+		return " - Keep your " + altar.getLabel().toLowerCase() + " talisman, it opens that altar";
 	}
 
 	private static Instruction takeWeakCell(Snapshot s, String detail, Urgency urgency)
@@ -3045,7 +3051,7 @@ public class Planner
 				// Only one charged cell can be carried. Without the altar it looks like something that can wait.
 				AltarChoice open = AltarChooser.choose(s, c);
 				tend.headline((raises ? "Strengthen" : "Recharge") + " the barrier, then run to the " + open.getAltar().getLabel().toLowerCase() + " altar")
-					.detail(open.getAltar().getCellTier().getLabel() + " cell there, and you can carry only one");
+					.detail(open.getAltar().getCellTier().getLabel() + " cell there, and you can carry only one" + (open.isViaTalisman() ? keepTalisman(open.getAltar()) : ""));
 			}
 			else if (soloSparesCell(s, c))
 			{

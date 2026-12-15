@@ -227,6 +227,24 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void aTalismanCountsForAnAltarAboutToClose()
+	{
+		// Recorded, 6:50 to 7:00: to the barrier and then to fire by talisman, "Power up the Great Guardian" as fire itself opened, and back again.
+		Snapshot s = ready(43).fragments(61).essence(19).freeSlots(0).elementalStones(20).unchargedCells(10).chargedCell(CellTier.OVERCHARGED)
+			.pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 9, 9, false))).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(66)
+			.barriers(centre(CellTier.OVERCHARGED, 59)).talismans(ImmutableSet.of(Altar.FIRE)).lastStep(Step.CELL_BARRIER_RECHARGE)
+			.activeElemental(Altar.WATER).activeCatalytic(Altar.LAW).altarSecondsRemaining(3).build();
+		Instruction shut = planner.plan(s, SOLO);
+		assertEquals("Recharge the barrier, then run to the fire altar", shut.getHeadline());
+		assertTrue(shut.getDetail(), shut.getDetail().contains("Keep your fire talisman, it opens that altar"));
+		Snapshot opening = s.toBuilder().activeElemental(Altar.FIRE).activeCatalytic(null).altarSecondsRemaining(0).build();
+		assertEquals(shut.getHeadline(), planner.plan(opening, SOLO).getHeadline());
+		// With the time to get there it is an open altar like any other.
+		assertFalse(planner.plan(opening.toBuilder().altarSecondsRemaining(18).build(), SOLO).getDetail().contains("talisman"));
+		assertNotEquals(shut.getHeadline(), planner.plan(opening.toBuilder().talismans(ImmutableSet.of()).build(), SOLO).getHeadline());
+	}
+
+	@Test
 	public void anEssenceMakesRoomForAWeakCell()
 	{
 		// Recorded, 5:37: one guardian left, no useful altar, and 20 s of waiting with a full load and the table close by.

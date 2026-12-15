@@ -48,6 +48,8 @@ class AltarChooser
 	private static final int UNDER_WAY_SECONDS = 6;
 	/** The load that wins goes by talisman when that trip is no longer than this above the other. */
 	private static final int TALISMAN_WORTH_SECONDS = 5;
+	/** With less than this left an open altar counts as one for its talisman, if that is carried. */
+	private static final int TALISMAN_CLOSING_SECONDS = 15;
 
 	private AltarChooser()
 	{
@@ -88,6 +90,14 @@ class AltarChooser
 		return choose(s, c, inReach, false);
 	}
 
+	/** Whether the altar lets the player in however the rotation goes: shut or about to be, and its talisman in the bag. */
+	static boolean byTalisman(Altar altar, Snapshot s)
+	{
+		int left = s.getAltarSecondsRemaining();
+		boolean open = altar == s.getActiveElemental() || altar == s.getActiveCatalytic();
+		return s.getTalismans().contains(altar) && (!open || (left >= 0 && left < TALISMAN_CLOSING_SECONDS));
+	}
+
 	/** Whatever its cell, the shortest trip of those still open on arrival. */
 	@Nullable
 	static AltarChoice nearestInReach(Snapshot s, PlannerSettings c)
@@ -124,7 +134,7 @@ class AltarChooser
 			{
 				continue;
 			}
-			boolean viaTalisman = altar != s.getActiveElemental() && altar != s.getActiveCatalytic();
+			boolean viaTalisman = byTalisman(altar, s);
 			if (inReach && !viaTalisman && !reachable(altar, s))
 			{
 				continue;
