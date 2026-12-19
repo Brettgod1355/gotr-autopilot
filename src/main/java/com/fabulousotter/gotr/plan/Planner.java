@@ -168,8 +168,8 @@ public class Planner
 	private static final int SKIP_SPARE_SECONDS = 10;
 	/** The first altars open two minutes into a game. */
 	private static final int FIRST_ALTARS_SECONDS = 120;
-	/** Solo: too close to the next portal to begin crafting. Waiting any longer costs more than it saves. */
-	private static final int SOLO_PORTAL_SOON_SECONDS = 12;
+	/** Solo: too close to the next portal to begin crafting: the fragments last longer, and as many games are won. */
+	private static final int SOLO_PORTAL_SOON_SECONDS = 24;
 	/** Solo: the setup is left for the remains once the first altars are this close. */
 	private static final int SOLO_SETUP_UNTIL_SECONDS = 60;
 	/** Solo: a barrier is built at 40% of its health, and a weak cell gives a weak one another 20%. */

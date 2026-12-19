@@ -1802,4 +1802,18 @@ public class SoloPlanTest
 		assertEquals(Step.CELL_GUARDIAN, planner.plan(s.toBuilder().guardiansActive(0).guardianTiers(ImmutableList.of()).build(), SOLO).getStep());
 		assertEquals(Step.CELL_GUARDIAN, planner.plan(s.toBuilder().activeElemental(Altar.WATER).build(), SOLO).getStep());
 	}
+
+	@Test
+	public void noLoadIsBegunRightBeforeAPortal()
+	{
+		// Recorded, 4:38: 22 fragments crafted from 16 s before a portal, which then had room for 14 essence only.
+		Snapshot s = recorded(19).fragments(81).freeSlots(21).unchargedCells(6).chargedCell(CellTier.OVERCHARGED).guardianHealth(100).barriers(centre(CellTier.STRONG, 50)).secondsSinceStart(278)
+			.activeElemental(Altar.WATER).activeCatalytic(Altar.DEATH).altarSecondsRemaining(17).secondsToNextPortal(16).build();
+		Instruction next = planner.plan(s, SOLO);
+		assertEquals(Step.MINE_FRAGMENTS, next.getStep());
+		assertEquals("Mine here until the portal opens in ~16s", next.getHeadline());
+		// One begun in time is finished.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(40).build(), SOLO).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().essence(9).freeSlots(12).lastStep(Step.CRAFT_ESSENCE).build(), SOLO).getStep());
+	}
 }
