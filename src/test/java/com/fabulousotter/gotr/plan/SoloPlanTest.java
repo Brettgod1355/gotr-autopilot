@@ -361,10 +361,11 @@ public class SoloPlanTest
 			assertFalse(planner.plan(held.toBuilder().guardianHealth(fine).build(), SOLO).getDetail().contains("last seen"));
 		}
 		assertFalse(planner.plan(s, MASS).getDetail().contains("last seen"));
-		// The portal is left for it only with a cell for the next one.
+		// The portal is left for it, with or without a cell for the next one, unless the barrier stands the visit.
 		Snapshot portal = held.toBuilder().secondsSinceStart(440).portalOpen(true).portalSecondsRemaining(20).barriers(centre(CellTier.STRONG, 45)).build();
 		assertNotEquals(Step.ENTER_PORTAL, planner.plan(portal, SOLO).getStep());
-		assertEquals(Step.ENTER_PORTAL, planner.plan(portal.toBuilder().chargedCell(null).build(), SOLO).getStep());
+		assertNotEquals(Step.ENTER_PORTAL, planner.plan(portal.toBuilder().chargedCell(null).build(), SOLO).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(portal.toBuilder().chargedCell(null).barriers(centre(CellTier.STRONG, 66)).build(), SOLO).getStep());
 		assertEquals(Step.ENTER_PORTAL, planner.plan(portal.toBuilder().guardianHealth(60).build(), SOLO).getStep());
 		assertEquals(Step.ENTER_PORTAL, planner.plan(portal.toBuilder().lastStep(Step.ENTER_PORTAL).build(), SOLO).getStep());
 	}
@@ -731,8 +732,8 @@ public class SoloPlanTest
 			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).guardianHealth(-1).barriers(centre(CellTier.MEDIUM, 26))
 			.activeElemental(Altar.WATER).activeCatalytic(Altar.BODY).altarSecondsRemaining(19).build();
 		assertEquals("Strengthen the medium barrier", planner.plan(s, SOLO).getHeadline());
-		// Kept for a guardian that is weak, and with the barrier in fair health.
-		assertNotEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(s.toBuilder().guardianHealth(40).build(), SOLO).getStep());
+		// That low also with a guardian that is weak, and kept for one with the barrier in fair health.
+		assertEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(s.toBuilder().guardianHealth(40).build(), SOLO).getStep());
 		assertNotEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(s.toBuilder().barriers(centre(CellTier.MEDIUM, 50)).build(), SOLO).getStep());
 	}
 
@@ -1761,5 +1762,44 @@ public class SoloPlanTest
 		// Enough in hand is crafted, and earlier in the game a run is a full load.
 		assertEquals("Craft your last load: it wins the game", planner.plan(s.toBuilder().fragments(8).build(), SOLO).getHeadline());
 		assertEquals("5 / 39 fragments", planner.plan(s.toBuilder().power(180).build(), SOLO).getDetail());
+	}
+
+	@Test
+	public void aCellIsNotKeptWhileTheBarrierWearsAwayOutOfSight()
+	{
+		// Recorded, 13:51 to 14:17: "keep your cell for the next guardian" and a load crafted, the barrier seen at 30% and at 14% when it was next.
+		Snapshot s = ready(56).fragments(109).freeSlots(21).unchargedCells(6).chargedCell(CellTier.OVERCHARGED).guardianHealth(53).secondsSinceStart(831)
+			.barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 30, 24))).activeElemental(Altar.EARTH).activeCatalytic(Altar.DEATH)
+			.altarSecondsRemaining(18).secondsToNextPortal(30).lastStep(Step.DEPOSIT_RUNES).build();
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s, SOLO).getStep());
+		Snapshot sound = s.toBuilder().barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 44, 40))).build();
+		assertNotEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(sound, SOLO).getStep());
+		// Better than thought once in view, the cell is placed all the same.
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(sound.toBuilder().lastStep(Step.CELL_BARRIER_RECHARGE).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void aPortalIsLeftAloneWithTheGuardiansAboutToFall()
+	{
+		// Recorded, 14:38: in with both guardians at 20% and the barrier down to some 28%, out with none of them and 18%, and lost.
+		Snapshot s = ready(56).fragments(70).freeSlots(19).unchargedCells(5).chargedCell(CellTier.MEDIUM).guardianHealth(20).secondsSinceStart(878)
+			.portalOpen(true).portalSecondsRemaining(12).secondsToNextPortal(-1).barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 34, 28)))
+			.activeElemental(Altar.AIR).activeCatalytic(Altar.LAW).altarSecondsRemaining(15).lastStep(Step.LEAVE_ALTAR).build();
+		assertNotEquals(Step.ENTER_PORTAL, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().guardianHealth(60).build(), SOLO).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 70, 64))).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void aGuardianThatFallsDoesNotCostTheFireAltar()
+	{
+		// Recorded, 4:44: on the way to the barrier with a strong cell and then to fire, a weak guardian fell: "Make a strong catalytic guardian", and fire closed.
+		Snapshot s = recorded(26).fragments(109).freeSlots(2).essence(20).unchargedCells(8).chargedCell(CellTier.STRONG).guardiansActive(1)
+			.guardianTiers(ImmutableList.of(CellTier.WEAK)).guardianHealth(100).secondsSinceStart(284).barriers(centre(CellTier.STRONG, 42))
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.DEATH).altarSecondsRemaining(14).secondsToNextPortal(16).lastStep(Step.CELL_BARRIER_RECHARGE).build();
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s, SOLO).getStep());
+		// With none left, or no such altar, the guardian comes first.
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(s.toBuilder().guardiansActive(0).guardianTiers(ImmutableList.of()).build(), SOLO).getStep());
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(s.toBuilder().activeElemental(Altar.WATER).build(), SOLO).getStep());
 	}
 }

@@ -87,6 +87,8 @@ public class Planner
 	private static final int SOLO_BY_THE_TABLE_SECONDS = 2;
 	/** Solo: barrier health above which a good cell is kept for the next guardian. */
 	private static final int SOLO_KEEP_CELL_PERCENT = 25;
+	/** The same for what may be left of it by now. */
+	private static final int SOLO_KEEP_CELL_LEFT_PERCENT = 35;
 	/** Solo: barrier health below which an overcharged cell is not wasted on an overcharged barrier, which it gives a quarter. */
 	private static final int SOLO_HEAL_PERCENT = 90;
 	/** Solo: a load with no more room than this goes to the altar as it is. */
@@ -130,6 +132,8 @@ public class Planner
 	private static final int SOLO_BARRIER_FRAIL_GUARDED_POINTS = 30;
 	/** Solo: the health points with which it lasts a portal visit even if a guardian falls meanwhile. */
 	private static final int SOLO_BARRIER_STANDS_POINTS = 100;
+	/** Solo: the health points it may still have with which it is left for a portal while a guardian is about to fall. */
+	private static final int SOLO_BARRIER_LEFT_POINTS = 130;
 	private static final int SOLO_BARRIER_RAISE_POINTS = 30;
 	/** Solo: this close to the centre tile a lost barrier is rebuilt with the cell in hand, whatever it is. */
 	private static final int SOLO_AT_THE_BARRIER_TILES = 6;
@@ -1054,7 +1058,8 @@ public class Planner
 			int enough = s.powerPercent() >= SOLO_NEARLY_WON_PERCENT ? SOLO_BARRIER_FRAIL_POINTS
 				: soloGuarded(s, c) ? SOLO_BARRIER_GUARDED_POINTS
 				: guardiansOf(s, CellTier.STRONG) == 0 ? SOLO_BARRIER_ALONE_POINTS : SOLO_BARRIER_PORTAL_POINTS;
-			if (soloBarrierPoints(s, c) < enough)
+			if (soloBarrierPoints(s, c) < enough
+				|| (soloGuardianLow(s, c) && s.powerPercent() < SOLO_NEARLY_WON_PERCENT && soloBarrierPointsLeft(s, c) < SOLO_BARRIER_LEFT_POINTS))
 			{
 				return true;
 			}
@@ -1132,6 +1137,14 @@ public class Planner
 		return barrier.getHealthPercent() < 0 ? 20 : barrier.getTier().getBarrierHealth() * barrier.getHealthPercent() / 100;
 	}
 
+	// The same for what may be left by now.
+	private static int soloBarrierPointsLeft(Snapshot s, PlannerSettings c)
+	{
+		BarrierState barrier = soloBarrier(s, c);
+		return barrier == null || barrier.getHealthPercent() < 0 ? soloBarrierPoints(s, c)
+			: barrier.getTier().getBarrierHealth() * barrier.getEstimatedPercent() / 100;
+	}
+
 	private static boolean soloBarrierUnder(Snapshot s, PlannerSettings c, int percent)
 	{
 		BarrierState barrier = soloBarrier(s, c);
@@ -1189,7 +1202,7 @@ public class Planner
 	{
 		int barrier = soloBarrierRank(s, c);
 		if (c.getStrategy() != Strategy.SOLO || tier != CellTier.STRONG || s.getGuardiansActive() == 0 || s.getUnchargedCells() == 0
-			|| barrier == 0 || barrier >= CellTier.STRONG.getRank())
+			|| barrier == 0)
 		{
 			return null;
 		}
@@ -1201,7 +1214,7 @@ public class Planner
 		{
 			return StrongCell.BARRIER;
 		}
-		return left >= 0 && left <= STRONG_CELL_WAIT_SECONDS ? StrongCell.WAIT : null;
+		return barrier < CellTier.STRONG.getRank() && left >= 0 && left <= STRONG_CELL_WAIT_SECONDS ? StrongCell.WAIT : null;
 	}
 
 	private enum StrongCell
@@ -3190,9 +3203,14 @@ public class Planner
 		{
 			return false;
 		}
+		boolean healing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
+		// Out of sight it goes on losing health, and a cell kept meanwhile is in the way of the next one.
+		if (barrier.getHealthPercent() >= 0 && barrier.getEstimatedPercent() < SOLO_KEEP_CELL_LEFT_PERCENT + (healing ? 10 : 0))
+		{
+			return false;
+		}
 		// With the guardians in good health a worn barrier comes first. A walk there goes on, whatever is seen on the way.
 		// An overcharged cell makes a low medium one strong, with four times the health it had left.
-		boolean healing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
 		int worn = tier == CellTier.STRONG ? SOLO_BARRIER_WORN_PERCENT : barrier.getTier() == CellTier.MEDIUM ? SOLO_RAISE_MEDIUM_PERCENT : 0;
 		if (worn > 0 && soloBarrierUnder(s, c, worn + (healing ? 10 : 0))
 			&& (healing || s.getGuardianHealth() < 0 || s.getGuardianHealth() >= SOLO_GUARDIAN_SOUND_PERCENT))
