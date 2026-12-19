@@ -1498,6 +1498,11 @@ public class Planner
 			{
 				mine = mine.toBuilder().headline(miningHeadline(s.getLastTarget())).target(s.getLastTarget()).build();
 			}
+			else if (mine.getTarget() == Target.LARGE_REMAINS && changesOnTheTrip(s))
+			{
+				// A good altar among the next pair would call the player back as they arrive.
+				mine = mine.toBuilder().headline(miningHeadline(Target.GUARDIAN_REMAINS)).target(Target.GUARDIAN_REMAINS).build();
+			}
 			if (eta >= 0 && eta <= (far ? SOLO_LEAVE_REMAINS_SECONDS : SOLO_STAY_FOR_PORTAL_SECONDS))
 			{
 				mine = mine.toBuilder().headline("Mine here until the portal opens in ~" + eta + "s").target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
@@ -1505,6 +1510,13 @@ public class Planner
 			return mine.toBuilder().detail(mine.getDetail() + " - to finish the game once past 60%").build();
 		}
 		return null;
+	}
+
+	// The altars change before a trip to the large remains and back is worth its walk.
+	private static boolean changesOnTheTrip(Snapshot s)
+	{
+		int rot = s.getAltarSecondsRemaining();
+		return rot >= 0 && rot <= 2 * walkSeconds(s, Target.LARGE_REMAINS, 15) + 10;
 	}
 
 	// Solo: nothing left to improve before the end.
@@ -2869,7 +2881,7 @@ public class Planner
 		int target = s.isAnyPortalThisGame() || altarsOpen(s) ? s.getFragments() + c.getMinFragmentsToCraft()
 			: Math.max(s.getFragments() + c.getMinFragmentsToCraft(), c.getOpeningFragmentTarget());
 		Target remains = miningTarget(s, target - s.getFragments());
-		if (remains == Target.LARGE_REMAINS && rot >= 0 && rot <= 2 * walkSeconds(s, Target.LARGE_REMAINS, 15) + 10)
+		if (remains == Target.LARGE_REMAINS && changesOnTheTrip(s))
 		{
 			remains = Target.GUARDIAN_REMAINS;
 		}

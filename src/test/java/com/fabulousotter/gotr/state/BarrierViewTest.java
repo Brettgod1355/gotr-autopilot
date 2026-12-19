@@ -211,12 +211,17 @@ public class BarrierViewTest
 		memory.appeared(CENTRE, 60);
 		memory.inView(CENTRE, -1, 60);
 		assertEquals(30, memory.healthAt(CENTRE, 60, false));
+		// Recorded, 6:26: the health bar came four ticks after the barrier, which was taken for a full one at the third.
 		memory.inView(CENTRE, -1, 63);
-		assertEquals(-1, memory.healthAt(CENTRE, 63, false));
-		memory.inView(CENTRE, 40, 64);
+		assertEquals(30, memory.healthAt(CENTRE, 63, false));
+		memory.inView(CENTRE, -1, 64);
+		assertEquals(30, memory.healthAt(CENTRE, 64, false));
+		memory.inView(CENTRE, -1, 65);
+		assertEquals(-1, memory.healthAt(CENTRE, 65, false));
+		memory.inView(CENTRE, 40, 66);
 		memory.tile(CENTRE, 1, false);
-		assertEquals(40, memory.healthAt(CENTRE, 64, false));
+		assertEquals(40, memory.healthAt(CENTRE, 66, false));
 		memory.tile(CENTRE, 2, false);
-		assertEquals(-1, memory.healthAt(CENTRE, 64, false));
+		assertEquals(-1, memory.healthAt(CENTRE, 66, false));
 	}
 }

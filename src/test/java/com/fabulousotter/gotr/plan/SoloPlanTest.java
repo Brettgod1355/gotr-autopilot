@@ -1068,7 +1068,9 @@ public class SoloPlanTest
 		assertEquals(Step.MINE_FRAGMENTS, begin.getStep());
 		assertEquals(Target.GUARDIAN_REMAINS_ENTRANCE, begin.getTarget());
 		// Begun in time, the far one is kept to, on the way and once there.
-		assertEquals(Target.LARGE_REMAINS, planner.plan(s.toBuilder().secondsToNextPortal(60).build(), SOLO).getTarget());
+		assertEquals(Target.LARGE_REMAINS, planner.plan(s.toBuilder().secondsToNextPortal(60).altarSecondsRemaining(-1).build(), SOLO).getTarget());
+		// Recorded, 6:04: to the large remains 13 s before the altars changed, and back for fire on arrival.
+		assertEquals(Target.GUARDIAN_REMAINS, planner.plan(s.toBuilder().secondsToNextPortal(68).altarSecondsRemaining(13).build(), SOLO).getTarget());
 		Snapshot underway = s.toBuilder().secondsToNextPortal(34).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS).build();
 		assertEquals(Target.LARGE_REMAINS, planner.plan(underway, SOLO).getTarget());
 		assertEquals(Target.GUARDIAN_REMAINS_ENTRANCE, planner.plan(underway.toBuilder().secondsToNextPortal(19).build(), SOLO).getTarget());

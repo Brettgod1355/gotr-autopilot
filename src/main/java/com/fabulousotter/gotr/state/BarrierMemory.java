@@ -35,8 +35,8 @@ import net.runelite.api.coords.WorldPoint;
 class BarrierMemory
 {
 	static final int KEEP_TICKS = 100;
-	// A damaged barrier always shows its health bar: none this long after coming into view is full health.
-	static final int SETTLE_TICKS = 3;
+	// A damaged barrier always shows its health bar, up to four ticks after coming into view: none by then is full health.
+	static final int SETTLE_TICKS = 5;
 
 	private final Map<WorldPoint, Integer> tileIds = new HashMap<>();
 	private final Map<WorldPoint, Integer> health = new HashMap<>();
