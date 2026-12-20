@@ -1816,4 +1816,23 @@ public class SoloPlanTest
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(40).build(), SOLO).getStep());
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().essence(9).freeSlots(12).lastStep(Step.CRAFT_ESSENCE).build(), SOLO).getStep());
 	}
+
+	@Test
+	public void aMediumBarrierIsRaisedOnTheWayToAStrongAltar()
+	{
+		// Recorded, 3:20 to 4:00: a full load and an overcharged cell in hand, the medium barrier at 50%, and "Mine nearby" through earth and nature.
+		Snapshot s = recorded(10).fragments(139).essence(20).freeSlots(0).unchargedCells(7).chargedCell(CellTier.OVERCHARGED).secondsSinceStart(200)
+			.guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.WEAK)).guardianHealth(100).barriers(centre(CellTier.MEDIUM, 50))
+			.activeElemental(Altar.EARTH).activeCatalytic(Altar.DEATH).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
+			.altarSecondsRemaining(19).secondsToNextPortal(100).build();
+		Instruction next = planner.plan(s, SOLO);
+		assertEquals(Step.CELL_BARRIER_UPGRADE, next.getStep());
+		assertEquals("Strengthen the barrier, then run to the earth altar", next.getHeadline());
+		assertTrue(next.getDetail().startsWith("Strong cell there"));
+		// Not for a lesser altar, nor for a barrier that is strong already, where only an overcharged one is waited for.
+		assertNotEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(s.toBuilder().activeElemental(Altar.WATER).build(), SOLO).getStep());
+		Instruction wait = planner.plan(s.toBuilder().barriers(centre(CellTier.STRONG, 60)).build(), SOLO);
+		assertNotEquals(Step.CELL_BARRIER_UPGRADE, wait.getStep());
+		assertFalse(wait.getDetail(), wait.getDetail().contains("strong or overcharged"));
+	}
 }

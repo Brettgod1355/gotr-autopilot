@@ -1414,13 +1414,13 @@ public class Planner
 		if (rot >= 0 && ((!mining && rot <= SOLO_WAIT_FOR_ALTARS_SECONDS) || enough))
 		{
 			return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline("Wait here: the altars change in " + rot + "s")
-				.detail("Only weaker cells now - Be ready to run to a strong or overcharged one")
+				.detail("Only weaker cells now - Be ready to run to " + soloWaitsFor(s, c) + " one")
 				.target(Target.CENTRE_WAIT).build();
 		}
 		// Near the altars and the piles, where the next cell is wanted at once.
 		return Instruction.builder().step(Step.MINE_FRAGMENTS)
 			.headline(rot >= 0 ? "Mine nearby: the altars change in " + rot + "s" : "Mine nearby until a good altar opens")
-			.detail(s.getFragments() + " fragments - Waiting for a strong or overcharged altar")
+			.detail(s.getFragments() + " fragments - Waiting for " + soloWaitsFor(s, c) + " altar")
 			.target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
 	}
 
@@ -3237,8 +3237,21 @@ public class Planner
 		int left = s.getAltarSecondsRemaining();
 		// Once on the way to the barrier the player does not turn round as the seconds run down. A talisman has none.
 		boolean underway = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
-		return open != null && open.getAltar().getCellTier() == CellTier.OVERCHARGED
+		return open != null && open.getAltar().getCellTier().isAtLeast(soloSwapsFor(s, barrier))
 			&& (left < 0 || left >= SOLO_SWAP_CELL_SECONDS || (underway && left > altarWalkSeconds(s, open)) || open.isViaTalisman());
+	}
+
+	// The least cell worth it: a strong one will do while the cell in hand raises a barrier that is medium or less.
+	private static CellTier soloSwapsFor(Snapshot s, @Nullable BarrierState barrier)
+	{
+		return barrier != null && barrier.getTier().getRank() <= CellTier.MEDIUM.getRank() && s.getChargedCell() != null
+			&& s.getChargedCell().getRank() > barrier.getTier().getRank() && s.powerPercent() < RUMBLE_PERCENT ? CellTier.STRONG : CellTier.OVERCHARGED;
+	}
+
+	// Solo: the altars worth waiting for. With a cell in hand that is kept, only those it would be swapped at.
+	private static String soloWaitsFor(Snapshot s, PlannerSettings c)
+	{
+		return soloKeepsCell(s, c) && soloSwapsFor(s, soloBarrier(s, c)) == CellTier.OVERCHARGED ? "an overcharged" : "a strong or overcharged";
 	}
 
 	// The solo barrier while it stands; with its place unknown, any barrier not left weak on purpose.
