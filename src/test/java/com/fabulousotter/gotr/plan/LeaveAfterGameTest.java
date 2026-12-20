@@ -58,6 +58,18 @@ public class LeaveAfterGameTest
 	}
 
 	@Test
+	public void aLostGameIsLeftAtOnce()
+	{
+		// Recorded: "Wait by the barrier, not safe to exit yet" for half a minute after a defeat, which gives no points.
+		for (Strategy strategy : Strategy.values())
+		{
+			Snapshot lost = over(GamePhase.CLOSING).gameLost(true).elementalStones(5).chargedCell(CellTier.STRONG).build();
+			assertEquals(Step.LEAVE_GAME, planner.plan(lost, leaving(strategy)).getStep());
+			assertNotEquals(Step.POWER_UP, planner.plan(lost, PlannerSettings.builder().strategy(strategy).build()).getStep());
+		}
+	}
+
+	@Test
 	public void onlyAfterAGamePlayedAndWithTheSettingOn()
 	{
 		// Come in for the next game: get ready as ever.

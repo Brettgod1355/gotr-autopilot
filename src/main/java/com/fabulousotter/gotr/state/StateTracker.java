@@ -331,6 +331,7 @@ public class StateTracker
 	private int savedElementalPoints = -1;
 	private int savedCatalyticPoints = -1;
 	private boolean pointsCredited;
+	private boolean gameLost;
 	private boolean playedGame;
 
 	private final RateTracker rates = new RateTracker();
@@ -642,6 +643,7 @@ public class StateTracker
 		{
 			phase = GamePhase.ACTIVE;
 			pointsCredited = false;
+			gameLost = false;
 		}
 	}
 
@@ -677,6 +679,7 @@ public class StateTracker
 			learnBreak(tick);
 			rates.reset();
 			pointsCredited = false;
+			gameLost = false;
 			phase = GamePhase.ACTIVE;
 			gameStartTick = tick;
 			openingUnderway = true;
@@ -703,6 +706,12 @@ public class StateTracker
 		if (msg.contains("points for using cells this game"))
 		{
 			cellEnergyCapped = true;
+			return;
+		}
+		// The rifts stay open for another 30 s all the same, and a message about that follows.
+		if (msg.contains("The Great Guardian was defeated"))
+		{
+			gameLost = true;
 			return;
 		}
 		if (msg.contains("The Portal Guardians will keep their rifts open for another 30 seconds"))
@@ -1743,6 +1752,7 @@ public class StateTracker
 			.weakCellTablePresent(landmarks.containsKey(ObjectID.GOTR_WEAK_CELLS))
 			.savedElementalPoints(savedElementalPoints)
 			.pointsCredited(pointsCredited)
+			.gameLost(gameLost)
 			.playedGame(playedGame)
 			.savedCatalyticPoints(savedCatalyticPoints)
 			.fragmentsPerTick(rates.largePerTick())

@@ -33,4 +33,11 @@ public class SafeToExitTest
 		check(true, in(GamePhase.COUNTDOWN, 0).pointsCredited(true));
 		check(null, in(GamePhase.ACTIVE, 40).location(Location.ALTAR_ROOM));
 	}
+
+	@Test
+	public void aLostGameHasNoPointsToWaitFor()
+	{
+		check(true, in(GamePhase.CLOSING, 1000).gameLost(true));
+		check(true, in(GamePhase.ENDED, 0).gameLost(true));
+	}
 }

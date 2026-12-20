@@ -59,6 +59,7 @@ import net.runelite.client.game.ItemManager;
 import org.junit.Before;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -200,6 +201,21 @@ public class StateTrackerTest
 		chat(260, "The rift will become active in 30 seconds.");
 		assertEquals(GamePhase.COUNTDOWN, at(261).getPhase());
 		assertEquals(-1, at(262).getSecondsSinceStart());
+	}
+
+	@Test
+	public void aDefeatIsRememberedUntilTheNextGame()
+	{
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
+		chat(100, "The rift becomes active!");
+		assertFalse(at(101).isGameLost());
+		chat(900, "<col=ef1020>The Great Guardian was defeated!</col>");
+		chat(900, "The Portal Guardians will keep their rifts open for another 30 seconds.");
+		Snapshot lost = at(901);
+		assertTrue(lost.isGameLost());
+		assertEquals(GamePhase.CLOSING, lost.getPhase());
+		chat(1100, "The rift becomes active!");
+		assertFalse(at(1101).isGameLost());
 	}
 
 	@Test

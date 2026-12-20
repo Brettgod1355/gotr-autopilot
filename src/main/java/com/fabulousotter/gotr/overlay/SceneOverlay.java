@@ -302,8 +302,8 @@ public class SceneOverlay extends Overlay
 	{
 		// Only while still inside: once through the barrier the question is answered.
 		// Points are credited when the rift closes, so a finished round counts even when the
-		// total message was filtered out of chat.
-		boolean credited = s.isPointsCredited() || s.getPhase() == GamePhase.ENDED;
+		// total message was filtered out of chat. After a lost game there are none to wait for.
+		boolean credited = s.isPointsCredited() || s.isGameLost() || s.getPhase() == GamePhase.ENDED;
 		return credited && s.getPhase() != GamePhase.ACTIVE && s.getLocation() == Location.TEMPLE;
 	}
 

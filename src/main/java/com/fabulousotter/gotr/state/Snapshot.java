@@ -178,6 +178,8 @@ public class Snapshot
 	@Builder.Default
 	int savedCatalyticPoints = -1;
 	boolean pointsCredited;
+	// The last game ended with the Great Guardian defeated: no points come of it.
+	boolean gameLost;
 	// In the minigame since a game that has been played, as opposed to having come in after it.
 	boolean playedGame;
 

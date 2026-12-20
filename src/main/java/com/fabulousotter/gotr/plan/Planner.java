@@ -323,7 +323,7 @@ public class Planner
 		{
 			return depositRunes(s);
 		}
-		boolean safe = s.getPhase() != GamePhase.ACTIVE && (s.getPhase() != GamePhase.CLOSING || s.isPointsCredited());
+		boolean safe = s.getPhase() != GamePhase.ACTIVE && (s.getPhase() != GamePhase.CLOSING || s.isPointsCredited() || s.isGameLost());
 		return safe
 			? Instruction.builder().step(Step.LEAVE_GAME).headline("Safe to exit now")
 				.detail("Leave through the barrier").target(Target.ENTRANCE_BARRIER).build()
@@ -397,7 +397,7 @@ public class Planner
 		boolean solo = c.getStrategy() == Strategy.SOLO;
 		if (s.getLocation() == Location.HUGE_REMAINS)
 		{
-			if ((solo || c.isLeaveAfterGame()) && !s.hasStones())
+			if ((solo || c.isLeaveAfterGame()) && (!s.hasStones() || s.isGameLost()))
 			{
 				return Instruction.builder().step(Step.LEAVE_HUGE_REMAINS).headline("Leave through the portal")
 					.detail(c.isLeaveAfterGame() ? "" : "Set up your barrier and guardian for the next game").target(Target.PORTAL).build();
@@ -537,6 +537,11 @@ public class Planner
 
 	private Instruction ended(Snapshot s, PlannerSettings c)
 	{
+		if (s.isGameLost())
+		{
+			// Neither stones nor a cell are worth anything now.
+			return leaves(s, c) ? leaveGame(s, c) : withPouchWarning(s, preGame(s, c));
+		}
 		// Fully charged, but the rift is still open: a load in an altar is crafted and handed in if there is time.
 		if (s.getLocation() == Location.ALTAR_ROOM && s.getAltarRoom() != null && s.essenceTotal() > 0
 			&& s.getSecondsToRiftClose() >= CRAFT_AND_HAND_IN_SECONDS)
@@ -2548,7 +2553,7 @@ public class Planner
 	 */
 	private Instruction inHugeRemains(Snapshot s, PlannerSettings c, boolean betweenRounds)
 	{
-		if (betweenRounds && s.hasStones() && s.getPhase() == GamePhase.CLOSING)
+		if (betweenRounds && s.hasStones() && s.getPhase() == GamePhase.CLOSING && !s.isGameLost())
 		{
 			// The rifts stay open 30 s past the closing message: the stones can still go in.
 			return Instruction.builder().step(Step.LEAVE_HUGE_REMAINS).headline("Leave and hand in your stones")

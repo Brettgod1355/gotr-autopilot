@@ -241,7 +241,7 @@ public class InstructionOverlay extends OverlayPanel
 
 	private boolean showsGamePoints(Snapshot s)
 	{
-		return config.gamePoints() && (s.getPhase() == GamePhase.ACTIVE || s.getPhase() == GamePhase.CLOSING);
+		return config.gamePoints() && (s.getPhase() == GamePhase.ACTIVE || (s.getPhase() == GamePhase.CLOSING && !s.isGameLost()));
 	}
 
 	/** A hundred energy is a point, and what is left over the chance of one more. Rounded down, as a point is not yet made at 99. */
