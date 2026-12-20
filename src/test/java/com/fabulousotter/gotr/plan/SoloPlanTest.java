@@ -1888,4 +1888,48 @@ public class SoloPlanTest
 		// Full, or out of fragments, it goes to the altar.
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().fragments(0).chargedCell(null).build(), SOLO).getStep());
 	}
+
+	@Test
+	public void anAltarIsOnlyNamedWhenTheRunFollows()
+	{
+		// Recorded, 2:42: "Strengthen the barrier, then run to the earth altar", and with the cell placed "Enter the portal".
+		Snapshot s = recorded(10).fragments(138).freeSlots(22).unchargedCells(8).chargedCell(CellTier.STRONG).secondsSinceStart(162)
+			.guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.WEAK)).guardianHealth(100).barriers(centre(CellTier.WEAK, 60))
+			.activeElemental(Altar.EARTH).activeCatalytic(null).altarSecondsRemaining(17).guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 10))
+			.portalOpen(true).portalSecondsRemaining(21).secondsToNextPortal(-1).build();
+		assertEquals("Strengthen the weak barrier", planner.plan(s, SOLO).getHeadline());
+		Snapshot shut = s.toBuilder().portalOpen(false).portalSecondsRemaining(-1).secondsToNextPortal(100).build();
+		assertEquals("Strengthen the barrier, then run to the earth altar", planner.plan(shut, SOLO).getHeadline());
+		// Recorded, 4:33: the nature altar named with 5 s left and stones to hand in first.
+		Snapshot late = shut.toBuilder().altarSecondsRemaining(8).elementalStones(5).lastStep(Step.CELL_BARRIER_UPGRADE).build();
+		assertEquals("Strengthen the weak barrier", planner.plan(late, SOLO).getHeadline());
+	}
+
+	@Test
+	public void noEssenceIsDroppedAsTheAltarsChange()
+	{
+		// Recorded, 3:17: "Drop one essence for a weak cell" 2 s before the earth altar opened.
+		Snapshot s = recorded(10).fragments(138).essence(20).freeSlots(0).unchargedCells(8).guardiansActive(1).secondsSinceStart(197)
+			.guardianTiers(ImmutableList.of(CellTier.STRONG)).guardianHealth(100).barriers(centre(CellTier.MEDIUM, 50))
+			.activeElemental(Altar.WATER).activeCatalytic(null).altarSecondsRemaining(2).secondsToNextPortal(99).build();
+		assertNotEquals(Step.DROP_ESSENCE, planner.plan(s, SOLO).getStep());
+		assertNotEquals(Step.DROP_ESSENCE, planner.plan(s.toBuilder().lastStep(Step.DROP_ESSENCE).build(), SOLO).getStep());
+		assertEquals(Step.DROP_ESSENCE, planner.plan(s.toBuilder().activeElemental(Altar.AIR).altarSecondsRemaining(15).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void aLoadBegunIsFinishedBeforeATalismanIsUsed()
+	{
+		// Recorded, 8:56: half way through a load "Recharge the barrier, then run to the fire altar", which the talisman kept open.
+		Snapshot s = game().maxPower(263).power(176).fragments(30).essence(20).freeSlots(1).unchargedCells(8).chargedCell(CellTier.OVERCHARGED)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).secondsSinceStart(536).guardianHealth(53)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).barriers(centre(CellTier.OVERCHARGED, 72))
+			.activeElemental(Altar.AIR).activeCatalytic(Altar.BODY).altarSecondsRemaining(18).talismans(ImmutableSet.of(Altar.FIRE)).secondsToNextPortal(43)
+			.lastStep(Step.CRAFT_ESSENCE).build();
+		Step next = planner.plan(s, SOLO).getStep();
+		assertTrue(next.name(), next == Step.CRAFT_ESSENCE || next == Step.FILL_POUCHES);
+		Instruction full = planner.plan(s.toBuilder().fragments(14).essence(20).freeSlots(0)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).build(), SOLO);
+		assertEquals("Recharge the barrier, then run to the fire altar", full.getHeadline());
+	}
 }
