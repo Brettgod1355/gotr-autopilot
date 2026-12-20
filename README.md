@@ -65,6 +65,8 @@ Feedback from real games is one of the best ways to help improve the plugin. Ple
 
 Lost games help the most, but videos of games that went well are useful too.
 
+To ask a question, make a suggestion or talk about a game, join the [Discord](https://discord.gg/c85DK83jWx).
+
 ## Credits
 
 GOTR Autopilot was created by [FabulousOtter](https://github.com/FabulousOtter/gotr-autopilot).
