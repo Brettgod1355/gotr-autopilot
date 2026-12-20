@@ -1835,4 +1835,23 @@ public class SoloPlanTest
 		assertNotEquals(Step.CELL_BARRIER_UPGRADE, wait.getStep());
 		assertFalse(wait.getDetail(), wait.getDetail().contains("strong or overcharged"));
 	}
+
+	@Test
+	public void aPortalThatOpensDoesNotCutTheRunToFireShort()
+	{
+		// Recorded, 7:10: "Recharge the barrier, then run to the fire altar", and three tiles from the barrier "Enter the portal". Both were done in time.
+		Snapshot s = ready(60).fragments(108).freeSlots(22).unchargedCells(2).chargedCell(CellTier.OVERCHARGED).guardianHealth(26).secondsSinceStart(430)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).barriers(centre(CellTier.OVERCHARGED, 50))
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.BLOOD).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).altarSecondsRemaining(7)
+			.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 8)).portalOpen(true).portalSecondsRemaining(25).secondsToNextPortal(-1).lastStep(Step.CELL_BARRIER_RECHARGE).build();
+		Instruction place = planner.plan(s, SOLO);
+		assertEquals(Step.CELL_BARRIER_RECHARGE, place.getStep());
+		assertEquals("Recharge the barrier, then run to the fire altar", place.getHeadline());
+		Snapshot placed = s.toBuilder().chargedCell(null).barriers(centre(CellTier.OVERCHARGED, 74)).altarSecondsRemaining(6).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(placed, SOLO).getStep());
+		// Back with the next cell the portal is entered, and without such an altar at once.
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().activeElemental(Altar.AIR).activeCatalytic(null).altarSecondsRemaining(11)
+			.barriers(centre(CellTier.OVERCHARGED, 74)).portalSecondsRemaining(11).lastStep(Step.LEAVE_ALTAR).build(), SOLO).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().activeElemental(Altar.AIR).build(), SOLO).getStep());
+	}
 }

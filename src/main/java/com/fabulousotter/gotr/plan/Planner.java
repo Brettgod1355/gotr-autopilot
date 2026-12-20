@@ -1045,7 +1045,7 @@ public class Planner
 		{
 			return false;
 		}
-		if (soloOneLoadLeft(s, c))
+		if (soloOneLoadLeft(s, c) || soloFinishesSwap(s, c))
 		{
 			return true;
 		}
@@ -1080,6 +1080,20 @@ public class Planner
 		}
 		AltarChoice run = soloCellRun(s, c);
 		return run != null && run.getAltar().getCellTier() == CellTier.OVERCHARGED;
+	}
+
+	// Solo: the cell in hand goes on the barrier, and an overcharged altar gives the next one, before a portal. Without essence
+	// that takes half the time it is open, and the cell is worth more than the load.
+	private static boolean soloFinishesSwap(Snapshot s, PlannerSettings c)
+	{
+		BarrierState barrier = soloBarrier(s, c);
+		if (s.getChargedCell() == null || barrier == null || guardianMissing(s, c)
+			|| s.powerPercent() >= SOLO_NEARLY_WON_PERCENT || !soloSwapsCell(s, c, barrier))
+		{
+			return false;
+		}
+		AltarChoice open = AltarChooser.choose(s, c);
+		return open != null && open.getAltar().getCellTier() == CellTier.OVERCHARGED;
 	}
 
 	// Solo: before the rift burns, two overcharged guardians in fair health keep the creatures off for a portal visit.
