@@ -173,6 +173,23 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void aGuardianHalfGoneBehindAStrongBarrierIsNotWaitedFor()
+	{
+		// Recorded, 7:34 to 9:20: an overcharged guardian at 23% and the other at 43%, a strong cell in hand and the barrier
+		// at 100%: "Keep your stones, do not power up yet" for nearly two minutes, the guardian named as the reason.
+		Snapshot s = ready(50).guardianHealth(23).barriers(centre(CellTier.OVERCHARGED, 100)).chargedCell(CellTier.STRONG).elementalStones(15)
+			.catalyticStones(15).fragments(43).freeSlots(20).activeElemental(Altar.WATER).activeCatalytic(Altar.MIND).altarSecondsRemaining(9)
+			.secondsSinceStart(508).lastStep(Step.LEAVE_ALTAR).build();
+		// The stones are still kept here, for the fragments to finish the game, and the panel says so.
+		Instruction fragments = planner.plan(s, SOLO);
+		assertEquals("Keep your stones, do not power up yet", fragments.getHeadline());
+		assertTrue(fragments.getDetail(), fragments.getDetail().startsWith("Fragments first"));
+		// Without the cell to replace it, or behind a barrier the creatures get through, the guardian is waited for.
+		assertTrue(planner.plan(s.toBuilder().chargedCell(null).build(), SOLO).getDetail().startsWith("A guardian is down to 23%"));
+		assertTrue(planner.plan(s.toBuilder().barriers(centre(CellTier.OVERCHARGED, 60)).build(), SOLO).getDetail().startsWith("A guardian is down to 23%"));
+	}
+
+	@Test
 	public void aFirmBarrierAllowsForThePortalWithAWeakGuardian()
 	{
 		// Recorded, 7:17: a guardian at 23%, the strong cell for it in hand, the strong barrier at 66%, and "Mine nearby" with a portal open. The portal

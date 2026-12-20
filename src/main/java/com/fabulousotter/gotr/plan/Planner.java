@@ -127,6 +127,8 @@ public class Planner
 	/** The same with two overcharged guardians at this health or better, before the rift burns. */
 	private static final int SOLO_BARRIER_GUARDED_POINTS = 40;
 	private static final int SOLO_GUARDED_PERCENT = 50;
+	/** Solo: from this barrier health on, with a strong cell or better in hand, a guardian half gone is no reason to hold the stones. */
+	private static final int SOLO_REPLACED_BARRIER_PERCENT = 80;
 	private static final int SOLO_BARRIER_FRAIL_POINTS = 45;
 	/** The same for the power it can take, behind an overcharged guardian. */
 	private static final int SOLO_BARRIER_FRAIL_GUARDED_POINTS = 30;
@@ -784,10 +786,10 @@ public class Planner
 			if (next.getStep() == Step.MINE_FRAGMENTS || next.getStep() == Step.WAIT_FOR_ALTAR)
 			{
 				// Easily missed below the headline, with the stones in hand and nothing better to do.
-				boolean going = s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDED_PERCENT;
-				return held.headline("Keep your stones, do not power up yet")
-					.detail((going ? "A guardian is down to " + s.getGuardianHealth() + "%" + (keeps ? ": your cell replaces it once it falls" : "")
-						: "Your defences are too weak for it") + " - " + next.getHeadline()).build();
+				boolean going = s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDED_PERCENT && !soloReplacesGuardian(s, c);
+				String reason = going ? "A guardian is down to " + s.getGuardianHealth() + "%" + (keeps ? ": your cell replaces it once it falls" : "")
+					: soloReady(s, c, soloBarrierRank(s, c)) ? "Fragments first: past 60% there is no time to come back for them" : "Your defences are too weak for it";
+				return held.headline("Keep your stones, do not power up yet").detail(reason + " - " + next.getHeadline()).build();
 			}
 			return held.detail(next.getDetail().isEmpty() ? why : why + " - " + next.getDetail()).build();
 		}
@@ -1626,7 +1628,7 @@ public class Planner
 		// A guardian half gone falls soon after the rift burns, so it does not count towards going past
 		// 60%. Nobody on the way to an altar is turned back for what they see of it there.
 		int going = s.powerPercent() < RUMBLE_PERCENT && s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDED_PERCENT
-			&& s.getLastStep() != Step.GO_TO_ALTAR ? 1 : 0;
+			&& s.getLastStep() != Step.GO_TO_ALTAR && !soloReplacesGuardian(s, c) ? 1 : 0;
 		int overcharged = guardiansOf(s, CellTier.OVERCHARGED) - going;
 		if (overcharged >= 1 && barrierRank >= CellTier.OVERCHARGED.getRank() && s.powerPercent() >= SOLO_FINISH_PERCENT && soloShort(s) == 0)
 		{
@@ -1634,6 +1636,17 @@ public class Planner
 		}
 		return overcharged >= 1 && guardiansOf(s, CellTier.STRONG) - going >= Math.min(2, Math.min(c.getDesiredGuardians(), s.getGuardiansMax()))
 			&& barrierRank >= (overcharged >= 2 ? CellTier.STRONG : CellTier.OVERCHARGED).getRank();
+	}
+
+	/**
+	 * Solo: behind a strong barrier the creatures seldom reach a guardian half gone, so waiting for it to fall holds the
+	 * power for minutes. With the cell to replace it in hand the stones go in, and the cell follows once it falls.
+	 */
+	private static boolean soloReplacesGuardian(Snapshot s, PlannerSettings c)
+	{
+		BarrierState barrier = soloBarrier(s, c);
+		return s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG) && barrier != null
+			&& barrier.getTier().isAtLeast(CellTier.STRONG) && barrier.getEstimatedPercent() >= SOLO_REPLACED_BARRIER_PERCENT;
 	}
 
 	// Guardians standing of this tier or better.
