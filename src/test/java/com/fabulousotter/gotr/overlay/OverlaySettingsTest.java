@@ -14,6 +14,7 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.client.ui.FontManager;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -47,6 +48,7 @@ public class OverlaySettingsTest
 	{
 		image = new BufferedImage(1000, 1200, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D graphics = image.createGraphics();
+		graphics.setFont(FontManager.getRunescapeFont());
 		// A panel takes its size from the frame before.
 		overlay.render(graphics);
 		Dimension size = overlay.render(graphics);
@@ -112,6 +114,29 @@ public class OverlaySettingsTest
 		all = shorter(all);
 		when(config.overlayNecklace()).thenReturn(false);
 		shorter(all);
+	}
+
+	// Recorded, 7:20: this title ran over both edges of the full layout.
+	@Test
+	public void aTitleWiderThanThePanelTakesASecondLine()
+	{
+		when(config.compactOverlay()).thenReturn(false);
+		for (int percent : new int[]{75, 100, 200})
+		{
+			when(config.overlaySize()).thenReturn(percent);
+			assertEquals("a short one takes one line", titled("Enter the portal", percent), titled("Enter the fire portal guardian", percent), 1);
+			assertTrue(titled("Recharge the barrier, then run to the fire altar", percent) > titled("Enter the portal", percent) + 8 * percent / 100);
+		}
+		// Dragged wider it fits again.
+		when(config.overlaySize()).thenReturn(100);
+		overlay.setPreferredSize(new Dimension(400, 0));
+		assertEquals(titled("Enter the portal", 100), titled("Recharge the barrier, then run to the fire altar", 100));
+	}
+
+	private int titled(String headline, int percent)
+	{
+		when(plugin.getInstruction()).thenReturn(Instruction.builder().step(Step.GO_TO_ALTAR).headline(headline).build());
+		return draw().height;
 	}
 
 	private int shorter(int before)

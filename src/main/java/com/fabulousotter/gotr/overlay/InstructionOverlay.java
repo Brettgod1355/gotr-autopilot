@@ -39,6 +39,7 @@ import com.fabulousotter.gotr.state.Snapshot;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -63,6 +64,8 @@ public class InstructionOverlay extends OverlayPanel
 	private static final Color NEXT = new Color(110, 200, 255);
 	private static final Color NORMAL = new Color(120, 255, 200);
 	private static final Color HIGH = new Color(255, 120, 120);
+	private static final int FULL_WIDTH = 260;
+	private static final int FULL_BORDER = 5;
 	private static final int LOW_BARRIER_PERCENT = 35;
 	private static final int LOW_GUARDIAN_PERCENT = 25;
 
@@ -90,8 +93,8 @@ public class InstructionOverlay extends OverlayPanel
 		}
 		boolean compact = config.compactOverlay();
 		Font small = FontManager.getRunescapeSmallFont();
-		panelComponent.setPreferredSize(new Dimension(compact ? 180 : 260, 0));
-		panelComponent.setBorder(compact ? new Rectangle(4, 3, 4, 3) : new Rectangle(5, 5, 5, 5));
+		panelComponent.setPreferredSize(new Dimension(compact ? 180 : FULL_WIDTH, 0));
+		panelComponent.setBorder(compact ? new Rectangle(4, 3, 4, 3) : new Rectangle(FULL_BORDER, FULL_BORDER, FULL_BORDER, FULL_BORDER));
 		panelComponent.setGap(new Point(0, compact ? 1 : 0));
 		Color color = instruction.getUrgency() == Urgency.HIGH ? HIGH : instruction.getUrgency() == Urgency.INFO ? INFO : NORMAL;
 		if (compact)
@@ -101,7 +104,7 @@ public class InstructionOverlay extends OverlayPanel
 		}
 		else
 		{
-			panelComponent.getChildren().add(TitleComponent.builder().text(instruction.getHeadline()).color(color).build());
+			title(graphics.getFontMetrics(), instruction.getHeadline(), color);
 		}
 		if (!detail.equals(instruction.getDetail()))
 		{
@@ -142,6 +145,25 @@ public class InstructionOverlay extends OverlayPanel
 			}
 		}
 		return renderScaled(graphics, config.overlaySize());
+	}
+
+	// A title does not wrap by itself: one wider than the panel is put on more lines.
+	private void title(FontMetrics font, String headline, Color color)
+	{
+		Dimension dragged = getPreferredSize();
+		int room = (dragged == null ? FULL_WIDTH : dragged.width * 100 / config.overlaySize()) - 2 * FULL_BORDER;
+		String line = "";
+		for (String word : headline.split(" "))
+		{
+			String longer = line.isEmpty() ? word : line + " " + word;
+			if (!line.isEmpty() && font.stringWidth(longer) > room)
+			{
+				panelComponent.getChildren().add(TitleComponent.builder().text(line).color(color).build());
+				longer = word;
+			}
+			line = longer;
+		}
+		panelComponent.getChildren().add(TitleComponent.builder().text(line).color(color).build());
 	}
 
 	private Dimension renderScaled(Graphics2D graphics, int percent)
