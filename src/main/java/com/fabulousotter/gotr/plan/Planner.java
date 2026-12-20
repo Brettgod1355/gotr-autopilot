@@ -3186,7 +3186,8 @@ public class Planner
 			if (open != null && soloRunFollows(s, open))
 			{
 				// Only one charged cell can be carried. Without the altar it looks like something that can wait.
-				tend.headline((raises ? "Strengthen" : "Recharge") + " the barrier, then run to the " + open.getAltar().getLabel().toLowerCase() + " altar")
+				// No altar lets anyone in with stones, so they go in on the way: said now, not as a surprise once the cell is placed.
+				tend.headline((raises ? "Strengthen" : "Recharge") + " the barrier, " + (s.hasStones() ? "power up, " : "") + "then run to the " + open.getAltar().getLabel().toLowerCase() + " altar")
 					.detail(open.getAltar().getCellTier().getLabel() + " cell there, and you can carry only one" + (open.isViaTalisman() ? keepTalisman(open.getAltar()) : ""));
 			}
 			else if (soloSparesCell(s, c))

@@ -211,8 +211,10 @@ public class SoloPlanTest
 			.activeElemental(Altar.FIRE).activeCatalytic(Altar.LAW).altarSecondsRemaining(18).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 20)).build();
 		Instruction next = planner.plan(s, SOLO);
 		assertEquals(Step.CELL_BARRIER_RECHARGE, next.getStep());
-		assertEquals("Recharge the barrier, then run to the fire altar", next.getHeadline());
+		assertEquals("Recharge the barrier, power up, then run to the fire altar", next.getHeadline());
 		assertEquals("Overcharged cell there, and you can carry only one", next.getDetail());
+		// The stones go in on the way, as no altar lets anyone in with them; without stones there is nothing to say of them.
+		assertEquals("Recharge the barrier, then run to the fire altar", planner.plan(s.toBuilder().elementalStones(0).build(), SOLO).getHeadline());
 		// Kept to on the way, but with fire out of reach the cell is kept after all.
 		Snapshot going = s.toBuilder().lastStep(Step.CELL_BARRIER_RECHARGE).altarSecondsRemaining(9).build();
 		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(going, SOLO).getStep());
@@ -252,7 +254,7 @@ public class SoloPlanTest
 			.barriers(centre(CellTier.OVERCHARGED, 59)).talismans(ImmutableSet.of(Altar.FIRE)).lastStep(Step.CELL_BARRIER_RECHARGE)
 			.activeElemental(Altar.WATER).activeCatalytic(Altar.LAW).altarSecondsRemaining(3).build();
 		Instruction shut = planner.plan(s, SOLO);
-		assertEquals("Recharge the barrier, then run to the fire altar", shut.getHeadline());
+		assertEquals("Recharge the barrier, power up, then run to the fire altar", shut.getHeadline());
 		assertTrue(shut.getDetail(), shut.getDetail().contains("Keep your fire talisman, it opens that altar"));
 		Snapshot opening = s.toBuilder().activeElemental(Altar.FIRE).activeCatalytic(null).altarSecondsRemaining(0).build();
 		assertEquals(shut.getHeadline(), planner.plan(opening, SOLO).getHeadline());
@@ -1671,7 +1673,7 @@ public class SoloPlanTest
 		assertEquals(Step.CELL_BARRIER_RECHARGE, place.getStep());
 		assertEquals("Recharge the overcharged barrier", place.getHeadline());
 		// With more than a load to go the altar is named.
-		assertEquals("Recharge the barrier, then run to the fire altar", planner.plan(s.toBuilder().power(120).build(), SOLO).getHeadline());
+		assertEquals("Recharge the barrier, power up, then run to the fire altar", planner.plan(s.toBuilder().power(120).build(), SOLO).getHeadline());
 	}
 
 	@Test
