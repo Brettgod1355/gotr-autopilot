@@ -1910,11 +1910,16 @@ public class SoloPlanTest
 	{
 		// Recorded, 3:17: "Drop one essence for a weak cell" 2 s before the earth altar opened.
 		Snapshot s = recorded(10).fragments(138).essence(20).freeSlots(0).unchargedCells(8).guardiansActive(1).secondsSinceStart(197)
-			.guardianTiers(ImmutableList.of(CellTier.STRONG)).guardianHealth(100).barriers(centre(CellTier.MEDIUM, 50))
+			.guardianTiers(ImmutableList.of(CellTier.STRONG)).guardianHealth(100).barriers(centre(CellTier.MEDIUM, 45))
 			.activeElemental(Altar.WATER).activeCatalytic(null).altarSecondsRemaining(2).secondsToNextPortal(99).build();
 		assertNotEquals(Step.DROP_ESSENCE, planner.plan(s, SOLO).getStep());
 		assertNotEquals(Step.DROP_ESSENCE, planner.plan(s.toBuilder().lastStep(Step.DROP_ESSENCE).build(), SOLO).getStep());
-		assertEquals(Step.DROP_ESSENCE, planner.plan(s.toBuilder().activeElemental(Altar.AIR).altarSecondsRemaining(15).build(), SOLO).getStep());
+		Snapshot later = s.toBuilder().activeElemental(Altar.AIR).altarSecondsRemaining(15).build();
+		assertEquals(Step.DROP_ESSENCE, planner.plan(later, SOLO).getStep());
+		// Nor with the barrier at half its health and the strong guardian sound, as it was then.
+		Snapshot sound = later.toBuilder().barriers(centre(CellTier.MEDIUM, 50)).build();
+		assertNotEquals(Step.DROP_ESSENCE, planner.plan(sound, SOLO).getStep());
+		assertEquals(Step.DROP_ESSENCE, planner.plan(sound.toBuilder().guardianHealth(40).build(), SOLO).getStep());
 	}
 
 	@Test

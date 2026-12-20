@@ -159,6 +159,8 @@ public class Planner
 	private static final int SOLO_DASH_SECONDS = 2;
 	/** Solo: no essence is dropped for a weak cell this close to the next altars, which may have a better one. */
 	private static final int SOLO_DROP_BEFORE_CHANGE_SECONDS = 4;
+	/** Solo: nor with the barrier and a strong guardian at this health or better. */
+	private static final int SOLO_DROP_HEALTH_PERCENT = 50;
 	/** Solo: how close the next altars must be to wait for them with a strong cell in hand. */
 	private static final int STRONG_CELL_WAIT_SECONDS = 8;
 	/** Solo: time before the first altars in which a cell kept through the opening is placed. */
@@ -1058,7 +1060,7 @@ public class Planner
 			// on their way to the Great Guardian are handed in first.
 			// Nor is a player on the way into a portal turned round for a second one.
 			return (s.getLastStep() != Step.POWER_UP || !s.hasStones()) && (s.getLastStep() != Step.ENTER_PORTAL || s.getGuardiansActive() == 0) && soloAnyGuardian(s, c) && pastOpening(s) && canTakeWeakCell(s) && s.powerPercent() < RUMBLE_PERCENT && soloUsefulAltar(s, c) == null
-				&& (s.getFreeSlots() > 0 || s.getGuardiansActive() == 0 || s.getAltarSecondsRemaining() < 0 || s.getAltarSecondsRemaining() > SOLO_DROP_BEFORE_CHANGE_SECONDS)
+				&& (s.getFreeSlots() > 0 || s.getGuardiansActive() == 0 || soloDropPays(s, c))
 				? takeWeakCell(s, s.getGuardiansActive() == 0 ? "Make a guardian with it: you have none" : "Make a second guardian with it", Urgency.HIGH) : null;
 		}
 		BarrierState barrier = soloBarrier(s, c);
@@ -1337,6 +1339,15 @@ public class Planner
 		// An overcharged cell is worth a run that may come a moment too late; the Great Guardian stands on the way there.
 		return choice.isViaTalisman() || left < 0 || left > altarWalkSeconds(s, choice) + soloSpareSeconds(s, choice)
 			|| s.getLastStep() == Step.GO_TO_ALTAR || s.getLocation() == Location.HUGE_REMAINS ? choice : null;
+	}
+
+	// Solo: whether a second guardian of a weak cell is worth an essence of a full load.
+	private static boolean soloDropPays(Snapshot s, PlannerSettings c)
+	{
+		int left = s.getAltarSecondsRemaining();
+		boolean worn = soloBarrierUnder(s, c, SOLO_DROP_HEALTH_PERCENT) || guardiansOf(s, CellTier.STRONG) == 0
+			|| (s.getGuardianHealth() >= 0 && s.getGuardianHealth() < SOLO_DROP_HEALTH_PERCENT);
+		return worn && (left < 0 || left > SOLO_DROP_BEFORE_CHANGE_SECONDS);
 	}
 
 	private static int soloSpareSeconds(Snapshot s, AltarChoice choice)
