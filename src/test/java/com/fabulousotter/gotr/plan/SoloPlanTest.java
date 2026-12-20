@@ -1854,4 +1854,17 @@ public class SoloPlanTest
 			.barriers(centre(CellTier.OVERCHARGED, 74)).portalSecondsRemaining(11).lastStep(Step.LEAVE_ALTAR).build(), SOLO).getStep());
 		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().activeElemental(Altar.AIR).build(), SOLO).getStep());
 	}
+
+	@Test
+	public void theWinningLoadIsFinishedWhenFireOpens()
+	{
+		// Recorded, 9:40: "Craft your last load: it wins the game", and half way, as fire opened, "Recharge the overcharged barrier".
+		Snapshot s = game().maxPower(263).power(226).fragments(20).essence(20).freeSlots(2).unchargedCells(8).chargedCell(CellTier.OVERCHARGED)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).secondsSinceStart(580).guardianHealth(70)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 48, 47)))
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.NATURE).altarSecondsRemaining(17).portalOpen(true).portalSecondsRemaining(15).secondsToNextPortal(-1)
+			.lastStep(Step.CRAFT_ESSENCE).build();
+		Instruction next = planner.plan(s, SOLO);
+		assertTrue(next.getHeadline(), next.getStep() == Step.CRAFT_ESSENCE || next.getStep() == Step.FILL_POUCHES);
+	}
 }

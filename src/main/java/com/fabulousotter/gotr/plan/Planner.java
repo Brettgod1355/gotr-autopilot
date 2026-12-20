@@ -869,7 +869,13 @@ public class Planner
 	private static boolean soloOneLoadLeft(Snapshot s, PlannerSettings c)
 	{
 		return c.getStrategy() == Strategy.SOLO && s.getMaxPower() > 0 && s.powerPercent() >= RUMBLE_PERCENT
-			&& soloEssenceToWin(s) <= s.essenceTotal() + Math.min(s.getFragments(), s.capacity());
+			// Once begun it is not given up for what a stray creature took.
+			&& soloEssenceToWin(s) - (soloCrafting(s) ? 3 : 0) <= s.essenceTotal() + Math.min(s.getFragments(), s.capacity());
+	}
+
+	private static boolean soloCrafting(Snapshot s)
+	{
+		return s.getLastStep() == Step.CRAFT_ESSENCE || s.getLastStep() == Step.FILL_POUCHES;
 	}
 
 	private static int soloEssenceToWin(Snapshot s)
@@ -3246,6 +3252,11 @@ public class Planner
 	{
 		// With the defence complete only for a barrier that is worn, or one it heals and a load that goes there anyway.
 		boolean complete = soloDone(s, barrier.getTier().getRank());
+		if (soloCrafting(s) && soloCraftsLastLoad(s, c))
+		{
+			// The load that wins the game is finished once it is begun.
+			return false;
+		}
 		if (s.getLocation() != Location.TEMPLE || s.getUnchargedCells() == 0
 			|| (complete && ((!soloBarrierUnder(s, c, SOLO_SWAP_FOR_BARRIER_PERCENT) && (s.capacity() > SOLO_NEARLY_LOADED_ROOM || s.essenceTotal() < MIN_TRIP_ESSENCE))
 				|| barrier.getHealthPercent() < 0 || barrier.getHealthPercent() >= SOLO_HEAL_PERCENT)))
