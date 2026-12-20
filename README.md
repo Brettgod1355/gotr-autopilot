@@ -4,9 +4,9 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 
 > This is version 1.1, which is still being tested and improved. It is not on the Plugin Hub yet: the version there is 1.0.4. See [Trying 1.1](#trying-11).
 
-[![Video: a Solo game from start to finish with GOTR Autopilot](https://i.ytimg.com/vi/zostYY4BiQY/maxresdefault.jpg)](https://youtu.be/zostYY4BiQY)
+[![Video: a Solo game from start to finish with GOTR Autopilot](https://i.ytimg.com/vi/SUw522Xx_Kc/maxresdefault.jpg)](https://youtu.be/SUw522Xx_Kc)
 
-*A Solo game at 59 Runecraft from start to finish, closed in 10:19. Click to watch it on YouTube.*
+*A Solo game at 65 Runecraft from start to finish, with notes on screen about what the plugin does and why. Click to watch it on YouTube.*
 
 ## New in 1.1
 
