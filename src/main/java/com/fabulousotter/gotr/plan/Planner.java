@@ -3049,9 +3049,10 @@ public class Planner
 			return Instruction.builder().step(Step.FILL_POUCHES).headline("Fill your pouches")
 				.detail("").target(Target.WORKBENCH).items(pouchesWithSpace(s)).build();
 		}
-		int craftable = Math.min(s.getFragments(), s.capacity());
+		// The runes cost essence only when there are more fragments than room: then each stack's slot holds one more. With
+		// the pouches full a load is no larger than the free slots, and with room to spare the pool is a walk for nothing.
 		// The load that wins a solo game fits as it is, so it is not kept waiting for the pool.
-		if (s.getDepositableRunes() > 0 && s.getFreeSlots() < craftable && !soloOneLoadLeft(s, c))
+		if (s.getDepositableRunes() > 0 && s.getFragments() > s.capacity() && !soloOneLoadLeft(s, c))
 		{
 			return depositRunes(s);
 		}

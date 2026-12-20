@@ -335,6 +335,19 @@ public class PlannerTest
 	}
 
 	@Test
+	public void runesAreDepositedWhenTheirSlotsWouldHoldMoreEssence()
+	{
+		// Recorded, 5:28: the colossal pouch full, 6 free slots, an earth rune and 97 fragments: "Craft essence at the workbench",
+		// and a load of 6 where the rune's slot would have held a seventh.
+		Snapshot full = active().anyPortalThisGame(true).fragments(97).freeSlots(6).depositableRunes(1)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 40, 40, false))).build();
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(full, settings).getStep());
+		// Not for a load that fits in the inventory and the pouches: everything is crafted all the same.
+		Snapshot room = full.toBuilder().fragments(60).freeSlots(20).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).build();
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(room, settings).getStep());
+	}
+
+	@Test
 	public void weakAltarsAreUsedUnlessAWaitIsConfigured()
 	{
 		Snapshot s = active().essence(24).freeSlots(0).fragments(0)
