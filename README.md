@@ -33,7 +33,7 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 - Tends the closest barrier or the one with the lowest health, and always prefers or avoids the altars you choose.
 - Optionally sends you to the deposit pool when runes take up space. Runes in locked slots are left alone, and you are shown how to lock the ones you want to keep.
 - Highlights Magic Imbue for combination runes, and Astral Contact and the Dark Mage for pouch repairs.
-- Warns you before a game when a pouch is nearly worn.
+- Warns you before a game when a pouch is nearly worn, and marks it in your inventory while you are in the lobby.
 - Guards against mis-clicks: Power-up without guardian stones, the essence piles without a charged cell, the dead trees in the fire altar, and optionally the portal guardians that are closed and Craft-rune when you mean to make combination runes.
 
 ## Strategies

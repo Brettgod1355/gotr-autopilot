@@ -29,12 +29,16 @@ import com.fabulousotter.gotr.GotrAutopilotPlugin;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Urgency;
+import com.fabulousotter.gotr.state.Location;
+import com.fabulousotter.gotr.state.PouchState;
+import com.fabulousotter.gotr.state.Snapshot;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Stroke;
+import java.util.Locale;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import net.runelite.api.Client;
@@ -55,6 +59,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 	private static final String DROP_LABEL = "DROP";
 	private static final String KEEP_LABEL = "KEEP";
 	private static final String LOCK_LABEL = "LOCK";
+	private static final String REPAIR_LABEL = "FIX";
 	private static final String LOCK_HOW = "Right-click: Lock-slot";
 	private static final Color LOCK_HOW_BACKGROUND = new Color(0, 0, 0, 190);
 
@@ -81,7 +86,8 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		Instruction instruction = plugin.getInstruction();
 		boolean keep = instruction.getKeep().contains(itemId);
 		boolean lock = instruction.getLock().contains(itemId);
-		if (!keep && !lock && !instruction.getItems().contains(itemId))
+		boolean repair = config.highlightWornPouch() && repairInLobby(plugin.getSnapshot(), itemId);
+		if (!keep && !lock && !repair && !instruction.getItems().contains(itemId))
 		{
 			return;
 		}
@@ -105,6 +111,11 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 			warn(graphics, bounds, KEEP_LABEL);
 			return;
 		}
+		if (repair)
+		{
+			warn(graphics, bounds, REPAIR_LABEL);
+			return;
+		}
 		if (instruction.getStep() == Step.DROP_ESSENCE)
 		{
 			// Only one essence goes: mark the first stack in the bag and nothing else.
@@ -117,6 +128,23 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		}
 		Color color = instruction.getUrgency() == Urgency.HIGH ? config.urgentColor() : config.highlightColor();
 		outline(graphics, bounds, color);
+	}
+
+	// Outside there is time for it, and the apprentice who sees to it is at hand.
+	static boolean repairInLobby(Snapshot s, int itemId)
+	{
+		if (s.getLocation() != Location.LOBBY)
+		{
+			return false;
+		}
+		for (PouchState pouch : s.getPouches())
+		{
+			if (pouch.getItemId() == itemId)
+			{
+				return pouch.isDegraded() || s.getPouchesWearing().contains(pouch.getType().name().toLowerCase(Locale.ROOT));
+			}
+		}
+		return false;
 	}
 
 	// Slots can be locked only beside an open bank or on the pool's deposit screen.
