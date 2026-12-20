@@ -1,0 +1,123 @@
+package com.fabulousotter.gotr.overlay;
+
+import com.fabulousotter.gotr.GotrAutopilotConfig;
+import com.fabulousotter.gotr.GotrAutopilotPlugin;
+import com.fabulousotter.gotr.model.CellTier;
+import com.fabulousotter.gotr.plan.Instruction;
+import com.fabulousotter.gotr.plan.Step;
+import com.fabulousotter.gotr.plan.Strategy;
+import com.fabulousotter.gotr.state.BarrierState;
+import com.fabulousotter.gotr.state.GamePhase;
+import com.fabulousotter.gotr.state.Location;
+import com.fabulousotter.gotr.state.Snapshot;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import net.runelite.api.coords.WorldPoint;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import org.junit.Before;
+import org.junit.Test;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+public class OverlaySettingsTest
+{
+	private final GotrAutopilotPlugin plugin = mock(GotrAutopilotPlugin.class);
+	private final GotrAutopilotConfig config = mock(GotrAutopilotConfig.class, CALLS_REAL_METHODS);
+	private InstructionOverlay overlay;
+	private BufferedImage image;
+
+	@Before
+	public void aGameUnderWay()
+	{
+		overlay = new InstructionOverlay(plugin, config);
+		when(config.strategy()).thenReturn(Strategy.SOLO);
+		when(plugin.getInstruction()).thenReturn(Instruction.builder().step(Step.GO_TO_ALTAR).headline("Enter the fire portal guardian")
+			.detail("For the cell: your defences come first - Overcharged cell").build());
+		when(plugin.getFollowUp()).thenReturn(Instruction.builder().step(Step.CELL_GUARDIAN).headline("Make an overcharged guardian").build());
+		when(plugin.getSoloBarrier()).thenReturn(new BarrierState(new WorldPoint(3614, 9511, 0), CellTier.STRONG, 62, 58));
+		when(plugin.getSnapshot()).thenReturn(Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.ACTIVE).secondsSinceStart(200).secondsToNextPortal(90)
+			.savedElementalPoints(5).savedCatalyticPoints(3).elementalEnergy(120).chargedCell(CellTier.STRONG).bindingNecklaceWorn(true).necklaceCharges(9).build());
+	}
+
+	private Dimension draw()
+	{
+		image = new BufferedImage(1000, 1200, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D graphics = image.createGraphics();
+		// A panel takes its size from the frame before.
+		overlay.render(graphics);
+		Dimension size = overlay.render(graphics);
+		assertTrue("left as it was", graphics.getTransform().isIdentity());
+		graphics.dispose();
+		return size;
+	}
+
+	@Test
+	public void itCanBeTurnedOff()
+	{
+		assertTrue(draw().height > 0);
+		when(config.showOverlay()).thenReturn(false);
+		assertNull(draw());
+	}
+
+	@Test
+	public void theSizeGoesForEitherLayout()
+	{
+		for (boolean compact : new boolean[]{true, false})
+		{
+			when(config.compactOverlay()).thenReturn(compact);
+			when(config.overlaySize()).thenReturn(100);
+			Dimension normal = draw();
+			when(config.overlaySize()).thenReturn(200);
+			assertEquals(new Dimension(2 * normal.width, 2 * normal.height), draw());
+			when(config.overlaySize()).thenReturn(75);
+			Dimension small = draw();
+			assertEquals(normal.width * 0.75, small.width, 1);
+			assertEquals(normal.height * 0.75, small.height, 1);
+		}
+	}
+
+	@Test
+	public void aWidthDraggedToIsKeptAtAnySize()
+	{
+		Dimension dragged = new Dimension(300, 0);
+		overlay.setPreferredSize(dragged);
+		for (int percent : new int[]{100, 150, 200})
+		{
+			when(config.overlaySize()).thenReturn(percent);
+			assertEquals(300, draw().width, 2);
+			assertEquals(dragged, overlay.getPreferredSize());
+		}
+	}
+
+	@Test
+	public void eachBoxTakesItsLineAway()
+	{
+		when(config.compactOverlay()).thenReturn(false);
+		int all = draw().height;
+		when(config.overlayDetails()).thenReturn(false);
+		all = shorter(all);
+		when(config.showTimers()).thenReturn(false);
+		all = shorter(all);
+		when(config.overlayRewardPoints()).thenReturn(false);
+		all = shorter(all);
+		when(config.gamePoints()).thenReturn(false);
+		all = shorter(all);
+		when(config.overlayCell()).thenReturn(false);
+		all = shorter(all);
+		when(config.overlayHealth()).thenReturn(false);
+		all = shorter(all);
+		when(config.overlayNecklace()).thenReturn(false);
+		shorter(all);
+	}
+
+	private int shorter(int before)
+	{
+		int now = draw().height;
+		assertTrue(now + " under " + before, now < before);
+		return now;
+	}
+}

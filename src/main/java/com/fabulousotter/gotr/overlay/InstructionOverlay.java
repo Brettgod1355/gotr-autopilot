@@ -42,9 +42,13 @@ import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.util.List;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.overlay.components.LayoutableRenderableEntity;
 import net.runelite.client.ui.overlay.components.LineComponent;
 import net.runelite.client.ui.overlay.components.TitleComponent;
 import net.runelite.client.ui.overlay.OverlayPanel;
@@ -80,7 +84,7 @@ public class InstructionOverlay extends OverlayPanel
 	public Dimension render(Graphics2D graphics)
 	{
 		Instruction instruction = plugin.getInstruction();
-		if (instruction.getStep() == Step.NOT_IN_GAME)
+		if (!config.showOverlay() || instruction.getStep() == Step.NOT_IN_GAME)
 		{
 			return null;
 		}
@@ -106,7 +110,7 @@ public class InstructionOverlay extends OverlayPanel
 		}
 		for (String part : detailLines)
 		{
-			if (!part.isEmpty())
+			if (!part.isEmpty() && config.overlayDetails())
 			{
 				panelComponent.getChildren().add(LineComponent.builder().left(part).leftFont(small).build());
 			}
@@ -118,23 +122,63 @@ public class InstructionOverlay extends OverlayPanel
 			panelComponent.getChildren().add(LineComponent.builder()
 				.left("Next: " + headline.substring(0, 1).toLowerCase() + headline.substring(1)).leftColor(NEXT).leftFont(small).build());
 		}
-		if (config.showTimers())
+		Snapshot s = plugin.getSnapshot();
+		if (compact)
 		{
-			Snapshot s = plugin.getSnapshot();
-			if (compact)
-			{
-				compactTimers(s);
-				soloHealth(s, true);
-			}
-			else
+			compactFigures(s);
+			soloHealth(s, true);
+		}
+		else
+		{
+			List<LayoutableRenderableEntity> children = panelComponent.getChildren();
+			int text = children.size();
+			timers(s);
+			figures(s);
+			soloHealth(s, false);
+			if (children.size() > text)
 			{
 				// A gap between the step's text and the figures below it.
-				panelComponent.getChildren().add(LineComponent.builder().left(" ").build());
-				timers(s);
-				soloHealth(s, false);
+				children.add(text, LineComponent.builder().left(" ").build());
 			}
 		}
-		return super.render(graphics);
+		return renderScaled(graphics, config.overlaySize());
+	}
+
+	private Dimension renderScaled(Graphics2D graphics, int percent)
+	{
+		if (percent == 100)
+		{
+			return super.render(graphics);
+		}
+		double scale = percent / 100.0;
+		AffineTransform transform = graphics.getTransform();
+		Object smoothing = graphics.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
+		// A width the player dragged it to is meant for the panel as it is seen.
+		Dimension dragged = getPreferredSize();
+		try
+		{
+			if (dragged != null)
+			{
+				setPreferredSize(new Dimension((int) Math.round(dragged.width / scale), (int) Math.round(dragged.height / scale)));
+			}
+			graphics.scale(scale, scale);
+			if (percent % 100 != 0)
+			{
+				// The game's font is made of whole pixels, and uneven without this.
+				graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			}
+			Dimension size = super.render(graphics);
+			return new Dimension((int) Math.ceil(size.width * scale), (int) Math.ceil(size.height * scale));
+		}
+		finally
+		{
+			setPreferredSize(dragged);
+			graphics.setTransform(transform);
+			if (smoothing != null)
+			{
+				graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, smoothing);
+			}
+		}
 	}
 
 	/**
@@ -144,7 +188,7 @@ public class InstructionOverlay extends OverlayPanel
 	private void soloHealth(Snapshot s, boolean compact)
 	{
 		BarrierState barrier = plugin.getSoloBarrier();
-		if (s.getPhase() != GamePhase.ACTIVE || config.strategy() != Strategy.SOLO)
+		if (!config.overlayHealth() || s.getPhase() != GamePhase.ACTIVE || config.strategy() != Strategy.SOLO)
 		{
 			return;
 		}
@@ -179,9 +223,31 @@ public class InstructionOverlay extends OverlayPanel
 	}
 
 	/**
-	 * The timers in small rows: the game clock and portal on the first, the reward points and
+	 * The figures in small rows: the game clock and portal on the first, the reward points and
 	 * the cell on the second, then those of the game under way, and the necklace only while it is worn.
 	 */
+	private void compactFigures(Snapshot s)
+	{
+		if (config.showTimers())
+		{
+			compactTimers(s);
+		}
+		String left = config.overlayRewardPoints() && (s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0) ? "Points " + rewardPoints(s) : null;
+		String right = config.overlayCell() && s.getChargedCell() != null ? s.getChargedCell().getLabel() + " cell" : null;
+		if (left != null || right != null)
+		{
+			smallLine(left, right, null);
+		}
+		if (showsGamePoints(s))
+		{
+			smallLine("This game", gamePoints(s), null);
+		}
+		if (config.overlayNecklace() && s.isBindingNecklaceWorn())
+		{
+			smallLine("Necklace", s.getNecklaceCharges() + " charges", s.getNecklaceCharges() <= 2 ? HIGH : null);
+		}
+	}
+
 	private void compactTimers(Snapshot s)
 	{
 		String left = null;
@@ -222,20 +288,6 @@ public class InstructionOverlay extends OverlayPanel
 		if (left != null || right != null)
 		{
 			smallLine(left, right, rightColor);
-		}
-		left = s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0 ? "Points " + rewardPoints(s) : null;
-		right = s.getChargedCell() != null ? s.getChargedCell().getLabel() + " cell" : null;
-		if (left != null || right != null)
-		{
-			smallLine(left, right, null);
-		}
-		if (showsGamePoints(s))
-		{
-			smallLine("This game", gamePoints(s), null);
-		}
-		if (s.isBindingNecklaceWorn())
-		{
-			smallLine("Necklace", s.getNecklaceCharges() + " charges", s.getNecklaceCharges() <= 2 ? HIGH : null);
 		}
 	}
 
@@ -289,6 +341,10 @@ public class InstructionOverlay extends OverlayPanel
 
 	private void timers(Snapshot s)
 	{
+		if (!config.showTimers())
+		{
+			return;
+		}
 		if (s.getPhase() != GamePhase.ACTIVE && s.isPortalOpen())
 		{
 			// The last portal of a round can still be open as the round closes.
@@ -322,7 +378,11 @@ public class InstructionOverlay extends OverlayPanel
 		{
 			line("Next game", "~" + clock(s.getSecondsToNextGame()));
 		}
-		if (s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0)
+	}
+
+	private void figures(Snapshot s)
+	{
+		if (config.overlayRewardPoints() && (s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0))
 		{
 			line("Reward points", rewardPoints(s));
 		}
@@ -330,11 +390,11 @@ public class InstructionOverlay extends OverlayPanel
 		{
 			line("This game", gamePoints(s));
 		}
-		if (s.getChargedCell() != null)
+		if (config.overlayCell() && s.getChargedCell() != null)
 		{
 			line("Cell", s.getChargedCell().getLabel());
 		}
-		if (s.isBindingNecklaceWorn())
+		if (config.overlayNecklace() && s.isBindingNecklaceWorn())
 		{
 			line("Necklace", s.getNecklaceCharges() + " charges", s.getNecklaceCharges() <= 2 ? HIGH : null);
 		}

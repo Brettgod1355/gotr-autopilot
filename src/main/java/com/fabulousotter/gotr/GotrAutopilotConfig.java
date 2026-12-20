@@ -36,6 +36,7 @@ import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
 import net.runelite.client.config.Notification;
 import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup(GotrAutopilotConfig.GROUP)
 public interface GotrAutopilotConfig extends Config
@@ -82,16 +83,23 @@ public interface GotrAutopilotConfig extends Config
 	String altarsSection = "altars";
 
 	@ConfigSection(
-		name = "Display",
-		description = "Overlay, highlights and alerts",
+		name = "Overlay",
+		description = "The panel with the step to take, and what it shows",
 		position = 5
+	)
+	String overlaySection = "overlay";
+
+	@ConfigSection(
+		name = "Display",
+		description = "Highlights and alerts in the game",
+		position = 6
 	)
 	String displaySection = "display";
 
 	@ConfigSection(
 		name = "Prevent misclicks",
 		description = "Takes away clicks that would only stop you or waste something",
-		position = 6
+		position = 7
 	)
 	String misclickSection = "misclicks";
 
@@ -482,6 +490,150 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "showOverlay",
+		name = "Show overlay",
+		description = "Turn this off to play by the highlights, labels and arrow<br>"
+			+ "alone. The other settings here are for the overlay only,<br>"
+			+ "except the next step, which is marked in the game as well",
+		section = overlaySection,
+		position = 0
+	)
+	default boolean showOverlay()
+	{
+		return true;
+	}
+
+	@Range(
+		min = 50,
+		max = 300
+	)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "overlaySize",
+		name = "Overlay size",
+		description = "Larger or smaller text and panel",
+		section = overlaySection,
+		position = 1
+	)
+	default int overlaySize()
+	{
+		return 100;
+	}
+
+	@ConfigItem(
+		keyName = "compactOverlay",
+		name = "Compact layout",
+		description = "A narrower panel in the small font with the figures folded<br>"
+			+ "onto fewer lines. The size above goes for either layout",
+		section = overlaySection,
+		position = 2
+	)
+	default boolean compactOverlay()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "overlayDetails",
+		name = "Explanation",
+		description = "The small lines under the step that say why, or how",
+		section = overlaySection,
+		position = 3
+	)
+	default boolean overlayDetails()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showNextStep",
+		name = "Next step (Solo)",
+		description = "The step after the current one, and a faint mark where it<br>"
+			+ "is, when that is all but certain: where your cell goes<br>"
+			+ "once you are out of an altar, and setting up before a game",
+		section = overlaySection,
+		position = 4
+	)
+	default boolean showNextStep()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showTimers",
+		name = "Timers",
+		description = "The game clock, the portal, when the rift closes and when<br>"
+			+ "the next game starts",
+		section = overlaySection,
+		position = 5
+	)
+	default boolean showTimers()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "overlayRewardPoints",
+		name = "Reward points",
+		description = "The points you have saved up",
+		section = overlaySection,
+		position = 6
+	)
+	default boolean overlayRewardPoints()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "gamePoints",
+		name = "Points this game",
+		description = "The reward points your energy of this game comes to so far",
+		section = overlaySection,
+		position = 7
+	)
+	default boolean gamePoints()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "overlayCell",
+		name = "Cell in hand",
+		description = "The charged cell you carry",
+		section = overlaySection,
+		position = 8
+	)
+	default boolean overlayCell()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "overlayHealth",
+		name = "Barrier and guardians (Solo)",
+		description = "The health of your barrier and guardians. With ~ the<br>"
+			+ "barrier is out of view, and this is an estimate",
+		section = overlaySection,
+		position = 9
+	)
+	default boolean overlayHealth()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "overlayNecklace",
+		name = "Binding necklace",
+		description = "Its charges, while you wear one",
+		section = overlaySection,
+		position = 10
+	)
+	default boolean overlayNecklace()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "notification",
 		name = "Notify on new step",
 		description = "Notification when the instruction changes",
@@ -562,45 +714,6 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "showTimers",
-		name = "Show timers",
-		description = "Portal, altar rotation and energy lines<br>"
-			+ "under the instruction",
-		section = displaySection,
-		position = 6
-	)
-	default boolean showTimers()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "compactOverlay",
-		name = "Compact overlay",
-		description = "A narrower panel in the small font with the timers<br>"
-			+ "folded onto two lines, for fixed and small layouts",
-		section = displaySection,
-		position = 7
-	)
-	default boolean compactOverlay()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "gamePoints",
-		name = "Points this game",
-		description = "A line in the panel with the reward points your energy of this<br>"
-			+ "game comes to so far. Needs the timers shown",
-		section = displaySection,
-		position = 8
-	)
-	default boolean gamePoints()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "altarCountdown",
 		name = "Altar countdown",
 		description = "The seconds an open altar has left, above its rune. In the<br>"
@@ -609,20 +722,6 @@ public interface GotrAutopilotConfig extends Config
 		position = 9
 	)
 	default boolean altarCountdown()
-	{
-		return true;
-	}
-
-	@ConfigItem(
-		keyName = "showNextStep",
-		name = "Show the next step",
-		description = "A line with the step after the current one, and a faint mark<br>"
-			+ "where it is, when that is all but certain: where your cell goes<br>"
-			+ "once you are out of an altar, and setting up before a game",
-		section = soloSection,
-		position = 1
-	)
-	default boolean showNextStep()
 	{
 		return true;
 	}
