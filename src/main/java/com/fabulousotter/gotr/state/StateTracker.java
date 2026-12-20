@@ -302,6 +302,8 @@ public class StateTracker
 	private boolean chisel;
 	private boolean pickaxeInInventory;
 	private boolean pickaxeWorn;
+	// Pouches do not wear while this is worn: see keepsPouches.
+	private boolean pouchesKept;
 	private int freeSlots = INVENTORY_SIZE;
 	private final Set<Altar> talismans = new HashSet<>();
 	private final Set<Altar> combinationTalismans = new HashSet<>();
@@ -1208,6 +1210,7 @@ public class StateTracker
 	{
 		bindingNecklaceWorn = false;
 		pickaxeWorn = false;
+		pouchesKept = false;
 		if (container == null)
 		{
 			return;
@@ -1223,12 +1226,27 @@ public class StateTracker
 			{
 				bindingNecklaceWorn = true;
 				bindingNecklaceSeen = true;
+				continue;
 			}
-			else if (itemName(id).contains("pickaxe"))
+			String name = itemName(id);
+			if (name.contains("pickaxe"))
 			{
 				pickaxeWorn = true;
 			}
+			if (keepsPouches(name))
+			{
+				pouchesKept = true;
+			}
 		}
+	}
+
+	/**
+	 * Essence pouches do not wear while a Runecraft cape, a max cape of any kind or an abyssal lantern lit with redwood logs is worn
+	 * (OSRS Wiki, Essence pouch and Abyssal lantern). Only worn: a cape at 99 Runecraft left in the bank keeps nothing.
+	 */
+	static boolean keepsPouches(String name)
+	{
+		return name.startsWith("runecraft cape") || name.contains("max cape") || name.equals("abyssal lantern (redwood logs)");
 	}
 
 	private String itemName(int id)
@@ -1574,8 +1592,8 @@ public class StateTracker
 			boolean degraded = entry.getValue();
 			int stored = client.getVarbitValue(type.getVarbitId());
 			pouches.add(new PouchState(type, stored, pouchCapacity(type, rc, degraded, stored), degraded));
-			// At 99 a worn skill cape keeps them from wearing.
-			if (!degraded && client.getRealSkillLevel(Skill.RUNECRAFT) < 99 && type.wearsOutSoon(pouchWear(type)))
+			// Nor while something that keeps them is worn; one already degraded still wants its repair.
+			if (!degraded && !pouchesKept && type.wearsOutSoon(pouchWear(type)))
 			{
 				wearing.add(type.name().toLowerCase(Locale.ROOT));
 			}

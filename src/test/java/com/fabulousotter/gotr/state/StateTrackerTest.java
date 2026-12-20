@@ -228,6 +228,20 @@ public class StateTrackerTest
 	}
 
 	@Test
+	public void aCapeOrARedwoodLanternKeepsThePouchesFromWearing()
+	{
+		// Reported: the worn-pouch warning came up with pouches that cannot wear.
+		for (String name : new String[]{"runecraft cape", "runecraft cape(t)", "max cape", "infernal max cape", "masori assembler max cape (l)", "abyssal lantern (redwood logs)"})
+		{
+			assertTrue(name, StateTracker.keepsPouches(name));
+		}
+		for (String name : new String[]{"runecraft hood", "max hood", "abyssal lantern (magic logs)", "abyssal lantern", "fire cape", "rune pickaxe"})
+		{
+			assertFalse(name, StateTracker.keepsPouches(name));
+		}
+	}
+
+	@Test
 	public void aDefeatIsRememberedUntilTheNextGame()
 	{
 		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
