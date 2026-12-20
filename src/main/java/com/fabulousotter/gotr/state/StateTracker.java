@@ -666,10 +666,11 @@ public class StateTracker
 			{
 				gameStartTick = UNKNOWN_TICK;
 				openingUnderway = false;
-				lastPortalSpawnTick = -1;
-				anyPortalThisGame = false;
-				altarVisitedThisGame = false;
 			}
+			// The game to come has had no portal and no altar yet, also after one that ended: the setup before it is an opening.
+			lastPortalSpawnTick = -1;
+			anyPortalThisGame = false;
+			altarVisitedThisGame = false;
 			phase = GamePhase.COUNTDOWN;
 			learnBreak(startAtTick);
 			return;

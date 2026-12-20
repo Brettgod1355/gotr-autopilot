@@ -204,6 +204,30 @@ public class StateTrackerTest
 	}
 
 	@Test
+	public void theNextCountdownForgetsThePortalsOfAGameThatEnded()
+	{
+		// Recorded: a second game in the same session, after a win. The portals of the first counted for the countdown of the
+		// second, so the setup was taken to be past its opening, and no second weak cell went on the new barrier.
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
+		chat(100, "The rift becomes active!");
+		when(client.getTickCount()).thenReturn(300);
+		ScriptEvent script = mock(ScriptEvent.class);
+		when(script.getArguments()).thenReturn(new Object[]{5980, 0, 0, 400, 1000, 1, 4, 2, 10, 10, 20, 30});
+		ScriptPreFired event = new ScriptPreFired(5980);
+		event.setScriptEvent(script);
+		tracker.onScriptPreFired(event);
+		tracker.tick();
+		assertTrue(tracker.snapshot().isAnyPortalThisGame());
+		chat(1100, "The Portal Guardians will keep their rifts open for another 30 seconds.");
+		assertEquals(GamePhase.ENDED, at(1200).getPhase());
+		chat(1300, "The rift will become active in 30 seconds.");
+		Snapshot next = at(1301);
+		assertEquals(GamePhase.COUNTDOWN, next.getPhase());
+		assertFalse(next.isAnyPortalThisGame());
+		assertFalse(next.isAltarVisitedThisGame());
+	}
+
+	@Test
 	public void aDefeatIsRememberedUntilTheNextGame()
 	{
 		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
