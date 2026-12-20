@@ -28,6 +28,7 @@ import com.fabulousotter.gotr.GotrAutopilotConfig;
 import com.fabulousotter.gotr.model.Alignment;
 import com.fabulousotter.gotr.model.Altar;
 import java.util.Collections;
+import net.runelite.api.Animation;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.DynamicObject;
@@ -50,6 +51,7 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
+import net.runelite.api.gameval.AnimationID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
@@ -231,6 +233,33 @@ public class StateTrackerTest
 		assertEquals(Altar.fromHud(Alignment.ELEMENTAL, 4), back.getActiveElemental());
 		assertNotNull(back.getActiveElemental());
 		assertNull("that pair has closed", hud(335, 0).getActiveElemental());
+	}
+
+	@Test
+	public void aNewPairHasItsWholeTimeBeforeTheHudSaysSo()
+	{
+		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
+		// Recorded, 2:01: "Craft essence at the workbench" for a tick as the first altars opened, earth being open with no time left.
+		Animation active = mock(Animation.class);
+		when(active.getId()).thenReturn(AnimationID.STATUE_RUNESTONE01_ACTIVE);
+		DynamicObject statue = mock(DynamicObject.class);
+		GameObject earth = mock(GameObject.class);
+		when(earth.getId()).thenReturn(ObjectID.GOTR_PORTAL_EARTH);
+		when(earth.getRenderable()).thenReturn(statue);
+		when(earth.getWorldLocation()).thenReturn(new WorldPoint(3623, 9505, 0));
+		chat(100, "The rift becomes active!");
+		GameObjectSpawned spawn = new GameObjectSpawned();
+		spawn.setGameObject(earth);
+		tracker.onGameObjectSpawned(spawn);
+		hud(290, 10);
+		chat(301, "Creatures from the Abyss begin their attack!");
+		assertEquals(0, at(301).getAltarSecondsRemaining());
+		when(statue.getAnimation()).thenReturn(active);
+		Snapshot open = at(302);
+		assertEquals(Altar.EARTH, open.getActiveElemental());
+		assertEquals(20, open.getAltarSecondsRemaining());
+		// A pair that is still there with its time up has none left.
+		assertEquals(0, at(303).getAltarSecondsRemaining());
 	}
 
 	@Test

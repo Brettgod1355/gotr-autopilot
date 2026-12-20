@@ -180,6 +180,7 @@ public class StateTracker
 	private static final int LOBBY_RADIUS = 40;
 	// Fallback until a complete intermission has been observed.
 	private static final int DEFAULT_BREAK_SECONDS = 120;
+	private static final int ALTAR_TICKS = 33;
 	private static final String BREAK_KEY = "learnedBreakSeconds";
 	private static final String ELEMENTAL_POINTS_KEY = "savedElementalPoints";
 	private static final String CATALYTIC_POINTS_KEY = "savedCatalyticPoints";
@@ -200,6 +201,8 @@ public class StateTracker
 	private int hudMaxPower;
 	private int hudPortalLocation;
 	private int hudElementalIndex;
+	// The statues show another pair than a tick ago.
+	private boolean pairChanged;
 	private int hudCatalyticIndex;
 	private int hudGuardians;
 	private int hudGuardiansMax = 10;
@@ -1435,8 +1438,20 @@ public class StateTracker
 		// Back in the temple the statues stand still for a tick or two; until they move the HUD has it right, unless its
 		// pair has run out. Before the first altars open it shows them greyed out.
 		guardiansObserved = any && (elemental != null || catalytic != null || openingUnderway || hudTick < 0 || altarTicksLeft(client.getTickCount()) <= 0);
+		pairChanged = (elemental != null || catalytic != null) && (elemental != observedElemental || catalytic != observedCatalytic);
 		observedElemental = elemental;
 		observedCatalytic = catalytic;
+	}
+
+	private int altarSeconds(int tick)
+	{
+		if (hudGuardianTicks < 0)
+		{
+			return -1;
+		}
+		int left = altarTicksLeft(tick);
+		// The statues change a tick before the HUD, whose countdown is still that of the pair before.
+		return ticksToSeconds(left <= 0 && guardiansObserved && pairChanged ? ALTAR_TICKS : Math.max(0, left));
 	}
 
 	// The stones leave the inventory a tick or two before the power goes up: without them the load that wins seemed too small.
@@ -1657,7 +1672,7 @@ public class StateTracker
 				toNextPortal = Math.max(0, PORTAL_INTERVAL_SECONDS - sinceLastPortal);
 			}
 		}
-		int altarSeconds = hudGuardianTicks >= 0 ? Math.max(0, ticksToSeconds(altarTicksLeft(tick))) : -1;
+		int altarSeconds = altarSeconds(tick);
 		// The portal object remains authoritative after HUD updates stop.
 		boolean portalStanding = portalOpen || portal != null;
 		int portalSeconds = portalStanding && portalClosesTick >= 0 ? Math.max(0, ticksToSeconds(portalClosesTick - tick)) : -1;
