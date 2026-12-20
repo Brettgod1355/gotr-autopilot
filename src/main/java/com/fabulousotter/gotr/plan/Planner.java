@@ -168,6 +168,9 @@ public class Planner
 	private static final int SKIP_SPARE_SECONDS = 10;
 	/** The first altars open two minutes into a game. */
 	private static final int FIRST_ALTARS_SECONDS = 120;
+	/** Solo: the health of the guardians and the barrier with which the load that wins the game is filled up for its energy. */
+	private static final int SOLO_FILL_UP_GUARDIAN_PERCENT = 40;
+	private static final int SOLO_FILL_UP_BARRIER_PERCENT = 45;
 	/** Solo: too close to the next portal to begin crafting: the fragments last longer, and as many games are won. */
 	private static final int SOLO_PORTAL_SOON_SECONDS = 24;
 	/** Solo: the setup is left for the remains once the first altars are this close. */
@@ -733,7 +736,12 @@ public class Planner
 				+ (barrier.getEstimatedPercent() < barrier.getHealthPercent() ? ", now about " + barrier.getEstimatedPercent() + "%" : "");
 			next = next.toBuilder().detail(next.getDetail().isEmpty() ? low : low + " - " + next.getDetail()).build();
 		}
-		if (next.getStep() == Step.CRAFT_ESSENCE && soloOneLoadLeft(s, c))
+		if (next.getStep() == Step.CRAFT_ESSENCE && soloFillsUp(s, c))
+		{
+			next = next.toBuilder().headline("Fill up your last load")
+				.detail("You have enough to win, the rest is for more points" + (next.getDetail().isEmpty() ? "" : " - " + next.getDetail())).build();
+		}
+		else if (next.getStep() == Step.CRAFT_ESSENCE && soloOneLoadLeft(s, c))
 		{
 			next = next.toBuilder().headline("Craft your last load: it wins the game").urgency(Urgency.HIGH).build();
 		}
@@ -876,6 +884,19 @@ public class Planner
 	private static boolean soloCrafting(Snapshot s)
 	{
 		return s.getLastStep() == Step.CRAFT_ESSENCE || s.getLastStep() == Step.FILL_POUCHES;
+	}
+
+	/**
+	 * Solo: the load being crafted wins the game, and is filled up with the fragments left while the defence is sound. The
+	 * stones over what wins still give their energy. With a worn defence more games are lost over the few seconds.
+	 */
+	private static boolean soloFillsUp(Snapshot s, PlannerSettings c)
+	{
+		BarrierState barrier = soloBarrier(s, c);
+		return soloCrafting(s) && soloWinsWithEssence(s, c) && s.getFragments() > 0 && s.capacity() > 0 && !guardianMissing(s, c)
+			&& (s.getGuardianHealth() < 0 || s.getGuardianHealth() >= SOLO_FILL_UP_GUARDIAN_PERCENT)
+			&& barrier != null && barrier.getTier().isAtLeast(CellTier.STRONG)
+			&& (barrier.getHealthPercent() < 0 || barrier.getEstimatedPercent() >= SOLO_FILL_UP_BARRIER_PERCENT);
 	}
 
 	private static int soloEssenceToWin(Snapshot s)
@@ -1257,7 +1278,7 @@ public class Planner
 		boolean placing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
 		// The guardians are seen again on the way to the barrier.
 		int sound = placing ? SOLO_GUARDIAN_LOW_PERCENT : SOLO_GUARDIAN_WORN_PERCENT;
-		if (!soloWinsWithEssence(s, c) || s.getChargedCell() == null || s.getUnchargedCells() == 0 || guardianMissing(s, c)
+		if (!soloWinsWithEssence(s, c) || soloFillsUp(s, c) || s.getChargedCell() == null || s.getUnchargedCells() == 0 || guardianMissing(s, c)
 			|| soloBarrier(s, c) == null || s.hasStones()
 			|| (s.getGuardianHealth() >= 0 && s.getGuardianHealth() < sound))
 		{
@@ -1759,7 +1780,7 @@ public class Planner
 			return massPlan(s, c);
 		}
 
-		if (soloOneLoadLeft(s, c) && !soloWinsWithEssence(s, c) && s.getFragments() > 0 && s.capacity() > 0
+		if (soloOneLoadLeft(s, c) && (!soloWinsWithEssence(s, c) || soloFillsUp(s, c)) && s.getFragments() > 0 && s.capacity() > 0
 			&& !(soloRunGoesOn(s, c) && soloCellRun(s, c) != null))
 		{
 			return craftEssence(s, c);
@@ -3252,7 +3273,7 @@ public class Planner
 	{
 		// With the defence complete only for a barrier that is worn, or one it heals and a load that goes there anyway.
 		boolean complete = soloDone(s, barrier.getTier().getRank());
-		if (soloCrafting(s) && soloCraftsLastLoad(s, c))
+		if (soloCrafting(s) && (soloCraftsLastLoad(s, c) || soloFillsUp(s, c)))
 		{
 			// The load that wins the game is finished once it is begun.
 			return false;

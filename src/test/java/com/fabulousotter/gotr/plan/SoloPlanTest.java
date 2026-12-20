@@ -1350,10 +1350,10 @@ public class SoloPlanTest
 	}
 
 	@Test
-	public void enoughToWinGoesAtOnce()
+	public void enoughToWinGoesAtOnceWithAWornDefence()
 	{
 		Snapshot s = recorded(95).fragments(40).essence(17).freeSlots(15).activeElemental(Altar.AIR).altarSecondsRemaining(15)
-			.lastStep(Step.CRAFT_ESSENCE).build();
+			.guardianHealth(30).lastStep(Step.CRAFT_ESSENCE).build();
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, SOLO).getStep());
 	}
 
@@ -1866,5 +1866,26 @@ public class SoloPlanTest
 			.lastStep(Step.CRAFT_ESSENCE).build();
 		Instruction next = planner.plan(s, SOLO);
 		assertTrue(next.getHeadline(), next.getStep() == Step.CRAFT_ESSENCE || next.getStep() == Step.FILL_POUCHES);
+	}
+
+	@Test
+	public void theWinningLoadIsFilledUpWhileTheDefenceIsSound()
+	{
+		// 20 power to go and 24 essence made, with room and fragments for more: the stones over it still give energy.
+		Snapshot s = game().maxPower(263).power(243).fragments(30).essence(8).freeSlots(14).unchargedCells(8).chargedCell(CellTier.OVERCHARGED)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).secondsSinceStart(580).guardianHealth(70)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).barriers(centre(CellTier.OVERCHARGED, 60))
+			.activeElemental(Altar.WATER).activeCatalytic(Altar.NATURE).altarSecondsRemaining(17).secondsToNextPortal(90).lastStep(Step.CRAFT_ESSENCE).build();
+		Instruction next = planner.plan(s, SOLO);
+		assertEquals(Step.CRAFT_ESSENCE, next.getStep());
+		assertEquals("Fill up your last load", next.getHeadline());
+		assertTrue(next.getDetail(), next.getDetail().startsWith("You have enough to win"));
+		// Not with a guardian or the barrier worn, nor once away from the bench.
+		assertNotEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().guardianHealth(30).build(), SOLO).getStep());
+		assertNotEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().barriers(centre(CellTier.OVERCHARGED, 40)).build(), SOLO).getStep());
+		assertNotEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().barriers(centre(CellTier.MEDIUM, 80)).build(), SOLO).getStep());
+		assertNotEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().lastStep(Step.GO_TO_ALTAR).build(), SOLO).getStep());
+		// Full, or out of fragments, it goes to the altar.
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().fragments(0).chargedCell(null).build(), SOLO).getStep());
 	}
 }
