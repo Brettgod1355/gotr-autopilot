@@ -189,6 +189,7 @@ public class Planner
 	/** How many tiles a cell is carried further for each energy it gives more there, of both types. */
 	private static final int TILES_PER_CELL_ENERGY = 3;
 	private static final int MIN_TRIP_ESSENCE = 10;
+	private static final String POWER_UP_ON_THE_WAY = "power up, ";
 	// Hysteresis prevents close-time jitter from alternating mine and craft instructions.
 	private static final int MIN_MINING_LEG = 8;
 	/** From here on the large remains must save this much over the parts, and leave time to use what is mined. */
@@ -781,7 +782,9 @@ public class Planner
 				return powerUp("You cannot enter an altar with stones").toBuilder()
 					.headline("Power up now, then go to the " + altar + "altar").build();
 			}
-			String why = "Do not power up yet: your defences are too weak for it";
+			// Where the stones go in on the way, they only wait for the cell.
+			String why = next.getHeadline().contains(POWER_UP_ON_THE_WAY) ? "Place your cell first, then power up"
+				: "Do not power up yet: your defences are too weak for it";
 			Instruction.InstructionBuilder held = next.toBuilder().keep(STONE_ITEMS);
 			if (next.getStep() == Step.MINE_FRAGMENTS || next.getStep() == Step.WAIT_FOR_ALTAR)
 			{
@@ -3188,7 +3191,7 @@ public class Planner
 			{
 				// Only one charged cell can be carried. Without the altar it looks like something that can wait.
 				// No altar lets anyone in with stones, so they go in on the way: said now, not as a surprise once the cell is placed.
-				tend.headline((raises ? "Strengthen" : "Recharge") + " the barrier, " + (s.hasStones() ? "power up, " : "") + "then run to the " + open.getAltar().getLabel().toLowerCase() + " altar")
+				tend.headline((raises ? "Strengthen" : "Recharge") + " the barrier, " + (s.hasStones() ? POWER_UP_ON_THE_WAY : "") + "then run to the " + open.getAltar().getLabel().toLowerCase() + " altar")
 					.detail(open.getAltar().getCellTier().getLabel() + " cell there, and you can carry only one" + (open.isViaTalisman() ? keepTalisman(open.getAltar()) : ""));
 			}
 			else if (soloSparesCell(s, c))

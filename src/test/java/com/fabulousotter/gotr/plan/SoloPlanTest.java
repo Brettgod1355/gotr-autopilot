@@ -203,6 +203,19 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theCellGoesFirstWhereTheStonesGoInOnTheWay()
+	{
+		// Recorded, 3:33 and 8:42: "Strengthen the barrier, power up, then run to the fire altar" over "Do not power up yet: your defences are too weak for it".
+		Snapshot s = recorded(5).fragments(136).elementalStones(76).freeSlots(18).unchargedCells(6).chargedCell(CellTier.STRONG).secondsSinceStart(213)
+			.guardianTiers(ImmutableList.of(CellTier.WEAK, CellTier.STRONG)).guardianHealth(100).barriers(centre(CellTier.MEDIUM, 48))
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.BODY).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
+			.altarSecondsRemaining(19).secondsToNextPortal(83).build();
+		Instruction next = planner.plan(s, SOLO);
+		assertEquals("Strengthen the barrier, power up, then run to the fire altar", next.getHeadline());
+		assertEquals("Place your cell first, then power up - Overcharged cell there, and you can carry only one", next.getDetail());
+	}
+
+	@Test
 	public void theSwapSaysWhichAltarItIsFor()
 	{
 		// Recorded, 6:40: fire opened with a strong cell in hand, and "Recharge the strong barrier" was left until the load was done, with 5 s left of fire.
