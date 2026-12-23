@@ -27,6 +27,7 @@ package com.fabulousotter.gotr;
 import com.fabulousotter.gotr.model.Altar;
 import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.plan.Instruction;
+import com.fabulousotter.gotr.plan.Target;
 import com.fabulousotter.gotr.state.Location;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Sets;
@@ -49,7 +50,7 @@ import net.runelite.api.gameval.ObjectID;
 import net.runelite.client.eventbus.Subscribe;
 
 /**
- * Keeps five clicks from being made by mistake, each behind a setting. None adds an option or
+ * Keeps six clicks from being made by mistake, each behind a setting. None adds an option or
  * saves a click.
  */
 class MenuGuard
@@ -97,7 +98,7 @@ class MenuGuard
 	{
 		MenuEntry entry = event.getMenuEntry();
 		// All of them: without Enter, Toggle-talisman takes the left click.
-		if (OBJECT_OPTIONS.contains(entry.getType()) && altarHider.hides(entry.getIdentifier()))
+		if (OBJECT_OPTIONS.contains(entry.getType()) && (altarHider.hides(entry.getIdentifier()) || otherCellTable(entry.getIdentifier())))
 		{
 			client.getMenu().removeMenuEntry(entry);
 			return;
@@ -134,6 +135,23 @@ class MenuGuard
 		{
 			event.consume();
 		}
+	}
+
+	/**
+	 * The two cell tables stand side by side. They are drawn once with the scene, so the other one cannot be hidden for a
+	 * while; without its options a click goes through it.
+	 */
+	private boolean otherCellTable(int objectId)
+	{
+		boolean weak = objectId == ObjectID.GOTR_WEAK_CELLS;
+		Instruction instruction = plugin.getInstruction();
+		if ((!weak && objectId != ObjectID.GOTR_UNCHARGED_CELLS) || !config.guardCellTables() || instruction == null)
+		{
+			return false;
+		}
+		// With the weak cell just taken the uncharged ones may come next, and the plan is up to a tick behind.
+		return weak ? instruction.getTarget() == Target.UNCHARGED_CELL_TABLE
+			: instruction.getTarget() == Target.WEAK_CELL_TABLE && !carrying(CHARGED_CELLS);
 	}
 
 	// Read from the inventory, as the plan is up to a tick behind.

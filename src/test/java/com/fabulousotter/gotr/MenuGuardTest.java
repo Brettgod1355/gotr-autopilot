@@ -5,7 +5,9 @@ import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Planner;
 import com.fabulousotter.gotr.plan.PlannerSettings;
+import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Strategy;
+import com.fabulousotter.gotr.plan.Target;
 import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
@@ -154,6 +156,49 @@ public class MenuGuardTest
 		// The altars all stay open a while after the game.
 		hider.tick(game.toBuilder().phase(GamePhase.CLOSING).build());
 		assertFalse(hider.hides(ObjectID.GOTR_PORTAL_WATER));
+	}
+
+	private boolean taken(int table, MenuAction type)
+	{
+		MenuEntry entry = add("Take", -1, table, type);
+		return mockingDetails(menu).getInvocations().stream().anyMatch(i -> i.getMethod().getName().equals("removeMenuEntry") && i.getArgument(0) == entry);
+	}
+
+	private void sentTo(Target target)
+	{
+		when(plugin.getInstruction()).thenReturn(Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("").target(target).build());
+	}
+
+	@Test
+	public void onlyTheOtherCellTableIsBlocked()
+	{
+		int weak = ObjectID.GOTR_WEAK_CELLS, uncharged = ObjectID.GOTR_UNCHARGED_CELLS;
+		carry(ItemID.CHISEL);
+		sentTo(Target.WEAK_CELL_TABLE);
+		assertFalse("the setting is off", taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		when(config.guardCellTables()).thenReturn(true);
+		for (MenuAction type : new MenuAction[]{MenuAction.GAME_OBJECT_FIRST_OPTION, MenuAction.GAME_OBJECT_SECOND_OPTION, MenuAction.EXAMINE_OBJECT})
+		{
+			sentTo(Target.WEAK_CELL_TABLE);
+			assertTrue(taken(uncharged, type));
+			assertFalse(taken(weak, type));
+			sentTo(Target.UNCHARGED_CELL_TABLE);
+			assertTrue(taken(weak, type));
+			assertFalse(taken(uncharged, type));
+			// Sent to neither, both are there.
+			sentTo(Target.WORKBENCH);
+			assertFalse(taken(weak, type));
+			assertFalse(taken(uncharged, type));
+		}
+		// Nothing else goes, nor the same number on a widget.
+		sentTo(Target.WEAK_CELL_TABLE);
+		assertFalse(taken(ObjectID.GOTR_WORKBENCH, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		assertFalse(taken(uncharged, MenuAction.CC_OP));
+		// The weak cell taken, a moment before the plan knows.
+		carry(ItemID.CHISEL, CellTier.WEAK.getCellItemId());
+		assertFalse(taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		when(plugin.getInstruction()).thenReturn(null);
+		assertFalse(taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
 	}
 
 	@Test
