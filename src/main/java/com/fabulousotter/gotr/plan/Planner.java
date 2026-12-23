@@ -3335,6 +3335,14 @@ public class Planner
 			// The load that wins the game is finished once it is begun.
 			return false;
 		}
+		Step last = s.getLastStep();
+		boolean placing = last == Step.CELL_BARRIER_RECHARGE || last == Step.CELL_BARRIER_UPGRADE;
+		if (!placing && s.essenceTotal() > 0 && s.getPower() + s.stonesTotal() + s.essenceTotal()
+			>= s.getMaxPower() + (last == Step.POWER_UP || last == Step.GO_TO_ALTAR ? 0 : 3))
+		{
+			// With it in hand no other cell is needed, and the altar may close meanwhile. A walk to the barrier under way goes on.
+			return false;
+		}
 		if (s.getLocation() != Location.TEMPLE || s.getUnchargedCells() == 0
 			|| (complete && ((!soloBarrierUnder(s, c, SOLO_SWAP_FOR_BARRIER_PERCENT) && (s.capacity() > SOLO_NEARLY_LOADED_ROOM || s.essenceTotal() < MIN_TRIP_ESSENCE))
 				|| barrier.getHealthPercent() < 0 || barrier.getHealthPercent() >= SOLO_HEAL_PERCENT)))

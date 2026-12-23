@@ -264,6 +264,23 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theWinningLoadGoesStraightToTheAltar()
+	{
+		// Recorded, 10:38: "Power up, then run to the fire altar - Your load wins the game", and a second later "Recharge the barrier, power up, then
+		// run to the fire altar". The altar closed as he got there.
+		Snapshot s = ready(78).power(206).fragments(32).essence(8).elementalStones(38).freeSlots(12).unchargedCells(8).chargedCell(CellTier.OVERCHARGED)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).guardianHealth(23).barriers(centre(CellTier.OVERCHARGED, 67))
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.CHAOS).altarSecondsRemaining(16).secondsSinceStart(639).secondsToNextPortal(78)
+			.lastStep(Step.CRAFT_ESSENCE).build();
+		Instruction next = planner.plan(s, SOLO);
+		assertEquals("Power up, then run to the fire altar", next.getHeadline());
+		assertEquals("Your load wins the game", next.getDetail());
+		// Once said it holds for what a stray creature takes meanwhile, and a walk to the barrier is not broken off.
+		assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().power(203).lastStep(Step.POWER_UP).build(), SOLO).getStep());
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s.toBuilder().lastStep(Step.CELL_BARRIER_RECHARGE).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void theCellGoesFirstWhereTheStonesGoInOnTheWay()
 	{
 		// Recorded, 3:33 and 8:42: "Strengthen the barrier, power up, then run to the fire altar" over "Do not power up yet: your defences are too weak for it".
