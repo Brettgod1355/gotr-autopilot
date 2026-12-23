@@ -1628,8 +1628,9 @@ public class Planner
 	 * Solo: the least defence to go past 60% power with, by the wiki's solo guide: two overcharged
 	 * guardians behind a strong barrier, or an overcharged and a strong one behind an overcharged
 	 * barrier. A player who wants only one guardian needs both that and the barrier overcharged.
-	 * Those two also do with everything in hand to finish: waiting longer only wears them down. No
-	 * defence is ready while the barrier is in danger, short of 60%.
+	 * Those two also do with everything in hand to finish: waiting longer only wears them down, but
+	 * short of 60% an empty guardian slot is filled first. No defence is ready while the barrier is
+	 * in danger, short of 60%.
 	 */
 	private static boolean soloReady(Snapshot s, PlannerSettings c, int barrierRank)
 	{
@@ -1642,7 +1643,8 @@ public class Planner
 		int going = s.powerPercent() < RUMBLE_PERCENT && s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDED_PERCENT
 			&& s.getLastStep() != Step.GO_TO_ALTAR && !soloReplacesGuardian(s, c) ? 1 : 0;
 		int overcharged = guardiansOf(s, CellTier.OVERCHARGED) - going;
-		if (overcharged >= 1 && barrierRank >= CellTier.OVERCHARGED.getRank() && s.powerPercent() >= SOLO_FINISH_PERCENT && soloShort(s) == 0)
+		if (overcharged >= 1 && barrierRank >= CellTier.OVERCHARGED.getRank() && s.powerPercent() >= SOLO_FINISH_PERCENT && soloShort(s) == 0
+			&& (s.powerPercent() >= RUMBLE_PERCENT || !guardianMissing(s, c)))
 		{
 			return true;
 		}

@@ -232,6 +232,22 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theRiftIsNotSetBurningWithAGuardianMissing()
+	{
+		// Recorded, 7:53: one guardian fallen, the overcharged barrier at 37%, a strong cell in hand, and "Power up the Great Guardian", from 46 to 62%.
+		// The game was lost.
+		Snapshot s = recorded(46).fragments(94).catalyticStones(43).freeSlots(24).unchargedCells(5).chargedCell(CellTier.STRONG).secondsSinceStart(473)
+			.guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).guardianHealth(86).barriers(centre(CellTier.OVERCHARGED, 37))
+			.activeElemental(Altar.WATER).activeCatalytic(Altar.NATURE).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
+			.altarSecondsRemaining(4).secondsToNextPortal(94).build();
+		Instruction next = planner.plan(s, SOLO);
+		assertEquals(Step.CELL_GUARDIAN, next.getStep());
+		assertTrue(next.getDetail(), next.getDetail().startsWith("Do not power up yet"));
+		// Past 60% it burns already, and the stones are not held.
+		assertFalse(planner.plan(s.toBuilder().power(66 * 263 / 100).build(), SOLO).getDetail().contains("Do not power up yet"));
+	}
+
+	@Test
 	public void theCellGoesFirstWhereTheStonesGoInOnTheWay()
 	{
 		// Recorded, 3:33 and 8:42: "Strengthen the barrier, power up, then run to the fire altar" over "Do not power up yet: your defences are too weak for it".
@@ -979,10 +995,12 @@ public class SoloPlanTest
 	@Test
 	public void withEverythingToFinishOneOverchargedGuardianWillDo()
 	{
-		Snapshot s = recorded(45).fragments(150).elementalStones(32).weakCellTablePresent(false).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED))
+		Snapshot s = recorded(45).fragments(150).elementalStones(32).weakCellTablePresent(false).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.WEAK))
 			.barriers(centre(CellTier.OVERCHARGED, 70)).build();
 		assertFalse(held(s));
 		assertTrue(held(s.toBuilder().fragments(20).build()));
+		// But not with nothing beside it: simulated, that loses more games, also behind a sound barrier.
+		assertTrue(held(s.toBuilder().guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).build()));
 	}
 
 	@Test
