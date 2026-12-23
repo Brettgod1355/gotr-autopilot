@@ -933,7 +933,9 @@ public class Planner
 	// Solo: what is crafted next wins the game, so there is no run for another cell, unless a guardian is about to fall.
 	private static boolean soloCraftsLastLoad(Snapshot s, PlannerSettings c)
 	{
-		return soloOneLoadLeft(s, c) && !soloWinsWithEssence(s, c) && s.getFragments() > 0 && s.capacity() > 0 && !soloGuardianLow(s, c);
+		// A guardian about to fall does not break it off either, with the cell to replace it in hand.
+		return soloOneLoadLeft(s, c) && !soloWinsWithEssence(s, c) && s.getFragments() > 0 && s.capacity() > 0
+			&& (!soloGuardianLow(s, c) || (s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG)));
 	}
 
 	/**

@@ -248,6 +248,22 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theLastLoadIsFinishedWithTheCellForALowGuardianInHand()
+	{
+		// Recorded, 9:01: "Craft your last load: it wins the game", and some 7 essence short of it "Recharge the barrier, power up, then run to the
+		// fire altar"; with the stones in, at the altar, the last load again. It was 98% then, and took another load.
+		Snapshot s = ready(71).power(188).fragments(42).essence(11).elementalStones(38).freeSlots(12).unchargedCells(8).chargedCell(CellTier.OVERCHARGED)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).guardianHealth(16).barriers(centre(CellTier.OVERCHARGED, 68))
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.MIND).altarSecondsRemaining(15).secondsSinceStart(541).secondsToNextPortal(30)
+			.lastStep(Step.CRAFT_ESSENCE).build();
+		Instruction next = planner.plan(s, SOLO);
+		assertEquals("Craft your last load: it wins the game", next.getHeadline());
+		assertTrue(next.getDetail(), next.getDetail().contains("keep your cell ready for it"));
+		// A cell that makes no better guardian is no reason to stay.
+		assertNotEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().chargedCell(CellTier.MEDIUM).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void theCellGoesFirstWhereTheStonesGoInOnTheWay()
 	{
 		// Recorded, 3:33 and 8:42: "Strengthen the barrier, power up, then run to the fire altar" over "Do not power up yet: your defences are too weak for it".
