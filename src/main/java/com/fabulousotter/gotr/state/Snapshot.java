@@ -171,6 +171,8 @@ public class Snapshot
 	Target lastTarget;
 	@Nullable
 	Altar lastAltar;
+	/** Solo: the player has waited long enough for a better altar with a load in hand. */
+	boolean altarWaitOver;
 	boolean weakCellTablePresent;
 
 	@Builder.Default

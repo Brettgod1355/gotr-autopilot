@@ -71,6 +71,8 @@ public class Planner
 	private static final int SOLO_BARE_PERCENT = 12;
 	private static final int SOLO_THIN_PERCENT = 18;
 	private static final int SOLO_FIRM_PERCENT = 40;
+	/** Solo: this much more after a long wait for a better altar with a load in hand. */
+	private static final int SOLO_WAITED_PERCENT = 10;
 	/** Solo: barrier health below which it takes the cell from an empty guardian slot, before and after 60%. */
 	private static final int SOLO_BARRIER_FIRST_PERCENT = 20;
 	private static final int SOLO_BARRIER_FIRST_LATE_PERCENT = 20;
@@ -1448,14 +1450,16 @@ public class Planner
 			return SOLO_BARE_PERCENT;
 		}
 		int strong = guardiansOf(s, CellTier.STRONG);
-		return guardiansOf(s, CellTier.OVERCHARGED) >= 1 || strong >= 2 ? SOLO_FIRM_PERCENT : strong == 1 ? SOLO_THIN_PERCENT : SOLO_BARE_PERCENT;
+		int limit = guardiansOf(s, CellTier.OVERCHARGED) >= 1 || strong >= 2 ? SOLO_FIRM_PERCENT : strong == 1 ? SOLO_THIN_PERCENT : SOLO_BARE_PERCENT;
+		return s.isAltarWaitOver() ? limit + SOLO_WAITED_PERCENT : limit;
 	}
 
 	/**
 	 * Solo: at the limit of what the defence can take, more power only brings more creatures. The
 	 * player keeps what essence there is, adds none, and mines until an altar with a useful cell
 	 * opens or a guardian has to be replaced, however far below the limit a broken barrier has
-	 * thrown the power back.
+	 * thrown the power back. With a load in hand not for ever (see {@link AltarWait}): it wins no
+	 * more games, and the game stands still meanwhile.
 	 */
 	@Nullable
 	private Instruction soloBide(Snapshot s, PlannerSettings c)
@@ -1466,6 +1470,11 @@ public class Planner
 			return null;
 		}
 		boolean loaded = s.essenceTotal() >= MIN_TRIP_ESSENCE;
+		if (loaded && s.isAltarWaitOver() && s.getLastStep() == Step.GO_TO_ALTAR)
+		{
+			// Waited long enough: the trip is not given up for what the barrier loses on the way.
+			return null;
+		}
 		int essence = loaded ? s.essenceTotal() : 0;
 		// The power slips a little with every stray creature: the wait is not given up for that.
 		int slack = miningByEntrance(s) ? 4 : 0;
@@ -1492,13 +1501,13 @@ public class Planner
 		{
 			return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline("Wait here: the altars change in " + rot + "s")
 				.detail("Only weaker cells now - Be ready to run to " + soloWaitsFor(s, c) + " one")
-				.target(Target.CENTRE_WAIT).build();
+				.target(Target.CENTRE_WAIT).waitWithLoad(loaded).build();
 		}
 		// Near the altars and the piles, where the next cell is wanted at once.
 		return Instruction.builder().step(Step.MINE_FRAGMENTS)
 			.headline(rot >= 0 ? "Mine nearby: the altars change in " + rot + "s" : "Mine nearby until a good altar opens")
 			.detail(s.getFragments() + " fragments - Waiting for " + soloWaitsFor(s, c) + " altar")
-			.target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
+			.target(Target.GUARDIAN_REMAINS_ENTRANCE).waitWithLoad(loaded).build();
 	}
 
 	/**
@@ -3341,10 +3350,12 @@ public class Planner
 			&& (left < 0 || left >= SOLO_SWAP_CELL_SECONDS || (underway && left > altarWalkSeconds(s, open)) || open.isViaTalisman());
 	}
 
-	// The least cell worth it: a strong one will do while the cell in hand raises a barrier that is medium or less.
+	// The least cell worth it: a strong one will do while the cell in hand raises a barrier that is medium or less, and
+	// after a long wait with a load a strong one too.
 	private static CellTier soloSwapsFor(Snapshot s, @Nullable BarrierState barrier)
 	{
-		return barrier != null && barrier.getTier().getRank() <= CellTier.MEDIUM.getRank() && s.getChargedCell() != null
+		CellTier raised = s.isAltarWaitOver() && s.essenceTotal() >= MIN_TRIP_ESSENCE ? CellTier.STRONG : CellTier.MEDIUM;
+		return barrier != null && barrier.getTier().getRank() <= raised.getRank() && s.getChargedCell() != null
 			&& s.getChargedCell().getRank() > barrier.getTier().getRank() && s.powerPercent() < RUMBLE_PERCENT ? CellTier.STRONG : CellTier.OVERCHARGED;
 	}
 

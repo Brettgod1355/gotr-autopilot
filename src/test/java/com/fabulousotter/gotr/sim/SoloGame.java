@@ -451,6 +451,7 @@ class SoloGame
 	void play()
 	{
 		Planner planner = new Planner();
+		AltarWait wait = new AltarWait();
 		PlannerSettings c = PlannerSettings.builder().strategy(Strategy.SOLO).build();
 		Deque<Object[]> recent = new ArrayDeque<>();
 		String prev = "";
@@ -467,7 +468,10 @@ class SoloGame
 				result = "lost " + (int) (tick * .6) + "s";
 				return;
 			}
-			Instruction n = planner.plan(snap(), c);
+			Snapshot s = snap();
+			s = s.toBuilder().altarWaitOver(wait.isOver(s)).build();
+			Instruction n = planner.plan(s, c);
+			wait.told(s, n);
 			String key = n.getStep() + "@" + n.getTarget() + (n.getAltar() == null ? "" : n.getAltar())
 				+ (n.getTarget() == Target.CELL_TILE ? n.getLocation().getX() : "");
 			if (!key.equals(prev))

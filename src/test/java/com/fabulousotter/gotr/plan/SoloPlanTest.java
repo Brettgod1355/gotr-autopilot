@@ -203,6 +203,35 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void aLoadIsNotHeldForAnOverchargedAltarForEver()
+	{
+		// Recorded, 4:43 to 6:22: a full load and an overcharged cell in hand, two strong guardians, the strong barrier at 48%, and "Mine nearby"
+		// for 99 s, through earth twice, until a guardian fell.
+		Snapshot s = recorded(27).fragments(106).essence(23).freeSlots(0).unchargedCells(5).chargedCell(CellTier.OVERCHARGED).secondsSinceStart(301)
+			.guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.STRONG)).guardianHealth(83).barriers(centre(CellTier.STRONG, 48))
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false)))
+			.activeElemental(Altar.EARTH).activeCatalytic(Altar.COSMIC).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
+			.altarSecondsRemaining(17).secondsToNextPortal(-1).secondsSinceLastPortal(1).build();
+		Instruction wait = planner.plan(s, SOLO);
+		assertEquals("Mine nearby: the altars change in 17s", wait.getHeadline());
+		assertTrue(wait.isWaitWithLoad());
+		Snapshot over = s.toBuilder().altarWaitOver(true).build();
+		Instruction next = planner.plan(over, SOLO);
+		assertEquals(Step.CELL_BARRIER_UPGRADE, next.getStep());
+		assertEquals("Strengthen the barrier, then run to the earth altar", next.getHeadline());
+		// No strong altar open: the load is taken to a lesser one all the same.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().activeElemental(Altar.WATER).build(), SOLO).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(over.toBuilder().activeElemental(Altar.WATER).build(), SOLO).getStep());
+		// Without a load in hand the cell waits for an overcharged altar as before.
+		assertNotEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(over.toBuilder().essence(0).freeSlots(23)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).build(), SOLO).getStep());
+		// A trip begun goes on when a guardian or the barrier wears meanwhile.
+		Snapshot under = over.toBuilder().activeElemental(Altar.WATER).lastStep(Step.GO_TO_ALTAR).lastAltar(Altar.WATER).power(100).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(under, SOLO).getStep());
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(under.toBuilder().lastStep(Step.MINE_FRAGMENTS).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void theCellGoesFirstWhereTheStonesGoInOnTheWay()
 	{
 		// Recorded, 3:33 and 8:42: "Strengthen the barrier, power up, then run to the fire altar" over "Do not power up yet: your defences are too weak for it".

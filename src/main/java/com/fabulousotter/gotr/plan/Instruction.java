@@ -67,6 +67,8 @@ public class Instruction
 	Spell spell;
 	// The step is to craft a combination rune.
 	boolean combination;
+	// Solo: a wait for a better altar, with a load in hand.
+	boolean waitWithLoad;
 	@Builder.Default
 	Urgency urgency = Urgency.NORMAL;
 }

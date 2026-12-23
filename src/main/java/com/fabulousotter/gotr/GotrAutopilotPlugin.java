@@ -32,6 +32,7 @@ import com.fabulousotter.gotr.overlay.PouchRepairOverlay;
 import com.fabulousotter.gotr.overlay.SceneOverlay;
 import com.fabulousotter.gotr.overlay.SpellOverlay;
 import com.fabulousotter.gotr.plan.AltarPreference;
+import com.fabulousotter.gotr.plan.AltarWait;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Planner;
 import com.fabulousotter.gotr.plan.PlannerSettings;
@@ -198,6 +199,7 @@ public class GotrAutopilotPlugin extends Plugin
 	private PouchRepairOverlay pouchRepairOverlay;
 
 	private final Planner planner = new Planner();
+	private final AltarWait altarWait = new AltarWait();
 
 	@Getter
 	private Snapshot snapshot = Snapshot.OUTSIDE;
@@ -293,6 +295,7 @@ public class GotrAutopilotPlugin extends Plugin
 		path = Pathfinder.Path.EMPTY;
 		transports = Collections.emptyList();
 		lastStep = Step.NOT_IN_GAME;
+		altarWait.reset();
 		lastAltar = null;
 		lastTile = null;
 		sceneVersion = -1;
@@ -385,9 +388,14 @@ public class GotrAutopilotPlugin extends Plugin
 			// The guardian is counted a tick before its cell leaves the inventory.
 			s = s.toBuilder().chargedCell(null).build();
 		}
+		if (altarWait.isOver(s))
+		{
+			s = s.toBuilder().altarWaitOver(true).build();
+		}
 		PlannerSettings settings = settingsFor(s);
 		soloBarrier = settings.getStrategy() == Strategy.SOLO ? Planner.soloBarrier(s, settings) : null;
 		Instruction next = planner.plan(s, settings);
+		altarWait.told(s, next);
 		next = holdThroughTalismanFade(s, next);
 		followUp = config.showNextStep() ? planner.next(s, settings, next) : null;
 		if (next.getTarget() == Target.CENTRE_WAIT)
