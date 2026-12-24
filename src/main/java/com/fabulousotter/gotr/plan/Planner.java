@@ -1086,8 +1086,9 @@ public class Planner
 	{
 		int elapsed = s.getSecondsSinceStart();
 		// Once sent to the portal the player is on the way: an essence more does not turn them back. Only
-		// an altar does that they would be sent out again for.
-		if (c.getStrategy() != Strategy.SOLO || elapsed < 0 || (s.getLastStep() == Step.ENTER_PORTAL && !(soloLeavesPortal(s, c) && soloCellRun(s, c) != null)))
+		// what they would be sent out again for does: a guardian that has fallen, or such an altar.
+		if (c.getStrategy() != Strategy.SOLO || elapsed < 0
+			|| (s.getLastStep() == Step.ENTER_PORTAL && !soloReplacesFallen(s, c) && !(soloLeavesPortal(s, c) && soloCellRun(s, c) != null)))
 		{
 			return false;
 		}
@@ -1169,6 +1170,12 @@ public class Planner
 	private static boolean guardianMissing(Snapshot s, PlannerSettings c)
 	{
 		return s.isChisel() && s.getGuardiansActive() < Math.min(c.getDesiredGuardians(), s.getGuardiansMax());
+	}
+
+	// Solo: a guardian is missing and a cell good enough for one is in hand, which no portal visit is worth waiting for.
+	private static boolean soloReplacesFallen(Snapshot s, PlannerSettings c)
+	{
+		return c.getStrategy() == Strategy.SOLO && guardianMissing(s, c) && s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG);
 	}
 
 	// Solo: all guardians stand, but one was about to fall when last seen.
@@ -2656,7 +2663,7 @@ public class Planner
 		{
 			return done;
 		}
-		if (!stay && c.getStrategy() == Strategy.SOLO && guardianMissing(s, c) && s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG))
+		if (!stay && soloReplacesFallen(s, c))
 		{
 			return done.toBuilder().headline("Leave now and make a guardian")
 				.detail("One has fallen, and you have the cell for it").urgency(Urgency.HIGH).build();

@@ -1205,6 +1205,23 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void aGuardianFallingOnTheWayToThePortalTurnsThePlayerRound()
+	{
+		// Recorded, 9:45: the guardian fell on the way with an overcharged cell in hand, and "Leave now and make a guardian" came only inside.
+		Snapshot s = ready(80).fragments(2).freeSlots(22).unchargedCells(5).chargedCell(CellTier.OVERCHARGED).barriers(centre(CellTier.OVERCHARGED, 100)).guardianHealth(10)
+			.secondsSinceStart(583).portalOpen(true).portalSecondsRemaining(26).activeElemental(Altar.WATER).activeCatalytic(Altar.BODY).altarSecondsRemaining(12).build();
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s, SOLO).getStep());
+		Snapshot fallen = s.toBuilder().lastStep(Step.ENTER_PORTAL).portalSecondsRemaining(24).altarSecondsRemaining(10)
+			.guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).guardianHealth(40).build();
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(fallen, SOLO).getStep());
+		// Without a cell good enough there is nothing to turn round for.
+		assertEquals(Step.ENTER_PORTAL, planner.plan(fallen.toBuilder().chargedCell(CellTier.WEAK).build(), SOLO).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(fallen.toBuilder().chargedCell(null).build(), SOLO).getStep());
+		// With the guardian made, the portal is still worth it.
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().chargedCell(null).guardianHealth(40).portalSecondsRemaining(17).altarSecondsRemaining(3).lastStep(Step.CELL_GUARDIAN).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void onlyACellWorthHavingIsFetchedWithBarelyAnyEssence()
 	{
 		Snapshot s = game().essence(1).fragments(77).freeSlots(21).activeElemental(Altar.FIRE).altarSecondsRemaining(19)
