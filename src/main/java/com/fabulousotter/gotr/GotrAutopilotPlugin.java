@@ -223,7 +223,7 @@ public class GotrAutopilotPlugin extends Plugin
 
 	private Pathfinder pathfinder;
 	private List<Pathfinder.Transport> transports = Collections.emptyList();
-	// The step after the current one, when it can be told.
+	// The step after the current one, when it can be told and a setting asks for it.
 	@Getter
 	@Nullable
 	private Instruction followUp;
@@ -397,7 +397,7 @@ public class GotrAutopilotPlugin extends Plugin
 		Instruction next = planner.plan(s, settings);
 		altarWait.told(s, next);
 		next = holdThroughTalismanFade(s, next);
-		followUp = config.showNextStep() ? planner.next(s, settings, next) : null;
+		followUp = config.showNextStep() || config.guardCellTables() ? planner.next(s, settings, next) : null;
 		if (next.getTarget() == Target.CENTRE_WAIT)
 		{
 			// With no reachable wait tile, the guardian itself is the destination.
@@ -424,7 +424,7 @@ public class GotrAutopilotPlugin extends Plugin
 		targetNpc = resolveNpc(next);
 		targetObject = targetNpc == null ? resolveObject(next) : null;
 		// From inside an altar the temple is out of sight.
-		TileObject then = followUp != null && s.getLocation() == Location.TEMPLE ? resolveObject(followUp) : null;
+		TileObject then = config.showNextStep() && followUp != null && s.getLocation() == Location.TEMPLE ? resolveObject(followUp) : null;
 		followUpObject = then == targetObject ? null : then;
 		countdownObject = resolveCountdownObject(s, next);
 		updateHintArrow(next);

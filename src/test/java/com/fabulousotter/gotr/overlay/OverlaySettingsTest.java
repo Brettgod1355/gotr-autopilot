@@ -102,6 +102,9 @@ public class OverlaySettingsTest
 		int all = draw().height;
 		when(config.overlayDetails()).thenReturn(false);
 		all = shorter(all);
+		// The next step is also worked out for the cell tables alone.
+		when(config.showNextStep()).thenReturn(false);
+		all = shorter(all);
 		when(config.showTimers()).thenReturn(false);
 		all = shorter(all);
 		when(config.overlayRewardPoints()).thenReturn(false);

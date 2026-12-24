@@ -34,6 +34,7 @@ import com.google.common.collect.Sets;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.Item;
@@ -144,14 +145,25 @@ class MenuGuard
 	private boolean otherCellTable(int objectId)
 	{
 		boolean weak = objectId == ObjectID.GOTR_WEAK_CELLS;
-		Instruction instruction = plugin.getInstruction();
-		if ((!weak && objectId != ObjectID.GOTR_UNCHARGED_CELLS) || !config.guardCellTables() || instruction == null)
+		if ((!weak && objectId != ObjectID.GOTR_UNCHARGED_CELLS) || !config.guardCellTables())
 		{
 			return false;
 		}
-		// With the weak cell just taken the uncharged ones may come next, and the plan is up to a tick behind.
-		return weak ? instruction.getTarget() == Target.UNCHARGED_CELL_TABLE
-			: instruction.getTarget() == Target.WEAK_CELL_TABLE && !carrying(CHARGED_CELLS);
+		Target other = weak ? Target.UNCHARGED_CELL_TABLE : Target.WEAK_CELL_TABLE;
+		Instruction now = plugin.getInstruction();
+		if (sentToCells(now))
+		{
+			// With the weak cell just taken the uncharged ones may come next, and the plan is up to a tick behind.
+			return now.getTarget() == other && (weak || !carrying(CHARGED_CELLS));
+		}
+		// The click for the next step is often made during this one, with the cell for a barrier still in hand.
+		Instruction then = plugin.getFollowUp();
+		return sentToCells(then) && then.getTarget() == other;
+	}
+
+	private static boolean sentToCells(@Nullable Instruction instruction)
+	{
+		return instruction != null && (instruction.getTarget() == Target.WEAK_CELL_TABLE || instruction.getTarget() == Target.UNCHARGED_CELL_TABLE);
 	}
 
 	// Read from the inventory, as the plan is up to a tick behind.

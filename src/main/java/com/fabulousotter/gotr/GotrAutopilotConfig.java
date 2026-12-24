@@ -901,8 +901,9 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "guardCellTables",
 		name = "Block the other cell table",
-		description = "While you are sent to one of the two cell tables, clicks go<br>"
-			+ "through the other one, so you do not take the wrong cells.<br>"
+		description = "While you are sent to one of the two cell tables, or it is your<br>"
+			+ "next step in Solo, clicks go through the other one, so you<br>"
+			+ "do not take the wrong cells.<br>"
 			+ "The table itself stays in view",
 		section = misclickSection,
 		position = 6

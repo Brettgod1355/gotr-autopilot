@@ -119,7 +119,7 @@ public class InstructionOverlay extends OverlayPanel
 			}
 		}
 		Instruction then = plugin.getFollowUp();
-		if (then != null)
+		if (then != null && config.showNextStep())
 		{
 			String headline = then.getHeadline();
 			panelComponent.getChildren().add(LineComponent.builder()

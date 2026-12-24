@@ -169,6 +169,11 @@ public class MenuGuardTest
 		when(plugin.getInstruction()).thenReturn(Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("").target(target).build());
 	}
 
+	private void nextIs(Target target)
+	{
+		when(plugin.getFollowUp()).thenReturn(Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("").target(target).build());
+	}
+
 	@Test
 	public void onlyTheOtherCellTableIsBlocked()
 	{
@@ -198,6 +203,34 @@ public class MenuGuardTest
 		carry(ItemID.CHISEL, CellTier.WEAK.getCellItemId());
 		assertFalse(taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
 		when(plugin.getInstruction()).thenReturn(null);
+		assertFalse(taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
+	}
+
+	@Test
+	public void theCellTableOfTheNextStepCounts()
+	{
+		int weak = ObjectID.GOTR_WEAK_CELLS, uncharged = ObjectID.GOTR_UNCHARGED_CELLS;
+		when(config.guardCellTables()).thenReturn(true);
+		// The cell for the barrier is still in hand.
+		carry(ItemID.CHISEL, CellTier.WEAK.getCellItemId());
+		sentTo(Target.BARRIER);
+		assertFalse("no next step known", taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		nextIs(Target.WEAK_CELL_TABLE);
+		assertTrue(taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		assertFalse(taken(weak, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		nextIs(Target.UNCHARGED_CELL_TABLE);
+		assertTrue(taken(weak, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		assertFalse(taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		nextIs(Target.WORKBENCH);
+		assertFalse(taken(weak, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		assertFalse(taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		// The table the player is sent to now is never the blocked one.
+		carry(ItemID.CHISEL);
+		sentTo(Target.WEAK_CELL_TABLE);
+		nextIs(Target.UNCHARGED_CELL_TABLE);
+		assertFalse(taken(weak, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		assertTrue(taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		when(config.guardCellTables()).thenReturn(false);
 		assertFalse(taken(uncharged, MenuAction.GAME_OBJECT_FIRST_OPTION));
 	}
 
