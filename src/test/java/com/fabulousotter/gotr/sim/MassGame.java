@@ -28,12 +28,15 @@ class MassGame
 	static int OPENING = 110, LARGE = 8, SAVED_E = -1, SAVED_C = -1;
 	static double HUGE = 4.0 / 3;
 	static Strategy STRATEGY = Strategy.MASS;
+	boolean forXp;
 	static BarrierPriority PRIORITY = BarrierPriority.CLOSEST;
 
 	final Random r;
 	final int rc, pouch;
 	int tick = -50, frags, ess, pouched, el, cat, elE, catE, cells, portalEnd = -1000, rotAt = 200, change, idle, active = 10, entered, leaving = -1;
 	int fullAt = -1;
+	double xp;
+	int cellXp;
 	double hugeAcc;
 	int stoneE, cellE, essCrafted, portalYield, portalVisits, tripLoad, tripLoads, smallTrips, cTrips, cPortals, cCells, cPower, openFrags = -1, firstEss = -1;
 	boolean inAltarCounted;
@@ -188,6 +191,7 @@ class MassGame
 						cat += ess;
 					if (ess > 0)
 						runes.add(room);
+					xp += ess * room.getXpPerEssence();
 					ess = 0;
 					if (cell == null && cells > 0)
 					{
@@ -258,6 +262,7 @@ class MassGame
 				break;
 			case PRE_BUILD_GUARDIAN :
 			case CELL_GUARDIAN :
+				placed();
 				energy(cell.getGuardianEnergy(), n.getTarget() != Target.ESSENCE_PILE_ELEMENTAL);
 				cell = null;
 				active = Math.min(10, active + 1);
@@ -269,6 +274,7 @@ class MassGame
 			case CELL_BARRIER_RECHARGE :
 			{
 				cCells++;
+				placed();
 				int i = TILES.indexOf(n.getLocation());
 				boolean up = i >= 0 && tiers[i].ordinal() < cell.ordinal();
 				int e = up ? cell.getStrengthenEnergy() : cell.getRechargeEnergy();
@@ -306,6 +312,7 @@ class MassGame
 			case POWER_UP :
 				cPower++;
 				stoneE += 2 * (el + cat);
+				xp += 5 * Math.min(40, el + cat);
 				elE += 2 * el;
 				catE += 2 * cat;
 				el = cat = 0;
@@ -337,6 +344,14 @@ class MassGame
 		}
 	}
 
+	// At most 2,500 a game for cells, and what is placed before it counts for nothing here.
+	private void placed()
+	{
+		int now = tick < 0 ? 0 : Math.min(2500 - cellXp, cell.getXp());
+		cellXp += now;
+		xp += now;
+	}
+
 	private void energy(int amount, boolean catalytic)
 	{
 		if (catalytic)
@@ -362,7 +377,7 @@ class MassGame
 	{
 		Planner planner = new Planner();
 		PlannerSettings c = PlannerSettings.builder().strategy(STRATEGY).openingFragmentTarget(OPENING < 0 ? 23 + pouch : OPENING).depositRunes(true)
-			.barrierPriority(PRIORITY).build();
+			.barrierPriority(PRIORITY).altarGoal(forXp ? AltarGoal.EXPERIENCE : AltarGoal.REWARD_POINTS).build();
 		Deque<Object[]> recent = new ArrayDeque<>();
 		String prev = "";
 		// Power-ups count until the rift closes, 32 ticks after fully charged.

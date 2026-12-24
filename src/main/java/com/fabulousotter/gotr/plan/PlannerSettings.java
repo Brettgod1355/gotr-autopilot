@@ -60,9 +60,15 @@ public class PlannerSettings
 	@Builder.Default
 	Altar baseRune = Altar.AIR;
 	@Builder.Default
-	boolean balanceWithSavedPoints = true;
-	@Builder.Default
 	int maxImbalance = 200;
+	@Builder.Default
+	AltarGoal altarGoal = AltarGoal.REWARD_POINTS;
+
+	public boolean goesForExperience()
+	{
+		return altarGoal == AltarGoal.EXPERIENCE && strategy != Strategy.SOLO;
+	}
+
 	@Builder.Default
 	boolean protectRightBarrier = true;
 	// Solo: the new front barrier gets a second weak cell before the first guardian is made.

@@ -37,10 +37,10 @@ import net.runelite.api.gameval.ObjectID;
 @Getter
 public enum CellTier
 {
-	WEAK(1, "Weak", ItemID.GOTR_CELL_TIER1, ObjectID.GOTR_CELL_TILE_TIER1, NpcID.GOTR_BARRIER_NPC_TIER1, NpcID.GOTR_BARRIER_NPC_TIER1_LARGE, 0, 2, 6),
-	MEDIUM(2, "Medium", ItemID.GOTR_CELL_TIER2, ObjectID.GOTR_CELL_TILE_TIER2, NpcID.GOTR_BARRIER_NPC_TIER2, NpcID.GOTR_BARRIER_NPC_TIER2_LARGE, 7, 5, 15),
-	STRONG(3, "Strong", ItemID.GOTR_CELL_TIER3, ObjectID.GOTR_CELL_TILE_TIER3, NpcID.GOTR_BARRIER_NPC_TIER3, NpcID.GOTR_BARRIER_NPC_TIER3_LARGE, 13, 9, 27),
-	OVERCHARGED(4, "Overcharged", ItemID.GOTR_CELL_TIER4, ObjectID.GOTR_CELL_TILE_TIER4, NpcID.GOTR_BARRIER_NPC_TIER4, NpcID.GOTR_BARRIER_NPC_TIER4_LARGE, 22, 15, 45);
+	WEAK(1, "Weak", ItemID.GOTR_CELL_TIER1, ObjectID.GOTR_CELL_TILE_TIER1, NpcID.GOTR_BARRIER_NPC_TIER1, NpcID.GOTR_BARRIER_NPC_TIER1_LARGE, 0, 2, 6, 30),
+	MEDIUM(2, "Medium", ItemID.GOTR_CELL_TIER2, ObjectID.GOTR_CELL_TILE_TIER2, NpcID.GOTR_BARRIER_NPC_TIER2, NpcID.GOTR_BARRIER_NPC_TIER2_LARGE, 7, 5, 15, 100),
+	STRONG(3, "Strong", ItemID.GOTR_CELL_TIER3, ObjectID.GOTR_CELL_TILE_TIER3, NpcID.GOTR_BARRIER_NPC_TIER3, NpcID.GOTR_BARRIER_NPC_TIER3_LARGE, 13, 9, 27, 180),
+	OVERCHARGED(4, "Overcharged", ItemID.GOTR_CELL_TIER4, ObjectID.GOTR_CELL_TILE_TIER4, NpcID.GOTR_BARRIER_NPC_TIER4, NpcID.GOTR_BARRIER_NPC_TIER4_LARGE, 22, 15, 45, 250);
 
 	private static final Map<Integer, CellTier> BY_CELL_ITEM;
 	private static final Map<Integer, CellTier> BY_TILE_OBJECT;
@@ -72,6 +72,8 @@ public enum CellTier
 	private final int strengthenEnergy;
 	private final int rechargeEnergy;
 	private final int guardianEnergy;
+	/** Runecraft experience for placing the cell, wherever it goes; a barrier made stronger gives 10 more. */
+	private final int xp;
 
 	/** Health of a full barrier of this tier, as measured in solo games: it doubles with each. */
 	public int getBarrierHealth()

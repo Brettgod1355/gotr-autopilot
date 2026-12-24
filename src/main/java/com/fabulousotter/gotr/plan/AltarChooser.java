@@ -147,9 +147,10 @@ class AltarChooser
 			{
 				underWay = choice;
 			}
-			double score = c.getStrategy() == Strategy.MASS ? massScore(choice, s, c, essence) : 0;
+			boolean scored = c.getStrategy() == Strategy.MASS || c.goesForExperience();
+			double score = c.goesForExperience() ? experienceScore(choice, s, essence) : scored ? massScore(choice, s, c, essence) : 0;
 			int liking = best == null ? 0 : preference(altar, c) - preference(best.getAltar(), c);
-			boolean win = best == null || (c.getStrategy() == Strategy.MASS
+			boolean win = best == null || (scored
 				? liking > 0 || (liking == 0 && massBetter(choice, score, best, bestScore, s, c, essence))
 				: nearest ? sureTripSeconds(s, choice) < sureTripSeconds(s, best)
 				: better(choice, best, s, c, essence));
@@ -279,6 +280,10 @@ class AltarChooser
 		{
 			return inTime(a, s, portal);
 		}
+		if (c.goesForExperience())
+		{
+			return scoreA > scoreB;
+		}
 		if (betterCell(a, b, s, c, essence))
 		{
 			return true;
@@ -299,6 +304,14 @@ class AltarChooser
 		return a.getEnergyPerEssence() == b.getEnergyPerEssence()
 			&& imbalanceAfter(a, s, c, essence) <= even && imbalanceAfter(b, s, c, essence) <= even
 			&& cellValue(a.getAltar().getCellTier(), s) > cellValue(b.getAltar().getCellTier(), s);
+	}
+
+	// What the load and the cell give. Weighing the length of the trip as well gave no more in simulation.
+	private static double experienceScore(AltarChoice choice, Snapshot s, int essence)
+	{
+		Altar altar = choice.getAltar();
+		int cell = s.getChargedCell() != null || s.getUnchargedCells() <= 0 ? 0 : altar.getCellTier().getXp();
+		return essence * altar.getXpPerEssence() + cell;
 	}
 
 	// Score the trip's yield against imbalance and travel time.
@@ -362,7 +375,7 @@ class AltarChooser
 	static int projected(Alignment alignment, Snapshot s, PlannerSettings c)
 	{
 		int energy = s.energy(alignment);
-		if (c.isBalanceWithSavedPoints() && s.savedPoints(alignment) >= 0)
+		if (s.savedPoints(alignment) >= 0)
 		{
 			energy += 100 * s.savedPoints(alignment);
 		}
@@ -372,7 +385,7 @@ class AltarChooser
 	// The trip would leave the altar's type further ahead than the setting allows.
 	static boolean overSupplied(AltarChoice choice, Snapshot s, PlannerSettings c, int essence)
 	{
-		return imbalanceAfter(choice, s, c, essence) > c.getMaxImbalance();
+		return !c.goesForExperience() && imbalanceAfter(choice, s, c, essence) > c.getMaxImbalance();
 	}
 
 	// The open altar of the other type can be used.

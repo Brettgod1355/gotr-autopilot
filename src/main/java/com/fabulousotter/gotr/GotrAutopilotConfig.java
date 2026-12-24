@@ -24,6 +24,7 @@
  */
 package com.fabulousotter.gotr;
 
+import com.fabulousotter.gotr.plan.AltarGoal;
 import com.fabulousotter.gotr.plan.AltarPreference;
 import com.fabulousotter.gotr.plan.BarrierPriority;
 import com.fabulousotter.gotr.plan.LeaveAfterGame;
@@ -172,12 +173,13 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "maxImbalance",
 		name = "Max imbalance",
-		description = "Skip a high tier altar when it would put one<br>"
-			+ "energy type this far ahead of the other. Mass leans to the<br>"
-			+ "type you are short of before that, and takes the better cell<br>"
-			+ "while they are close. Solo always takes the strongest cell",
+		description = "With reward points prioritised: skip a high tier altar when<br>"
+			+ "it would put one energy type this far ahead of the other.<br>"
+			+ "Mass leans to the type you are short of before that, and<br>"
+			+ "takes the better cell while they are close. Solo always<br>"
+			+ "takes the strongest cell",
 		section = strategySection,
-		position = 5
+		position = 6
 	)
 	default int maxImbalance()
 	{
@@ -185,16 +187,19 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "balanceWithSaved",
-		name = "Balance with reward points",
-		description = "Count reward points you already hold<br>"
-			+ "when choosing which type to craft",
+		keyName = "altarGoal",
+		name = "Prioritise",
+		description = "Reward points: keeps your two types even, counting the points<br>"
+			+ "you already hold, and may skip an altar for it.<br>"
+			+ "XP per hour: the open altar that gives the most Runecraft XP,<br>"
+			+ "whichever type it is. A little more XP for fewer searches of<br>"
+			+ "the Rewards Guardian. Not used by Solo, which needs its cells",
 		section = strategySection,
-		position = 6
+		position = 5
 	)
-	default boolean balanceWithSaved()
+	default AltarGoal altarGoal()
 	{
-		return true;
+		return AltarGoal.REWARD_POINTS;
 	}
 
 	@ConfigItem(

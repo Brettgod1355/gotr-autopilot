@@ -143,6 +143,28 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void forExperienceTheAltarThatGivesTheMostIsTaken()
+	{
+		PlannerSettings xp = MASS.toBuilder().altarGoal(AltarGoal.EXPERIENCE).build();
+		// The one skipped for points in the test below: an altar open is an altar.
+		Snapshot s = game().essence(18).freeSlots(0).fragments(0).activeElemental(Altar.AIR).activeCatalytic(Altar.BLOOD).altarSecondsRemaining(15)
+			.questLockedAltars(ImmutableSet.of(Altar.BLOOD)).savedElementalPoints(17).savedCatalyticPoints(2).elementalEnergy(280).catalyticEnergy(106)
+			.secondsToNextPortal(60).guardianTravelTicks(ImmutableMap.of(Altar.AIR, 12)).build();
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s, MASS).getStep());
+		assertEquals(Altar.AIR, planner.plan(s, xp).getAltar());
+		// Nature for its runes with a cell in hand; an overcharged cell is worth more than the difference.
+		Snapshot both = s.toBuilder().activeElemental(Altar.FIRE).activeCatalytic(Altar.NATURE).questLockedAltars(ImmutableSet.of())
+			.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 12, Altar.NATURE, 12)).build();
+		assertEquals(Altar.FIRE, planner.plan(both, xp).getAltar());
+		assertEquals(Altar.NATURE, AltarChooser.choose(both.toBuilder().unchargedCells(0).build(), xp).getAltar());
+		// An altar the player avoids stays avoided.
+		assertEquals(Altar.NATURE, planner.plan(both, xp.toBuilder().avoidedAltars(ImmutableSet.of(Altar.FIRE)).build()).getAltar());
+		// Solo is played for its cells either way.
+		PlannerSettings solo = PlannerSettings.builder().strategy(Strategy.SOLO).build();
+		assertEquals(planner.plan(both, solo), planner.plan(both, solo.toBuilder().altarGoal(AltarGoal.EXPERIENCE).build()));
+	}
+
+	@Test
 	public void theRunesGoInThePoolOnTheWayToThePortal()
 	{
 		// Recorded, 6:38: the portal opened to the south with cosmic runes in the bag, and the way there led past the pool.

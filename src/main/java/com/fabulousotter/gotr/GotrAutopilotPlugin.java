@@ -1042,7 +1042,7 @@ public class GotrAutopilotPlugin extends Plugin
 			.desiredGuardians(config.desiredGuardians())
 			.combinationRunes(combo)
 			.baseRune(s.getBaseRune())
-			.balanceWithSavedPoints(config.balanceWithSaved())
+			.altarGoal(config.altarGoal())
 			.maxImbalance(config.maxImbalance())
 			.protectRightBarrier(config.protectRightBarrier())
 			.secondWeakCell(config.secondWeakCell())
