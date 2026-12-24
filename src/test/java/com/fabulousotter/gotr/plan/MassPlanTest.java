@@ -143,6 +143,30 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void theRunesGoInThePoolOnTheWayToThePortal()
+	{
+		// Recorded, 6:38: the portal opened to the south with cosmic runes in the bag, and the way there led past the pool.
+		PlannerSettings deposit = MASS.toBuilder().depositRunes(true).build();
+		Snapshot s = game().fragments(32).freeSlots(22).depositableRunes(1).secondsToNextPortal(-1).portalOpen(true).portalSecondsRemaining(26)
+			.travelTicks(ImmutableMap.of(Target.DEPOSIT_POOL, 10, Target.PORTAL, 10, Target.WORKBENCH, 11)).portalTicks(ImmutableMap.of(Target.DEPOSIT_POOL, 5)).build();
+		Instruction next = planner.plan(s, deposit);
+		assertEquals(Step.DEPOSIT_RUNES, next.getStep());
+		assertEquals("Deposit your runes, then enter the portal", next.getHeadline());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().depositableRunes(0).lastStep(Step.DEPOSIT_RUNES).build(), deposit).getStep());
+		// Not with the pool out of the way, with the portal about to close, or with the setting off.
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().travelTicks(ImmutableMap.of(Target.DEPOSIT_POOL, 20, Target.PORTAL, 8)).build(), deposit).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().portalSecondsRemaining(7).build(), deposit).getStep());
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s, MASS).getStep());
+		// All the way there it stays with the one it chose.
+		Step last = null;
+		for (int tiles = 14; tiles >= 0; tiles -= 2)
+		{
+			last = planner.plan(s.toBuilder().lastStep(last).travelTicks(ImmutableMap.of(Target.DEPOSIT_POOL, tiles, Target.PORTAL, Math.max(5, tiles))).build(), deposit).getStep();
+			assertEquals(Step.DEPOSIT_RUNES, last);
+		}
+	}
+
+	@Test
 	public void theTypeOverTheBalanceWaitsForTheNextPair()
 	{
 		// Recorded, 6:23: "Enter the air portal guardian" for 13 s, with 17 elemental and 2 catalytic points saved and blood locked.

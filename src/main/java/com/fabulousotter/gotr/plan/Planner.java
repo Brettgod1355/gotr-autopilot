@@ -241,6 +241,8 @@ public class Planner
 	private static final int LAST_LOAD_SECONDS = 24;
 	/** About how long a portal leaves for mining in the huge remains, after the walk in and the pouches. */
 	private static final int PORTAL_MINING_TICKS = 32;
+	/** Mass: how much longer the way to an open portal may get by handing the runes in first. */
+	private static final int POOL_DETOUR_SECONDS = 4;
 	/** The workbench never moves. */
 	private static final WorldPoint WORKBENCH = new WorldPoint(3611, 9486, 0);
 	/** Seconds before the game starts at which the plan moves to the remains regardless of cells. */
@@ -684,6 +686,10 @@ public class Planner
 			}
 			if (s.capacity() >= c.getPortalMinCapacity() && !energyDone(s, c))
 			{
+				if (c.getStrategy() == Strategy.MASS && poolOnTheWay(s))
+				{
+					return depositRunes(s).toBuilder().headline("Deposit your runes, then enter the portal").urgency(Urgency.HIGH).build();
+				}
 				String leftText = left >= 0 ? left + "s left" : "";
 				return Instruction.builder().step(Step.ENTER_PORTAL).headline("Enter the portal" + direction(s))
 					.detail(leftText).target(Target.PORTAL).urgency(Urgency.HIGH).build();
@@ -1812,6 +1818,19 @@ public class Planner
 	 * fit before the portal must be entered. The onward leg is measured from the errand when the
 	 * portal is open, as the way there can lead away from it.
 	 */
+	// The pool is often passed on the way to an open portal, and each stack of runes takes a slot for essence in there. A longer
+	// way round costs more than the slots give. Once begun, it is finished.
+	private static boolean poolOnTheWay(Snapshot s)
+	{
+		if (s.getDepositableRunes() == 0 || !s.getRunesToLock().isEmpty() || !errandFits(s, Target.DEPOSIT_POOL, 10, 1, s.getPortalSecondsRemaining()))
+		{
+			return false;
+		}
+		Integer onward = s.getPortalTicks().get(Target.DEPOSIT_POOL);
+		int longer = walkSeconds(s, Target.DEPOSIT_POOL, 10) + 1 + (onward == null ? 10 : (int) Math.round(onward / 2.0 * 0.6)) - walkSeconds(s, Target.PORTAL, 0);
+		return longer <= POOL_DETOUR_SECONDS + (s.getLastStep() == Step.DEPOSIT_RUNES ? 3 : 0);
+	}
+
 	private static boolean errandFits(Snapshot s, Target errand, int walkDefault, int errandSeconds, int left)
 	{
 		Integer onward = s.getPortalTicks().get(errand);
