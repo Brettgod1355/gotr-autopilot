@@ -605,4 +605,30 @@ public class MassPlanTest
 		assertEquals("Then hand in your stones: the rift closes in ~14s", craft.getDetail());
 		assertEquals(Step.LEAVE_ALTAR, planner.plan(inside.toBuilder().secondsToRiftClose(4).build(), MASS).getStep());
 	}
+
+	@Test
+	public void theLastStonesAreHandedInBeforeTheRiftCloses()
+	{
+		// Recorded: into the fire altar 14 s before the close, "Empty your pouches, then craft again" at 9 s, "Leave the altar" at 7 s, and back a
+		// second too late with 29 stones. "Hand in your stones now" then stood for 20 s, while the Great Guardian took no more.
+		Snapshot walking = game().phase(GamePhase.CLOSING).power(1000).secondsToClose(-1).essence(13).freeSlots(9).fragments(0).activeCatalytic(null).altarSecondsRemaining(19)
+			.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 14)).lastStep(Step.GO_TO_ALTAR).lastAltar(Altar.FIRE).secondsToRiftClose(19).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(walking, MASS).getStep());
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(walking.toBuilder().secondsToRiftClose(18).build(), MASS).getStep());
+		Snapshot inside = walking.toBuilder().location(Location.ALTAR_ROOM).altarRoom(Altar.FIRE).essence(0).elementalStones(13)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).build();
+		assertEquals(Step.CRAFT_RUNES, planner.plan(inside.toBuilder().secondsToRiftClose(12).build(), MASS).getStep());
+		Instruction leave = planner.plan(inside.toBuilder().secondsToRiftClose(9).build(), MASS);
+		assertEquals(Step.LEAVE_ALTAR, leave.getStep());
+		assertEquals("Leave now and hand in your stones", leave.getHeadline());
+		assertEquals("The rift closes in ~9s", leave.getDetail());
+		Snapshot back = inside.toBuilder().location(Location.TEMPLE).altarRoom(null).secondsToRiftClose(3).build();
+		assertEquals(Step.POWER_UP, planner.plan(back, MASS).getStep());
+		for (Strategy strategy : Strategy.values())
+		{
+			PlannerSettings c = PlannerSettings.builder().strategy(strategy).build();
+			assertNotEquals(Step.POWER_UP, planner.plan(back.toBuilder().secondsToRiftClose(-1).pointsCredited(true).build(), c).getStep());
+			assertNotEquals("Leave and hand in your stones", planner.plan(back.toBuilder().location(Location.HUGE_REMAINS).secondsToRiftClose(-1).pointsCredited(true).build(), c).getHeadline());
+		}
+	}
 }

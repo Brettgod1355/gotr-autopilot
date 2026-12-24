@@ -234,9 +234,10 @@ public class Planner
 	private static final int CRAFT_BEFORE_PORTAL_SECONDS = 52;
 	private static final int MIN_CRAFT_BEFORE_PORTAL_SECONDS = 8;
 	private static final int STAY_NEAR_PORTAL_SECONDS = 45;
-	/** From fully charged to the rift closing, and what crafting in an altar and handing in takes. */
+	/** From fully charged to the rift closing. */
 	public static final int FULL_TO_CLOSE_SECONDS = (int) Math.round(Snapshot.FULL_TO_CLOSE_TICKS * 0.6);
-	private static final int CRAFT_AND_HAND_IN_SECONDS = 9;
+	/** From stepping out of an altar to the stones being handed in: 551 recorded times, mostly 8 or 9. */
+	private static final int HAND_IN_TICKS = 8;
 	/** From the huge remains out to an altar and the stones handed in: 23 s in a recorded game. */
 	private static final int LAST_LOAD_SECONDS = 24;
 	/** About how long a portal leaves for mining in the huge remains, after the walk in and the pouches. */
@@ -558,7 +559,8 @@ public class Planner
 		}
 		// Fully charged, but the rift is still open: a load in an altar is crafted and handed in if there is time.
 		if (s.getLocation() == Location.ALTAR_ROOM && s.getAltarRoom() != null && s.essenceTotal() > 0
-			&& s.getSecondsToRiftClose() >= CRAFT_AND_HAND_IN_SECONDS)
+			// Two ticks for the altar, one more with the pouches still to be emptied.
+			&& s.getSecondsToRiftClose() >= outAndHandInSeconds(s.getAltarRoom(), s.getEssence() > 0 ? 2 : 3))
 		{
 			Instruction craft = inAltar(s, c);
 			if (craft.getStep() == Step.CRAFT_RUNES)
@@ -570,13 +572,19 @@ public class Planner
 		if (s.getLocation() == Location.TEMPLE && s.getLastStep() == Step.GO_TO_ALTAR && s.essenceTotal() > 0 && !s.hasStones() && s.getSecondsToRiftClose() >= 0)
 		{
 			AltarChoice choice = AltarChooser.choose(s, c);
-			if (choice != null && altarWalkSeconds(s, choice) + CRAFT_AND_HAND_IN_SECONDS <= s.getSecondsToRiftClose())
+			if (choice != null && altarWalkSeconds(s, choice) + (int) Math.round((choice.getAltar().getInsideTicks() + HAND_IN_TICKS) * 0.6) <= s.getSecondsToRiftClose())
 			{
 				return goToAltar(s, choice, "The rift closes in ~" + s.getSecondsToRiftClose() + "s");
 			}
 		}
-		// With a portal open the stones wait their turn among the errands that fit before it closes.
-		if (s.hasStones() && s.getLocation() == Location.TEMPLE && (!s.isPortalOpen() || c.isLeaveAfterGame()) && !(leaves(s, c) && s.getPhase() == GamePhase.ENDED))
+		if (s.hasStones() && s.getLocation() == Location.ALTAR_ROOM && s.getAltarRoom() != null && s.getSecondsToRiftClose() >= outAndHandInSeconds(s.getAltarRoom(), 0) - 2)
+		{
+			return Instruction.builder().step(Step.LEAVE_ALTAR).headline("Leave now and hand in your stones")
+				.detail("The rift closes in ~" + s.getSecondsToRiftClose() + "s").target(Target.ALTAR_EXIT).urgency(Urgency.HIGH).build();
+		}
+		// With a portal open the stones wait their turn among the errands that fit before it closes. Once the rift has closed
+		// the Great Guardian takes no more.
+		if (s.hasStones() && !s.isPointsCredited() && s.getLocation() == Location.TEMPLE && (!s.isPortalOpen() || c.isLeaveAfterGame()) && !(leaves(s, c) && s.getPhase() == GamePhase.ENDED))
 		{
 			return Instruction.builder().step(Step.POWER_UP).headline("Hand in your stones now")
 				.detail("The rift is closing").target(Target.GREAT_GUARDIAN).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
@@ -587,6 +595,12 @@ public class Planner
 			return leaveGame(s, c);
 		}
 		return last != null ? last : withPouchWarning(s, preGame(s, c));
+	}
+
+	// The way out is a little under half the time inside, as recorded for each altar.
+	private static int outAndHandInSeconds(Altar altar, int ticksBefore)
+	{
+		return (int) Math.round((ticksBefore + (altar.getInsideTicks() - 1) / 2 + HAND_IN_TICKS) * 0.6);
 	}
 
 	/** Before the runes are deposited and the rest is made ready: a cell gives its energy until the rift closes. */
@@ -2661,11 +2675,10 @@ public class Planner
 	 */
 	private Instruction inHugeRemains(Snapshot s, PlannerSettings c, boolean betweenRounds)
 	{
-		if (betweenRounds && s.hasStones() && s.getPhase() == GamePhase.CLOSING && !s.isGameLost())
+		if (betweenRounds && s.hasStones() && s.getPhase() == GamePhase.CLOSING && !s.isGameLost() && !s.isPointsCredited())
 		{
-			// The rifts stay open 30 s past the closing message: the stones can still go in.
 			return Instruction.builder().step(Step.LEAVE_HUGE_REMAINS).headline("Leave and hand in your stones")
-				.detail("The rifts are still open").target(Target.PORTAL).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
+				.detail("Before the rift closes").target(Target.PORTAL).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
 		}
 		// Inside, what counts is whether a load can still be taken out, crafted and handed in, not when the portal closes.
 		int toClose = s.getSecondsToClose() < 0 ? -1 : s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
