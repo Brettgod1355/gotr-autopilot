@@ -80,7 +80,7 @@ public class PlannerTest
 	public void degradedPouchIsRepairedBeforeTheGame()
 	{
 		Snapshot s = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.WAITING)
-			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 35, true))).build();
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 35, true))).abyssalPearl(true).build();
 		Instruction i = planner.plan(s, settings);
 		assertEquals(Step.PRE_REPAIR_POUCHES, i.getStep());
 		assertTrue(i.getItems().contains(ItemID.RCU_POUCH_COLOSSAL_DEGRADE));

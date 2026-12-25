@@ -143,7 +143,11 @@ public class Snapshot
 	int necklaceCharges;
 	boolean magicImbueActive;
 	boolean lunarSpellbook;
-	boolean runePouch;
+	// The runes for one Astral Contact, carried, in the rune pouch or from a staff.
+	boolean contactRunes;
+	boolean abyssalPearl;
+	// The player has been out of the temple with a pouch to repair, and came back without a pearl for it.
+	boolean noPearlToFetch;
 	@Builder.Default
 	int runecraftLevel = 1;
 	@Builder.Default
@@ -287,15 +291,20 @@ public class Snapshot
 		return maxPower <= 0 ? 0 : (int) Math.round(100.0 * power / maxPower);
 	}
 
+	// The Dark Mage does it for nothing, Apprentice Cordelia for an abyssal pearl.
+	public boolean canRepairPouches()
+	{
+		return canCastAstralContact() || abyssalPearl;
+	}
+
 	public boolean canCastMagicImbue()
 	{
 		return lunarSpellbook && magicLevel >= MAGIC_IMBUE_LEVEL;
 	}
 
-	// The runes for it are taken to be in the rune pouch.
 	public boolean canCastAstralContact()
 	{
-		return lunarSpellbook && runePouch && magicLevel >= ASTRAL_CONTACT_LEVEL;
+		return lunarSpellbook && contactRunes && magicLevel >= ASTRAL_CONTACT_LEVEL;
 	}
 
 	public boolean energyCapped()

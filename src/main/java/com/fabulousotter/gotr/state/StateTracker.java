@@ -72,6 +72,8 @@ import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.ScriptPreFired;
 import net.runelite.api.events.WallObjectDespawned;
 import net.runelite.api.events.WallObjectSpawned;
+import net.runelite.api.EnumComposition;
+import net.runelite.api.EnumID;
 import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
 import net.runelite.api.gameval.AnimationID;
@@ -138,6 +140,14 @@ public class StateTracker
 		ItemID.DIVINE_RUNE_POUCH,
 		ItemID.DIVINE_RUNE_POUCH_TROUVER
 	);
+	private static final int[] RUNE_POUCH_TYPES = {VarbitID.RUNE_POUCH_TYPE_1, VarbitID.RUNE_POUCH_TYPE_2, VarbitID.RUNE_POUCH_TYPE_3,
+		VarbitID.RUNE_POUCH_TYPE_4, VarbitID.RUNE_POUCH_TYPE_5, VarbitID.RUNE_POUCH_TYPE_6};
+	private static final int[] RUNE_POUCH_QUANTITIES = {VarbitID.RUNE_POUCH_QUANTITY_1, VarbitID.RUNE_POUCH_QUANTITY_2, VarbitID.RUNE_POUCH_QUANTITY_3,
+		VarbitID.RUNE_POUCH_QUANTITY_4, VarbitID.RUNE_POUCH_QUANTITY_5, VarbitID.RUNE_POUCH_QUANTITY_6};
+	// Runes that count as air, and staves that give it without end.
+	private static final Set<Integer> AIR_RUNES = ImmutableSet.of(ItemID.AIRRUNE, ItemID.MISTRUNE, ItemID.DUSTRUNE, ItemID.SMOKERUNE);
+	private static final Set<Integer> AIR_STAVES = ImmutableSet.of(ItemID.STAFF_OF_AIR, ItemID.AIR_BATTLESTAFF, ItemID.MYSTIC_AIR_STAFF, ItemID.MIST_BATTLESTAFF,
+		ItemID.MYSTIC_MIST_BATTLESTAFF, ItemID.DUST_BATTLESTAFF, ItemID.MYSTIC_DUST_BATTLESTAFF, ItemID.SMOKE_BATTLESTAFF, ItemID.MYSTIC_SMOKE_BATTLESTAFF);
 	private static final Set<Integer> PARTS_OBJECTS = ImmutableSet.of(
 		ObjectID.GOTR_ESSENCE_TIER_1,
 		ObjectID.GOTR_ESSENCE_TIER_1B,
@@ -329,6 +339,10 @@ public class StateTracker
 	// Worn or carried since the login: one that has crumbled is likely to be replaced.
 	private boolean bindingNecklaceSeen;
 	private boolean runePouch;
+	private boolean airStaff;
+	private boolean abyssalPearl;
+	private boolean outWithBrokenPouch;
+	private boolean noPearlToFetch;
 
 	private int savedElementalPoints = -1;
 	private int savedCatalyticPoints = -1;
@@ -1102,6 +1116,7 @@ public class StateTracker
 		chisel = false;
 		pickaxeInInventory = false;
 		runePouch = false;
+		abyssalPearl = false;
 		talismans.clear();
 		combinationTalismans.clear();
 		runeStacks.clear();
@@ -1146,6 +1161,9 @@ public class StateTracker
 					continue;
 				case ItemID.GOTR_CELL_UNCHARGED:
 					unchargedCells += qty;
+					continue;
+				case ItemID.ABYSSAL_PEARL:
+					abyssalPearl = true;
 					continue;
 				case ItemID.CHISEL:
 					chisel = true;
@@ -1209,6 +1227,7 @@ public class StateTracker
 	private void readEquipment(@Nullable ItemContainer container)
 	{
 		bindingNecklaceWorn = false;
+		airStaff = false;
 		pickaxeWorn = false;
 		pouchesKept = false;
 		if (container == null)
@@ -1228,6 +1247,7 @@ public class StateTracker
 				bindingNecklaceSeen = true;
 				continue;
 			}
+			airStaff |= AIR_STAVES.contains(id);
 			String name = itemName(id);
 			if (name.contains("pickaxe"))
 			{
@@ -1759,7 +1779,9 @@ public class StateTracker
 			.necklaceCharges(client.getVarpValue(VarPlayerID.NECKLACE_OF_BINDING))
 			.magicImbueActive(client.getVarbitValue(VarbitID.MAGIC_IMBUE_ACTIVE) > 0)
 			.lunarSpellbook(client.getVarbitValue(VarbitID.SPELLBOOK) == 2)
-			.runePouch(runePouch)
+			.contactRunes(contactRunes())
+			.abyssalPearl(abyssalPearl)
+			.noPearlToFetch(noPearlToFetch(location, pouches))
 			.runecraftLevel(rc)
 			.agilityLevel(client.getRealSkillLevel(Skill.AGILITY))
 			.magicLevel(client.getBoostedSkillLevel(Skill.MAGIC))
@@ -1781,6 +1803,44 @@ public class StateTracker
 			.secondsToClose(phase == GamePhase.ACTIVE ? rates.secondsToClose(hudPower, hudMaxPower) : -1)
 			.secondsToRiftClose(riftCloseSeconds())
 			.build();
+	}
+
+	// Astral Contact takes an astral and a cosmic rune and two of air.
+	private boolean contactRunes()
+	{
+		Map<Integer, Integer> runes = new HashMap<>(runeStacks);
+		if (runePouch)
+		{
+			EnumComposition types = client.getEnum(EnumID.RUNEPOUCH_RUNE);
+			for (int i = 0; i < RUNE_POUCH_TYPES.length; i++)
+			{
+				int type = client.getVarbitValue(RUNE_POUCH_TYPES[i]);
+				if (type > 0)
+				{
+					runes.merge(types.getIntValue(type), client.getVarbitValue(RUNE_POUCH_QUANTITIES[i]), Integer::sum);
+				}
+			}
+		}
+		int air = AIR_RUNES.stream().mapToInt(id -> runes.getOrDefault(id, 0)).sum();
+		return runes.getOrDefault(ItemID.ASTRALRUNE, 0) > 0 && runes.getOrDefault(ItemID.COSMICRUNE, 0) > 0 && (airStaff || air >= 2);
+	}
+
+	// Whoever comes back without a pearl has none to fetch, and is not sent again until the pouches are repaired.
+	private boolean noPearlToFetch(Location location, List<PouchState> pouches)
+	{
+		if (abyssalPearl || pouches.stream().noneMatch(PouchState::isDegraded))
+		{
+			outWithBrokenPouch = noPearlToFetch = false;
+		}
+		else if (location == Location.LOBBY)
+		{
+			outWithBrokenPouch = true;
+		}
+		else if (location == Location.TEMPLE)
+		{
+			noPearlToFetch = outWithBrokenPouch;
+		}
+		return noPearlToFetch;
 	}
 
 	// After fully charged, until the rift closes; -1 otherwise.

@@ -6,6 +6,8 @@ import com.fabulousotter.gotr.plan.Planner;
 import com.fabulousotter.gotr.plan.PlannerSettings;
 import com.fabulousotter.gotr.plan.Spell;
 import com.fabulousotter.gotr.plan.Step;
+import com.fabulousotter.gotr.plan.Strategy;
+import com.fabulousotter.gotr.plan.Target;
 import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.PouchState;
@@ -13,8 +15,10 @@ import com.fabulousotter.gotr.state.Snapshot;
 import com.google.common.collect.ImmutableList;
 import net.runelite.api.widgets.Widget;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -32,17 +36,58 @@ public class PouchRepairTest
 	@Test
 	public void theSpellNeedsItsLevelBookAndRunes()
 	{
-		Snapshot s = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.WAITING).lunarSpellbook(true).runePouch(true).magicLevel(67)
+		Snapshot s = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.WAITING).lunarSpellbook(true).contactRunes(true).magicLevel(67)
 			.pouches(ImmutableList.of(new PouchState(PouchType.GIANT, 0, 9, true))).build();
 		Instruction cast = new Planner().plan(s, PlannerSettings.builder().build());
 		assertEquals(Step.PRE_REPAIR_POUCHES, cast.getStep());
 		assertEquals(Spell.ASTRAL_CONTACT, cast.getSpell());
-		for (Snapshot cannot : new Snapshot[]{s.toBuilder().magicLevel(66).build(), s.toBuilder().lunarSpellbook(false).build(), s.toBuilder().runePouch(false).build()})
+		for (Snapshot cannot : new Snapshot[]{s.toBuilder().magicLevel(66).build(), s.toBuilder().lunarSpellbook(false).build(), s.toBuilder().contactRunes(false).build()})
 		{
-			Instruction walk = new Planner().plan(cannot, PlannerSettings.builder().build());
+			Instruction walk = new Planner().plan(cannot.toBuilder().abyssalPearl(true).build(), PlannerSettings.builder().build());
 			assertNull(walk.getSpell());
 			assertEquals("Right-click Apprentice Cordelia and choose Repair", walk.getDetail());
 		}
+	}
+
+	@Test
+	public void withoutRunesOrAPearlOneIsFetched()
+	{
+		// Recorded: the pouch decayed in a game, "It will cost you 1 abyssal pearl to repair pouches" after it, and the next game had begun when the pearl was there.
+		PlannerSettings c = PlannerSettings.builder().strategy(Strategy.MASS).depositRunes(true).build();
+		Snapshot s = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.ENDED).pointsCredited(true).depositableRunes(2).unchargedCells(3)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 35, true))).build();
+		Planner planner = new Planner();
+		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(s, c).getStep());
+		assertEquals(Target.ENTRANCE_BARRIER, planner.plan(s, c).getTarget());
+		// Never before the points are in: they are lost to a player who is gone by then.
+		for (Strategy strategy : Strategy.values())
+		{
+			Snapshot closing = s.toBuilder().phase(GamePhase.CLOSING).pointsCredited(false).maxPower(100).power(100).secondsToRiftClose(15).build();
+			assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(closing, c.toBuilder().strategy(strategy).build()).getStep());
+			assertEquals(Step.PRE_FETCH_PEARL, planner.plan(closing.toBuilder().pointsCredited(true).secondsToRiftClose(-1).build(), c.toBuilder().strategy(strategy).build()).getStep());
+			assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(closing.toBuilder().phase(GamePhase.ACTIVE).power(50).secondsSinceStart(300).build(), c.toBuilder().strategy(strategy).build()).getStep());
+		}
+		// Not without the time for it, nor for whoever came back without one.
+		Snapshot soon = s.toBuilder().phase(GamePhase.COUNTDOWN).secondsToStart(20).build();
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(soon, c).getStep());
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(s.toBuilder().noPearlToFetch(true).build(), c).getStep());
+		Snapshot lobby = s.toBuilder().location(Location.LOBBY).build();
+		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(lobby, c).getStep());
+		assertEquals(Step.IDLE_LOBBY, planner.plan(lobby.toBuilder().noPearlToFetch(true).build(), c).getStep());
+		// The spell works out there as well.
+		assertEquals(Spell.ASTRAL_CONTACT, planner.plan(lobby.toBuilder().lunarSpellbook(true).contactRunes(true).magicLevel(67).build(), c).getSpell());
+		Instruction back = planner.plan(lobby.toBuilder().abyssalPearl(true).build(), c);
+		assertEquals(Step.IDLE_LOBBY, back.getStep());
+		assertTrue(back.getDetail(), back.getDetail().contains("have Apprentice Cordelia repair your pouches first"));
+		// With the pearl the pouches come before the runes, and as the game begins as well.
+		Snapshot pearl = soon.toBuilder().abyssalPearl(true).secondsToStart(5).build();
+		assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(pearl, c).getStep());
+		Snapshot begun = pearl.toBuilder().phase(GamePhase.ACTIVE).pointsCredited(false).secondsToStart(-1).secondsSinceStart(6).lastStep(Step.PRE_REPAIR_POUCHES).build();
+		assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun, c).getStep());
+		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().secondsSinceStart(40).build(), c).getStep());
+		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().abyssalPearl(false).build(), c).getStep());
+		// Solo has its defences to set up.
+		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().lastStep(null).build(), c.toBuilder().strategy(Strategy.SOLO).build()).getStep());
 	}
 
 	@Test

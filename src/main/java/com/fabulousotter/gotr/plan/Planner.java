@@ -251,6 +251,11 @@ public class Planner
 	/** Portal cadence and the time one costs: the walk in, the 30 s inside and the altar trip for the essence. */
 	private static final int PORTAL_INTERVAL_SECONDS = 140;
 	private static final int PORTAL_VISIT_SECONDS = 40;
+	/** Out to the bank or the Rewards Guardian and back in: 30 s in a recorded game. */
+	private static final int PEARL_TRIP_SECONDS = 35;
+	/** From the click on Apprentice Cordelia to the pouches being repaired, as recorded. */
+	private static final int REPAIR_SECONDS = 7;
+	private static final int REPAIR_AFTER_START_SECONDS = 30;
 	/** Seconds before the game starts under which runes are no longer locked just for later. */
 	private static final int LOCK_RUNES_SECONDS = 40;
 	// Solo: the steps that follow from the one before in at least 95 of 100 simulated games.
@@ -332,14 +337,18 @@ public class Planner
 	}
 
 	// The points are credited when the rift closes, and lost to a player who is gone by then.
+	private static boolean safeToLeave(Snapshot s)
+	{
+		return s.getPhase() != GamePhase.ACTIVE && (s.getPhase() != GamePhase.CLOSING || s.isPointsCredited() || s.isGameLost());
+	}
+
 	private Instruction leaveGame(Snapshot s, PlannerSettings c)
 	{
 		if (s.getDepositableRunes() > 0)
 		{
 			return depositRunes(s);
 		}
-		boolean safe = s.getPhase() != GamePhase.ACTIVE && (s.getPhase() != GamePhase.CLOSING || s.isPointsCredited() || s.isGameLost());
-		return safe
+		return safeToLeave(s)
 			? Instruction.builder().step(Step.LEAVE_GAME).headline("Safe to exit now")
 				.detail("Leave through the barrier").target(Target.ENTRANCE_BARRIER).build()
 			: Instruction.builder().step(Step.WAIT_TO_LEAVE).headline("Wait by the barrier, not safe to exit yet")
@@ -354,7 +363,8 @@ public class Planner
 			return next;
 		}
 		boolean one = s.getPouchesWearing().size() == 1;
-		String warning = "Your " + names(s.getPouchesWearing()) + (one ? " pouch is" : " pouches are") + " nearly worn: repair " + (one ? "it" : "them") + " before the game if you can";
+		String warning = "Your " + names(s.getPouchesWearing()) + (one ? " pouch is" : " pouches are") + " nearly worn: repair " + (one ? "it" : "them") + " before the game if you can"
+			+ (s.canCastAstralContact() ? ", with Astral Contact" : s.isAbyssalPearl() ? ", at Apprentice Cordelia" : ". Apprentice Cordelia takes an abyssal pearl for it");
 		return next.toBuilder().detail(next.getDetail().isEmpty() ? warning : next.getDetail() + " - " + warning).build();
 	}
 
@@ -366,8 +376,26 @@ public class Planner
 		return left < 0 || (s.getLastStep() == Step.ENTER_PORTAL ? walk <= left + 2 : walk + 1 <= left);
 	}
 
+	private static Instruction repairPouches(Snapshot s)
+	{
+		boolean contact = s.canCastAstralContact();
+		return Instruction.builder().step(Step.PRE_REPAIR_POUCHES).headline("Repair your pouches")
+			.detail(contact ? "Cast Astral Contact and choose the Dark Mage" : "Right-click Apprentice Cordelia and choose Repair")
+			.target(contact ? Target.NONE : Target.APPRENTICE_CORDELIA).items(degradedPouches(s)).spell(contact ? Spell.ASTRAL_CONTACT : null).build();
+	}
+
 	private Instruction lobby(Snapshot s)
 	{
+		if (s.anyPouchDegraded() && s.canCastAstralContact())
+		{
+			return repairPouches(s);
+		}
+		if (s.anyPouchDegraded() && !s.isAbyssalPearl() && !s.isNoPearlToFetch())
+		{
+			return Instruction.builder().step(Step.PRE_FETCH_PEARL).headline("Get an abyssal pearl for your pouches")
+				.detail("Search the Rewards Guardian, or look in your bank - Apprentice Cordelia, inside, takes one for a repair (25 the first time)")
+				.target(Target.BANK_CHEST).items(degradedPouches(s)).build();
+		}
 		if (!s.getRunesToLock().isEmpty())
 		{
 			// Outside there is time for it, and the bank chest is at hand.
@@ -394,6 +422,11 @@ public class Planner
 		{
 			String unlocked = "Your " + names(s.getRunesToDeposit()) + " runes are not locked: the deposit pool will take them";
 			detail = detail.isEmpty() ? unlocked : detail + " - " + unlocked;
+		}
+		if (s.anyPouchDegraded() && s.isAbyssalPearl())
+		{
+			String repair = "Once inside, have Apprentice Cordelia repair your pouches first";
+			detail = detail.isEmpty() ? repair : detail + " - " + repair;
 		}
 		return Instruction.builder().step(Step.IDLE_LOBBY).headline("Waiting for the next game")
 			.detail(detail).urgency(Urgency.INFO).build();
@@ -433,16 +466,20 @@ public class Planner
 		}
 		// With nothing to deposit yet, runes to keep are locked while there is time, for the deposits to come.
 		boolean timeToLock = t < 0 || t >= (s.getLastStep() == Step.DEPOSIT_RUNES ? LOCK_RUNES_SECONDS / 2 : LOCK_RUNES_SECONDS);
+		// The pouches first: the runes can go in the pool at any time, and a pouch that holds less costs essence on every trip.
+		if (s.anyPouchDegraded() && s.canRepairPouches())
+		{
+			return repairPouches(s);
+		}
+		if (s.anyPouchDegraded() && !s.isNoPearlToFetch() && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
+		{
+			return Instruction.builder().step(Step.PRE_FETCH_PEARL).headline("Go out for an abyssal pearl")
+				.detail("Apprentice Cordelia repairs your pouches for one - It comes from the Rewards Guardian, or your bank")
+				.target(Target.ENTRANCE_BARRIER).items(degradedPouches(s)).build();
+		}
 		if (s.getDepositableRunes() > 0 || (!s.getRunesToLock().isEmpty() && timeToLock))
 		{
 			return depositRunes(s);
-		}
-		if (s.anyPouchDegraded())
-		{
-			boolean contact = s.canCastAstralContact();
-			return Instruction.builder().step(Step.PRE_REPAIR_POUCHES).headline("Repair your pouches")
-				.detail(contact ? "Cast Astral Contact and choose the Dark Mage" : "Right-click Apprentice Cordelia and choose Repair")
-				.target(Target.APPRENTICE_CORDELIA).items(degradedPouches(s)).spell(contact ? Spell.ASTRAL_CONTACT : null).build();
 		}
 		// Both tables are on the way in, the weak cells first: taken in that order there is no step back.
 		Integer weak = s.getTravelTicks().get(Target.WEAK_CELL_TABLE), uncharged = s.getTravelTicks().get(Target.UNCHARGED_CELL_TABLE);
@@ -669,6 +706,12 @@ public class Planner
 		if (won != null)
 		{
 			return won;
+		}
+		// A game that starts during the repair, or just before it: the altars are two minutes off, and the pouches are for the whole game.
+		if (s.anyPouchDegraded() && s.canRepairPouches() && s.getSecondsSinceStart() >= 0 && s.getSecondsSinceStart() < REPAIR_AFTER_START_SECONDS
+			&& (c.getStrategy() != Strategy.SOLO || s.getLastStep() == Step.PRE_REPAIR_POUCHES))
+		{
+			return repairPouches(s);
 		}
 		Instruction setup = soloSetup(s, c);
 		if (setup != null)
@@ -1819,10 +1862,9 @@ public class Planner
 			return Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("Collect uncharged cells, then enter the portal")
 				.detail("").target(Target.UNCHARGED_CELL_TABLE).urgency(Urgency.HIGH).build();
 		}
-		if (s.anyPouchDegraded() && errandFits(s, Target.APPRENTICE_CORDELIA, 15, 4, left))
+		if (s.anyPouchDegraded() && s.canRepairPouches() && errandFits(s, Target.APPRENTICE_CORDELIA, 15, REPAIR_SECONDS, left))
 		{
-			return Instruction.builder().step(Step.PRE_REPAIR_POUCHES).headline("Repair your pouches, then enter the portal")
-				.detail("").target(Target.APPRENTICE_CORDELIA).items(degradedPouches(s)).urgency(Urgency.HIGH).build();
+			return repairPouches(s).toBuilder().headline("Repair your pouches, then enter the portal").urgency(Urgency.HIGH).build();
 		}
 		return null;
 	}

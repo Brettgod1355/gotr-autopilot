@@ -414,7 +414,7 @@ public class SoloPlanTest
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(50).unchargedCells(0).pouchesWearing(ImmutableList.of("medium")).build();
 		Instruction next = planner.plan(s, SOLO);
 		assertEquals(Step.PRE_TAKE_CELLS, next.getStep());
-		assertEquals("Your medium pouch is nearly worn: repair it before the game if you can", next.getDetail());
+		assertEquals("Your medium pouch is nearly worn: repair it before the game if you can. Apprentice Cordelia takes an abyssal pearl for it", next.getDetail());
 	}
 
 	@Test
