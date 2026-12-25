@@ -38,8 +38,10 @@ class AltarChooser
 {
 	/** Mass: within this much energy, one reward point, the two types count as even, and the better cell decides. */
 	private static final int EVEN_ENERGY = 100;
-	/** To see the advice, click, and step through the guardian. */
-	private static final int REACTION_SECONDS = 2;
+	/** To see the advice, click, and step through the guardian. Recorded, the last alone takes some 2 s. */
+	private static final int REACTION_SECONDS = 3;
+	/** Solo gains nothing by turning down an altar it may just make. */
+	private static final int SOLO_REACTION_SECONDS = 2;
 	/** Mass: what each energy a type would be ahead of the other weighs against it. The points buy only in pairs. */
 	private static final double BALANCE_WEIGHT = 0.2;
 	/** A portal stays open for some 26 s: this much after it opens nothing of it is lost yet. */
@@ -72,7 +74,7 @@ class AltarChooser
 	 * Whether the walk to an altar ends before the altars change. With either unknown it is taken
 	 * to. A trip under way is given a little more, as both figures are rounded to seconds.
 	 */
-	private static boolean reachable(Altar altar, Snapshot s)
+	private static boolean reachable(Altar altar, Snapshot s, PlannerSettings c)
 	{
 		int left = s.getAltarSecondsRemaining();
 		Integer tiles = s.getGuardianTravelTicks().get(altar);
@@ -81,7 +83,8 @@ class AltarChooser
 			return true;
 		}
 		int walk = (int) Math.round(tiles / 2.0 * 0.6);
-		return s.getLastStep() == Step.GO_TO_ALTAR ? walk <= left + 2 : walk + REACTION_SECONDS <= left;
+		int reaction = c.getStrategy() == Strategy.SOLO ? SOLO_REACTION_SECONDS : REACTION_SECONDS;
+		return s.getLastStep() == Step.GO_TO_ALTAR ? walk <= left + 2 : walk + reaction <= left;
 	}
 
 	@Nullable
@@ -135,7 +138,7 @@ class AltarChooser
 				continue;
 			}
 			boolean viaTalisman = byTalisman(altar, s);
-			if (inReach && !viaTalisman && !reachable(altar, s))
+			if (inReach && !viaTalisman && !reachable(altar, s, c))
 			{
 				continue;
 			}
