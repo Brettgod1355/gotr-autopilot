@@ -244,6 +244,10 @@ public class Planner
 	private static final int LAST_LOAD_SECONDS = 24;
 	/** About how long a portal leaves for mining in the huge remains, after the walk in and the pouches. */
 	private static final int PORTAL_MINING_TICKS = 32;
+	/** A load up to this the portal fills by itself in the time it is open: 40 took 16 to 18 s in recorded games. */
+	private static final int PORTAL_FILLS_ESSENCE = 42;
+	/** An altar comes before an open portal if it leaves this much of it, enough to fill the bag inside. */
+	private static final int LEFT_OF_PORTAL_SECONDS = 10;
 	/** Mass: how much longer the way to an open portal may get by handing the runes in first. */
 	private static final int POOL_DETOUR_SECONDS = 4;
 	/** The workbench never moves. */
@@ -745,11 +749,16 @@ public class Planner
 			}
 			if (s.capacity() >= c.getPortalMinCapacity() && !energyDone(s, c))
 			{
+				String leftText = left >= 0 ? left + "s left" : "";
+				AltarChoice first = altarBeforePortal(s, c, left);
+				if (first != null)
+				{
+					return goToAltar(s, first, first.getReason() + " - Then the portal, " + leftText);
+				}
 				if (c.getStrategy() == Strategy.MASS && poolOnTheWay(s))
 				{
 					return depositRunes(s).toBuilder().headline("Deposit your runes, then enter the portal").urgency(Urgency.HIGH).build();
 				}
-				String leftText = left >= 0 ? left + "s left" : "";
 				return Instruction.builder().step(Step.ENTER_PORTAL).headline("Enter the portal" + direction(s))
 					.detail(leftText).target(Target.PORTAL).urgency(Urgency.HIGH).build();
 			}
@@ -1878,6 +1887,26 @@ public class Planner
 	 */
 	// The pool is often passed on the way to an open portal, and each stack of runes takes a slot for essence in there. A longer
 	// way round costs more than the slots give. Once begun, it is finished.
+	// The portal fills all there is room for, so what is crafted for it saves nothing in there.
+	private static boolean portalFillsAll(Snapshot s, PlannerSettings c)
+	{
+		return c.getStrategy() != Strategy.SOLO && s.capacity() + s.essenceTotal() <= PORTAL_FILLS_ESSENCE;
+	}
+
+	// With enough for a trip in hand: the altar that still leaves the time to fill the bag in the portal.
+	@Nullable
+	private static AltarChoice altarBeforePortal(Snapshot s, PlannerSettings c, int left)
+	{
+		if (left < 0 || s.essenceTotal() < MIN_TRIP_ESSENCE || !portalFillsAll(s, c))
+		{
+			return null;
+		}
+		AltarChoice choice = AltarChooser.choose(s, c);
+		// Both run down on the way there, and in steps of their own.
+		int needed = LEFT_OF_PORTAL_SECONDS - (s.getLastStep() == Step.GO_TO_ALTAR ? 4 : 0);
+		return choice != null && AltarChooser.tripSeconds(s, choice.getAltar()) + needed <= left ? choice : null;
+	}
+
 	private static boolean poolOnTheWay(Snapshot s)
 	{
 		if (s.getDepositableRunes() == 0 || !s.getRunesToLock().isEmpty() || !errandFits(s, Target.DEPOSIT_POOL, 10, 1, s.getPortalSecondsRemaining()))
@@ -2179,7 +2208,7 @@ public class Planner
 					{
 						return craftThenGo(s, c, choice, few, "Before the portal in ~" + eta + "s");
 					}
-					if (affordable >= minWorth)
+					if (affordable >= minWorth && (craftingUnderway(s) || !portalFillsAll(s, c)))
 					{
 						return craftSome(s, c, Math.min(affordable, craftable), "then take the portal", "Portal in ~" + eta + "s");
 					}
@@ -2235,7 +2264,7 @@ public class Planner
 			// From the pool, where it has yet to begin, only for a few essence at least.
 			boolean begun = craftingUnderway(s)
 				&& (s.getLastStep() != Step.DEPOSIT_RUNES || portalEta >= walkSeconds(s, Target.WORKBENCH, 10) + MIN_CRAFT_BEFORE_PORTAL_SECONDS);
-			if (fragments > 0 && room > 0 && !miningByEntrance(s) && (craftSeconds <= portalEta || begun))
+			if (fragments > 0 && room > 0 && !miningByEntrance(s) && (craftSeconds <= portalEta || begun) && ((begun && essence > 0) || !portalFillsAll(s, c)))
 			{
 				return beforeThePortal(craftEssence(s, c), portalEta);
 			}
@@ -2596,8 +2625,8 @@ public class Planner
 	}
 
 	/**
-	 * Essence crafted before a portal is less to mine in it, so the load is in hand sooner: better than mining
-	 * more fragments by the entrance, which have to be crafted later all the same. The reason is said, as it looks like a waste.
+	 * Essence crafted before a portal is less to mine in it, so a load too big for the portal alone is in hand sooner: better than
+	 * mining more fragments by the entrance, which have to be crafted later all the same. The reason is said, as it looks like a waste.
 	 */
 	private static Instruction beforeThePortal(Instruction craft, int portalEta)
 	{

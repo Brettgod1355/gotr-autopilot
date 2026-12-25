@@ -135,11 +135,38 @@ public class MassPlanTest
 	@Test
 	public void craftingBeforeAPortalSaysWhy()
 	{
-		// Recorded, 7:05: told to craft with 13 fragments and the portal 16 s off. Crafting is right
-		// (less to mine inside, out sooner), but it looked like a waste.
-		Instruction craft = planner.plan(game().fragments(13).freeSlots(22).secondsToNextPortal(16).build(), MASS);
+		// Recorded, 7:05: told to craft with 13 fragments and the portal 16 s off. With more room than the portal
+		// fills that is right (less to mine inside, out sooner), but it looked like a waste.
+		Snapshot s = game().fragments(13).freeSlots(22).secondsToNextPortal(16).build();
+		Snapshot big = s.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).build();
+		Instruction craft = planner.plan(big, MASS);
 		assertEquals(Step.CRAFT_ESSENCE, craft.getStep());
 		assertEquals("Portal in ~16s: less to mine in there", craft.getDetail());
+		// A load the portal fills by itself is a waste indeed. What is begun is finished.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s, MASS).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().essence(5).freeSlots(17).lastStep(Step.CRAFT_ESSENCE).lastTarget(Target.WORKBENCH)
+			.activeElemental(null).activeCatalytic(null).travelTicks(ImmutableMap.of(Target.WORKBENCH, 0)).build(), MASS).getStep());
+	}
+
+	@Test
+	public void anAltarCloseByComesBeforeAnOpenPortal()
+	{
+		// Recorded, 7:22: "Enter the portal" with 16 essence in hand and the mind altar 4 tiles away. Both fitted.
+		Snapshot s = game().essence(16).freeSlots(6).fragments(8).activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).altarSecondsRemaining(15)
+			.elementalEnergy(387).catalyticEnergy(131).portalOpen(true).portalSecondsRemaining(26).guardianTravelTicks(ImmutableMap.of(Altar.AIR, 6, Altar.MIND, 4))
+			.travelTicks(ImmutableMap.of(Target.PORTAL, 9, Target.GREAT_GUARDIAN, 7)).build();
+		for (PlannerSettings c : new PlannerSettings[]{MASS, MASS.toBuilder().strategy(Strategy.GENERAL).build()})
+		{
+			Instruction altar = planner.plan(s, c);
+			assertEquals(Step.GO_TO_ALTAR, altar.getStep());
+			assertTrue(altar.getDetail(), altar.getDetail().endsWith("Then the portal, 26s left"));
+			// On the way there it does not turn round.
+			assertEquals(altar.getAltar(), planner.plan(s.toBuilder().portalSecondsRemaining(24).altarSecondsRemaining(13).lastStep(Step.GO_TO_ALTAR).lastAltar(altar.getAltar()).build(), c).getAltar());
+			// The portal, with too little of it left after the altar, too few essence, or a bag it does not fill by itself.
+			assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().portalSecondsRemaining(14).build(), c).getStep());
+			assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().essence(9).freeSlots(13).build(), c).getStep());
+			assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).build(), c).getStep());
+		}
 	}
 
 	@Test
@@ -338,9 +365,11 @@ public class MassPlanTest
 		Snapshot s = game().fragments(37).freeSlots(22).depositableRunes(0).secondsToClose(78).secondsToNextPortal(4).lastStep(Step.DEPOSIT_RUNES).lastTarget(Target.DEPOSIT_POOL)
 			.travelTicks(ImmutableMap.of(Target.WORKBENCH, 3, Target.GUARDIAN_REMAINS_ENTRANCE, 20)).build();
 		assertEquals(Step.WAIT_FOR_PORTAL, planner.plan(s, MASS).getStep());
-		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(12).build(), MASS).getStep());
-		// Under way it goes on until the portal opens.
-		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().lastStep(Step.CRAFT_ESSENCE).build(), MASS).getStep());
+		// Nor earlier, but with more room than the portal fills. Under way it goes on until the portal opens.
+		assertNotEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(12).build(), MASS).getStep());
+		Snapshot big = s.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).build();
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(big.toBuilder().secondsToNextPortal(12).build(), MASS).getStep());
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(big.toBuilder().lastStep(Step.CRAFT_ESSENCE).build(), MASS).getStep());
 	}
 
 	@Test
