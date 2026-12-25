@@ -64,7 +64,7 @@ public class InstructionOverlay extends OverlayPanel
 	private static final Color NEXT = new Color(110, 200, 255);
 	private static final Color NORMAL = new Color(120, 255, 200);
 	private static final Color HIGH = new Color(255, 120, 120);
-	private static final int FULL_WIDTH = 260;
+	private static final int FULL_WIDTH = 200;
 	private static final int FULL_BORDER = 5;
 	private static final int LOW_BARRIER_PERCENT = 35;
 	private static final int LOW_GUARDIAN_PERCENT = 25;

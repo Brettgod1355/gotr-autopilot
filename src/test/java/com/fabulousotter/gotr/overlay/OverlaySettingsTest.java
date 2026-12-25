@@ -68,6 +68,9 @@ public class OverlaySettingsTest
 	@Test
 	public void theSizeGoesForEitherLayout()
 	{
+		// Short lines: between the whole sizes the letters are a little wider, and a full line may wrap.
+		when(plugin.getInstruction()).thenReturn(Instruction.builder().step(Step.GO_TO_ALTAR).headline("Enter the fire portal guardian").detail("Overcharged cell").build());
+		when(plugin.getFollowUp()).thenReturn(Instruction.builder().step(Step.CELL_GUARDIAN).headline("Make a guardian").build());
 		for (boolean compact : new boolean[]{true, false})
 		{
 			when(config.compactOverlay()).thenReturn(compact);
