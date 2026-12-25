@@ -372,6 +372,76 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void outOfAPortalByTheBarrierTheOpenOverchargedAltarIsStillFetched()
+	{
+		// Recorded, 5:28: "Mine nearby, waiting for an overcharged altar", with fire open for 10 s, 13 tiles from the barrier and a strong
+		// cell in hand. Placed all the same, there were 3 s to spare at the fire altar.
+		Snapshot s = recorded(34).fragments(124).essence(22).freeSlots(0).unchargedCells(4).runecraftLevel(68).lastStep(Step.LEAVE_HUGE_REMAINS)
+			.chargedCell(CellTier.STRONG).guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.OVERCHARGED)).guardianHealth(50)
+			.barriers(centre(CellTier.STRONG, 50)).barrierTicks(ImmutableMap.of(CENTRE, 13)).secondsSinceStart(328).secondsToNextPortal(110)
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.LAW).altarSecondsRemaining(10).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 11, Altar.LAW, 18)).build();
+		Instruction place = planner.plan(s, SOLO);
+		assertEquals(Step.CELL_BARRIER_RECHARGE, place.getStep());
+		assertEquals("Recharge the barrier, then run to the fire altar", place.getHeadline());
+		// From the workbench there is no time for both.
+		assertNotEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s.toBuilder().barrierTicks(ImmutableMap.of(CENTRE, 25)).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theCellIsKeptForAGuardianAboutToFall()
+	{
+		// Recorded, 6:48: "Strengthen the strong barrier - A guardian was last seen at 0%", and a second later "Make an overcharged guardian".
+		Snapshot s = recorded(64).fragments(89).essence(0).freeSlots(22).unchargedCells(3).runecraftLevel(68).lastStep(Step.POWER_UP).chargedCell(CellTier.OVERCHARGED)
+			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.STRONG)).guardianHealth(0).barriers(centre(CellTier.STRONG, 60)).barrierTicks(ImmutableMap.of(CENTRE, 8))
+			.secondsSinceStart(408).secondsToNextPortal(29).build();
+		Instruction kept = planner.plan(s, SOLO);
+		assertNotEquals(Target.CELL_TILE, kept.getTarget());
+		assertTrue(kept.getDetail(), kept.getDetail().contains("keep your cell ready for it"));
+		// Fallen, it is for the new one. With both sound it goes on the barrier.
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(s.toBuilder().guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED)).guardianHealth(90).build(), SOLO).getStep());
+		assertEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(s.toBuilder().guardianHealth(90).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void theRunesGoInThePoolBeforeTheWaitForAPortal()
+	{
+		// Recorded, 4:46 and 6:56: "Mine here until the portal opens", with runes in a slot the portal could have filled.
+		Snapshot s = recorded(34).fragments(116).essence(0).freeSlots(20).depositableRunes(2).unchargedCells(4).chargedCell(null).lastStep(Step.LEAVE_ALTAR)
+			.guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.OVERCHARGED)).guardianHealth(60).barriers(centre(CellTier.STRONG, 80)).secondsSinceStart(286)
+			.secondsToNextPortal(7).activeElemental(null).activeCatalytic(null).altarSecondsRemaining(12)
+			.travelTicks(ImmutableMap.of(Target.DEPOSIT_POOL, 7, Target.GUARDIAN_REMAINS_ENTRANCE, 11, Target.WORKBENCH, 5)).build();
+		PlannerSettings deposit = SOLO.toBuilder().depositRunes(true).build();
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(s, deposit).getStep());
+		assertEquals("Portal in ~7s", planner.plan(s, deposit).getDetail());
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().depositableRunes(0).build(), deposit).getStep());
+		// Not with the portal open before the player is there.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().secondsToNextPortal(2).build(), deposit).getStep());
+	}
+
+	@Test
+	public void aSinglePearlIsForARepairAndThenTheTimerIsReset()
+	{
+		// Recorded: in with one pearl for a pouch nearly worn, "Collect a weak cell", and out again once it was repaired, for the time to set up.
+		Snapshot in = game().phase(GamePhase.COUNTDOWN).secondsSinceStart(-1).secondsToStart(30).chargedCell(null).unchargedCells(0).abyssalPearl(true).abyssalPearls(1)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).travelTicks(ImmutableMap.of(Target.ENTRANCE_BARRIER, 8)).build();
+		Instruction repair = planner.plan(in, SOLO);
+		assertEquals(Step.PRE_REPAIR_POUCHES, repair.getStep());
+		assertEquals(Target.APPRENTICE_CORDELIA, repair.getTarget());
+		Snapshot done = in.toBuilder().abyssalPearl(false).abyssalPearls(0).pearlSpent(true).secondsToStart(20).build();
+		assertEquals("Go out to reset the timer", planner.plan(done, SOLO).getHeadline());
+		assertEquals(Target.ENTRANCE_BARRIER, planner.plan(done, SOLO).getTarget());
+		// Too late to be out before the game starts.
+		assertNotEquals(Step.LEAVE_GAME, planner.plan(done.toBuilder().secondsToStart(3).build(), SOLO).getStep());
+		// A stack is only carried along, unless a pouch is nearly worn.
+		Snapshot stack = in.toBuilder().abyssalPearls(14).build();
+		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(stack, SOLO).getStep());
+		assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(stack.toBuilder().pouchesWearing(ImmutableList.of("colossal")).build(), SOLO).getStep());
+		// On a busy world the timer goes on without the player.
+		PlannerSettings mass = PlannerSettings.builder().strategy(Strategy.MASS).build();
+		assertNotEquals(Step.LEAVE_GAME, planner.plan(done, mass).getStep());
+	}
+
+	@Test
 	public void theAltarNamedWithThePowerUpIsTheOneAfterIt()
 	{
 		// Recorded, 4:24: "Power up, then run to the earth altar", and with the 40 stones in, "Enter the nature portal guardian".

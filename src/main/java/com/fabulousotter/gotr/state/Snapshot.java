@@ -146,6 +146,9 @@ public class Snapshot
 	// The runes for one Astral Contact, carried, in the rune pouch or from a staff.
 	boolean contactRunes;
 	boolean abyssalPearl;
+	int abyssalPearls;
+	// One was handed over in the temple before the game, and the player has not been out since.
+	boolean pearlSpent;
 	// The player has been out of the temple with a pouch to repair, and came back without a pearl for it.
 	boolean noPearlToFetch;
 	@Builder.Default

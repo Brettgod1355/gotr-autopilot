@@ -341,6 +341,9 @@ public class StateTracker
 	private boolean runePouch;
 	private boolean airStaff;
 	private boolean abyssalPearl;
+	private int abyssalPearls;
+	private int lastPearls;
+	private boolean pearlSpent;
 	private boolean outWithBrokenPouch;
 	private boolean noPearlToFetch;
 
@@ -1117,6 +1120,7 @@ public class StateTracker
 		pickaxeInInventory = false;
 		runePouch = false;
 		abyssalPearl = false;
+		abyssalPearls = 0;
 		talismans.clear();
 		combinationTalismans.clear();
 		runeStacks.clear();
@@ -1164,6 +1168,7 @@ public class StateTracker
 					continue;
 				case ItemID.ABYSSAL_PEARL:
 					abyssalPearl = true;
+					abyssalPearls += qty;
 					continue;
 				case ItemID.CHISEL:
 					chisel = true;
@@ -1782,6 +1787,8 @@ public class StateTracker
 			.contactRunes(contactRunes())
 			.abyssalPearl(abyssalPearl)
 			.noPearlToFetch(noPearlToFetch(location, pouches))
+			.abyssalPearls(abyssalPearls)
+			.pearlSpent(pearlSpent(location))
 			.runecraftLevel(rc)
 			.agilityLevel(client.getRealSkillLevel(Skill.AGILITY))
 			.magicLevel(client.getBoostedSkillLevel(Skill.MAGIC))
@@ -1823,6 +1830,15 @@ public class StateTracker
 		}
 		int air = AIR_RUNES.stream().mapToInt(id -> runes.getOrDefault(id, 0)).sum();
 		return runes.getOrDefault(ItemID.ASTRALRUNE, 0) > 0 && runes.getOrDefault(ItemID.COSMICRUNE, 0) > 0 && (airStaff || air >= 2);
+	}
+
+	// The apprentice takes one for a repair, whatever is left of the pouches.
+	private boolean pearlSpent(Location location)
+	{
+		boolean between = phase != GamePhase.ACTIVE && phase != GamePhase.CLOSING;
+		pearlSpent = location == Location.TEMPLE && between && (pearlSpent || abyssalPearls == lastPearls - 1);
+		lastPearls = abyssalPearls;
+		return pearlSpent;
 	}
 
 	// Whoever comes back without a pearl has none to fetch, and is not sent again until the pouches are repaired.

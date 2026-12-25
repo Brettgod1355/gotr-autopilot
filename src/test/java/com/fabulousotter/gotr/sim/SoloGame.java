@@ -161,7 +161,7 @@ class SoloGame
 			.guardiansActive(guards.size()).guardiansMax(2).guardianTiers(tiers).guardianHealth(low).fragments(frags).essence(ess).elementalStones(stones - catalytic).catalyticStones(catalytic).elementalEnergy(elE).catalyticEnergy(catE)
 			.chargedCell(cell).unchargedCells(cells).chisel(true).pickaxe(true).freeSlots(Math.max(0, free())).pouches(po).runecraftLevel(rc).agilityLevel(59)
 			.magicLevel(50).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
-			.portalGuardians(ImmutableMap.of(Altar.FIRE, ALTARS.get(Altar.FIRE), Altar.BLOOD, ALTARS.get(Altar.BLOOD))).barriers(b).emptyTiles(e).brokenTiles(k)
+			.portalGuardians(ImmutableMap.of(Altar.FIRE, ALTARS.get(Altar.FIRE), Altar.BLOOD, ALTARS.get(Altar.BLOOD))).barriers(b).barrierTicks(ImmutableMap.of(CENTRE, d(me, CENTRE))).emptyTiles(e).brokenTiles(k)
 			.weakCellTablePresent(loc == Location.TEMPLE).travelTicks(tr).returnTicks(ret).guardianTravelTicks(ga).chosenTile(lastTile)
 			.lastStep(loc == Location.TEMPLE ? last : null).lastTarget(loc == Location.TEMPLE ? lastTarget : null).lastAltar(loc == Location.TEMPLE ? lastAltar : null).build();
 	}

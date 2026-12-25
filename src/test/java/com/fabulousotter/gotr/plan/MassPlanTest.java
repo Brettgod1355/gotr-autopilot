@@ -384,6 +384,18 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void aSlotIsMadeForThePortalAtAnyMiningSpeed()
+	{
+		// The rate in the huge remains counts part of the walk, and with it a load of 39 looked like more than the portal gives.
+		Snapshot s = game().fragments(60).freeSlots(21).depositableRunes(1).hugePerTick(1.1).activeElemental(null).activeCatalytic(null).secondsToNextPortal(12).lastStep(Step.CELL_BARRIER_RECHARGE)
+			.travelTicks(ImmutableMap.of(Target.DEPOSIT_POOL, 15, Target.WORKBENCH, 15, Target.GUARDIAN_REMAINS_ENTRANCE, 25)).build();
+		for (PlannerSettings c : new PlannerSettings[]{MASS.toBuilder().depositRunes(true).build(), MASS.toBuilder().depositRunes(true).strategy(Strategy.GENERAL).build()})
+		{
+			assertEquals(Step.DEPOSIT_RUNES, planner.plan(s, c).getStep());
+		}
+	}
+
+	@Test
 	public void aSmallLoadGoesToTheAltarBeforeThePortalAndTheAdviceSaysSo()
 	{
 		// Recorded, 7:08: "Craft 17 essence, then take the portal", and with 11 made, "Enter the chaos portal guardian".

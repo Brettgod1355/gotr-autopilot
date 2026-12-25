@@ -122,4 +122,18 @@ public class PouchRunesTest
 		at(TEMPLE, ItemID.RCU_POUCH_COLOSSAL, 1);
 		assertFalse(at(TEMPLE, broken, 1).isNoPearlToFetch());
 	}
+
+	@Test
+	public void aPearlHandedOverIsNotedUntilThePlayerIsOut()
+	{
+		int pouch = ItemID.RCU_POUCH_COLOSSAL;
+		assertFalse(at(LOBBY, pouch, 1, ItemID.ABYSSAL_PEARL, 1).isPearlSpent());
+		Snapshot in = at(TEMPLE, pouch, 1, ItemID.ABYSSAL_PEARL, 1);
+		assertEquals(1, in.getAbyssalPearls());
+		assertFalse(in.isPearlSpent());
+		assertTrue(at(TEMPLE, pouch, 1).isPearlSpent());
+		assertTrue(at(TEMPLE, pouch, 1).isPearlSpent());
+		assertFalse(at(LOBBY, pouch, 1).isPearlSpent());
+		assertFalse(at(TEMPLE, pouch, 1).isPearlSpent());
+	}
 }

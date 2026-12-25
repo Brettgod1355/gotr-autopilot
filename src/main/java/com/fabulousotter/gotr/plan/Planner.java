@@ -99,6 +99,8 @@ public class Planner
 	private static final int SOLO_SWAP_FOR_BARRIER_PERCENT = 60;
 	/** Solo: time the altars must have left to place the cell in hand and still fetch an overcharged one. */
 	private static final int SOLO_SWAP_CELL_SECONDS = 12;
+	/** Solo: the same beyond the walk to the barrier. The overcharged altars are all beside it. */
+	private static final int SOLO_SWAP_AT_THE_BARRIER_SECONDS = 5;
 	/** Solo: time the altars must have left to come out of the portal for an overcharged one, wherever it stands. */
 	private static final int SOLO_LEAVE_PORTAL_SECONDS = 13;
 	/** Solo: what placing the cell in hand adds to that, or to the walk to an altar. */
@@ -109,6 +111,8 @@ public class Planner
 	private static final int SOLO_AFTER_TRIP_SECONDS = 12;
 	/** Solo: a guardian last seen with no more health than this is about to fall. */
 	private static final int SOLO_GUARDIAN_LOW_PERCENT = 25;
+	/** Solo: with no more than this it falls within seconds, and a good cell in hand waits for that. */
+	private static final int SOLO_GUARDIAN_FALLING_PERCENT = 10;
 	/** Solo: with the barrier last seen below this any cell that heals it is fetched, rather than waiting for a better one. */
 	private static final int SOLO_BARRIER_LOW_PERCENT = 55;
 	/** Solo: a medium barrier below this takes an overcharged cell that would be kept for a guardian. */
@@ -259,6 +263,8 @@ public class Planner
 	private static final int PORTAL_VISIT_SECONDS = 40;
 	/** Out to the bank or the Rewards Guardian and back in: 30 s in a recorded game. */
 	private static final int PEARL_TRIP_SECONDS = 35;
+	/** Solo: from the barrier to the apprentice and the talk with her, 14 s in a recorded game. */
+	private static final int PEARL_REPAIR_SECONDS = 15;
 	/** From the click on Apprentice Cordelia to the pouches being repaired, as recorded. */
 	private static final int REPAIR_SECONDS = 7;
 	private static final int REPAIR_AFTER_START_SECONDS = 30;
@@ -390,6 +396,27 @@ public class Planner
 			.target(contact ? Target.NONE : Target.APPRENTICE_CORDELIA).items(degradedPouches(s)).spell(contact ? Spell.ASTRAL_CONTACT : null).build();
 	}
 
+	/**
+	 * Solo: whoever comes in with a single pearl is there for the repair, also of pouches not worn yet. After it the time for
+	 * the setup is short. On an empty world the countdown stops when the player leaves, and starts over on the way back in.
+	 */
+	@Nullable
+	private static Instruction soloPearl(Snapshot s, int toStart)
+	{
+		boolean forRepair = s.getAbyssalPearls() == 1 || (s.getAbyssalPearls() > 1 && !s.getPouchesWearing().isEmpty());
+		if (forRepair && !s.getPouches().isEmpty() && (toStart < 0 || toStart >= PEARL_REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES))
+		{
+			return Instruction.builder().step(Step.PRE_REPAIR_POUCHES).headline("Repair your pouches")
+				.detail("Right-click Apprentice Cordelia and choose Repair").target(Target.APPRENTICE_CORDELIA).build();
+		}
+		if (s.isPearlSpent() && !s.hasStones() && (toStart < 0 || toStart > walkSeconds(s, Target.ENTRANCE_BARRIER, 5) + 1))
+		{
+			return Instruction.builder().step(Step.LEAVE_GAME).headline("Go out to reset the timer")
+				.detail("With nobody inside, the countdown starts over when you come back in").target(Target.ENTRANCE_BARRIER).build();
+		}
+		return null;
+	}
+
 	private Instruction lobby(Snapshot s)
 	{
 		if (s.anyPouchDegraded() && s.canCastAstralContact())
@@ -476,6 +503,14 @@ public class Planner
 		if (s.anyPouchDegraded() && s.canRepairPouches())
 		{
 			return repairPouches(s);
+		}
+		if (solo && s.getPhase() != GamePhase.ACTIVE && s.getPhase() != GamePhase.CLOSING)
+		{
+			Instruction pearl = soloPearl(s, t);
+			if (pearl != null)
+			{
+				return pearl;
+			}
 		}
 		if (s.anyPouchDegraded() && !s.isNoPearlToFetch() && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
 		{
@@ -1029,6 +1064,11 @@ public class Planner
 			|| s.getLastStep() == Step.WAIT_FOR_ALTAR)
 		{
 			return null;
+		}
+		// Each kind of rune takes a slot the portal would fill, and the pool is beside the parts.
+		if (s.getDepositableRunes() > 0 && (s.getLastStep() == Step.DEPOSIT_RUNES || eta > walkSeconds(s, Target.DEPOSIT_POOL, 10)))
+		{
+			return depositRunes(s).toBuilder().detail("Portal in ~" + eta + "s").build();
 		}
 		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine here until the portal opens in ~" + eta + "s")
 			.detail(s.getFragments() + " fragments - Keep your inventory free for the portal").target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
@@ -2612,7 +2652,7 @@ public class Planner
 	{
 		// The pool is by the parts, and every rune kept takes a slot the portal's essence could have, if it
 		// fills them all: with more room than it fills, a slot is worth less than the walk. Once begun, it is finished.
-		if (s.getDepositableRunes() > 0 && (s.getFragments() == 0 || s.capacity() <= s.getHugePerTick() * PORTAL_MINING_TICKS)
+		if (s.getDepositableRunes() > 0 && (s.getFragments() == 0 || portalFillsAll(s, c) || s.capacity() <= s.getHugePerTick() * PORTAL_MINING_TICKS)
 			&& (s.getLastStep() == Step.DEPOSIT_RUNES || portalEta >= walkSeconds(s, Target.DEPOSIT_POOL, 10)))
 		{
 			return depositRunes(s).toBuilder().detail("Portal in ~" + portalEta + "s").build();
@@ -3431,6 +3471,11 @@ public class Planner
 			return false;
 		}
 		boolean healing = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
+		// About to fall: the cell is for its place. On the way to the barrier already the player does not turn round for it.
+		if (!healing && s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDIAN_FALLING_PERCENT)
+		{
+			return true;
+		}
 		// Out of sight it goes on losing health, and a cell kept meanwhile is in the way of the next one.
 		if (barrier.getHealthPercent() >= 0 && barrier.getEstimatedPercent() < SOLO_KEEP_CELL_LEFT_PERCENT + (healing ? 10 : 0))
 		{
@@ -3447,6 +3492,14 @@ public class Planner
 		boolean forGuardian = tier == CellTier.OVERCHARGED && guardiansOf(s, CellTier.OVERCHARGED) < 2 && barrier.getTier().isAtLeast(CellTier.MEDIUM)
 			&& s.powerPercent() < RUMBLE_PERCENT;
 		return forGuardian || barrier.getTier().getRank() >= tier.getRank();
+	}
+
+	// Solo: from a portal by the altars it takes less than from the workbench.
+	private static int soloSwapSeconds(Snapshot s, BarrierState barrier, AltarChoice open)
+	{
+		Integer tiles = s.getBarrierTicks().get(barrier.getLocation());
+		return tiles == null || open.getAltar().getCellTier() != CellTier.OVERCHARGED ? SOLO_SWAP_CELL_SECONDS
+			: Math.min(SOLO_SWAP_CELL_SECONDS, (int) Math.round(tiles / 2.0 * 0.6) + SOLO_SWAP_AT_THE_BARRIER_SECONDS);
 	}
 
 	// Solo: there is time to place the cell in hand and still fetch another at an overcharged altar.
@@ -3483,7 +3536,7 @@ public class Planner
 		// Once on the way to the barrier the player does not turn round as the seconds run down. A talisman has none.
 		boolean underway = s.getLastStep() == Step.CELL_BARRIER_RECHARGE || s.getLastStep() == Step.CELL_BARRIER_UPGRADE;
 		return open != null && open.getAltar().getCellTier().isAtLeast(soloSwapsFor(s, barrier))
-			&& (left < 0 || left >= SOLO_SWAP_CELL_SECONDS || (underway && left > altarWalkSeconds(s, open)) || open.isViaTalisman());
+			&& (left < 0 || left >= soloSwapSeconds(s, barrier, open) || (underway && left > altarWalkSeconds(s, open)) || open.isViaTalisman());
 	}
 
 	// The least cell worth it: a strong one will do while the cell in hand raises a barrier that is medium or less, and
