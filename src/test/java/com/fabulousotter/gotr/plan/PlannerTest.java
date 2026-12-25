@@ -490,10 +490,22 @@ public class PlannerTest
 			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 19, 19, false))).build();
 		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(s, settings).getStep());
 		s = s.toBuilder().unchargedCells(10).build();
-		// 94 s of waiting with a full bag: drop one essence and mine into the slot.
+		// 94 s of waiting with a full bag: off to the remains at once, and one essence dropped on the way for the slot.
 		Instruction i = planner.plan(s, settings);
-		assertEquals(Step.DROP_ESSENCE, i.getStep());
+		assertEquals(Step.MINE_FRAGMENTS, i.getStep());
+		assertEquals(Target.LARGE_REMAINS, i.getTarget());
+		assertEquals("Drop one essence on the way", i.getDetail());
 		assertTrue(i.getItems().contains(ItemID.GOTR_GUARDIAN_ESSENCE));
+		// Dropped, the run goes on to the same place, with nothing marked any more.
+		Instruction on = planner.plan(s.toBuilder().essence(21).freeSlots(1).lastStep(i.getStep()).lastTarget(i.getTarget()).build(), settings);
+		assertEquals(i.getHeadline(), on.getHeadline());
+		assertEquals(i.getTarget(), on.getTarget());
+		assertTrue(on.getItems().isEmpty());
+		// There with the bag still full: nothing can be mined before the drop.
+		i = planner.plan(s.toBuilder().travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GREAT_GUARDIAN, 50)).lastStep(i.getStep()).lastTarget(i.getTarget()).build(), settings);
+		assertEquals(Step.DROP_ESSENCE, i.getStep());
+		assertEquals("Drop one essence", i.getHeadline());
+		assertEquals(Target.LARGE_REMAINS, i.getTarget());
 		// A short wait is just waited out.
 		i = planner.plan(s.toBuilder().altarSecondsRemaining(20).build(), settings);
 		assertEquals(Step.WAIT_FOR_ALTAR, i.getStep());

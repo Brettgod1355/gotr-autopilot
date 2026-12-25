@@ -287,6 +287,12 @@ class SoloGame
 	{
 		if (r.nextInt(100) < slow)
 			return;
+		// The essence is dropped on the run.
+		if (n.getStep() == Step.MINE_FRAGMENTS && !n.getItems().isEmpty())
+		{
+			ess--;
+			change++;
+		}
 		WorldPoint to = n.getTarget() == Target.ALTAR_PORTAL
 			? ALTARS.get(n.getAltar())
 			: n.getTarget() == Target.CELL_TILE ? n.getLocation() : AT.get(n.getTarget());

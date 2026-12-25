@@ -167,6 +167,12 @@ class MassGame
 			idle++;
 		if (r.nextInt(100) < SLOW)
 			return;
+		// The essence is dropped on the run.
+		if (n.getStep() == Step.MINE_FRAGMENTS && !n.getItems().isEmpty())
+		{
+			ess--;
+			change++;
+		}
 		WorldPoint to = n.getTarget() == Target.ALTAR_PORTAL
 			? SoloGame.ALTARS.get(n.getAltar())
 			: n.getTarget() == Target.CELL_TILE ? n.getLocation() : n.getTarget() == Target.PORTAL ? portalAt : SoloGame.AT.get(n.getTarget());

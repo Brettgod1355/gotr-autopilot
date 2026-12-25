@@ -27,7 +27,6 @@ package com.fabulousotter.gotr.overlay;
 import com.fabulousotter.gotr.GotrAutopilotConfig;
 import com.fabulousotter.gotr.GotrAutopilotPlugin;
 import com.fabulousotter.gotr.plan.Instruction;
-import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Urgency;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.PouchState;
@@ -47,6 +46,7 @@ import net.runelite.api.ItemContainer;
 import net.runelite.api.Point;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
+import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetItem;
 import net.runelite.api.widgets.WidgetUtil;
@@ -116,7 +116,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 			warn(graphics, bounds, REPAIR_LABEL);
 			return;
 		}
-		if (instruction.getStep() == Step.DROP_ESSENCE)
+		if (itemId == ItemID.GOTR_GUARDIAN_ESSENCE)
 		{
 			// Only one essence goes: mark the first stack in the bag and nothing else.
 			if (item.getWidget() == null || item.getWidget().getIndex() != firstSlotOf(itemId))

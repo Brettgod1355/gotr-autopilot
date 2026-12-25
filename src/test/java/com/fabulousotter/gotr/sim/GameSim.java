@@ -537,6 +537,10 @@ final class GameSim
 			case MINE_FRAGMENTS:
 			case MINE_FRAGMENTS_FOR_REPAIR:
 			{
+				if (!i.getItems().isEmpty() && essence > 0)
+				{
+					essence--; // Dropped on the run.
+				}
 				if (dest == null || !arrive(dest))
 				{
 					return RateTracker.Activity.NONE;

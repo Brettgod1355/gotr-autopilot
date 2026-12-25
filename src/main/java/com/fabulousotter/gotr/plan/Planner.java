@@ -201,6 +201,8 @@ public class Planner
 	private static final int MIN_TOPUP = 5;
 	private static final int GRACE_MARGIN_SECONDS = 20;
 	private static final int DROP_ESSENCE_WAIT_SECONDS = 30;
+	/** This close to the remains nothing can be mined before an essence is dropped. */
+	private static final int DROP_AT_THE_REMAINS_SECONDS = 1;
 	private static final int SPARE_CELL_TILES = 10;
 	/** A barrier at or above this is as good as full: a cell on it is a spare, placed on the nearest. */
 	private static final int NEEDS_CELL_PERCENT = 90;
@@ -1989,7 +1991,7 @@ public class Planner
 				{
 					return trip;
 				}
-				return s.getFreeSlots() > 0 ? mineWhileWaitingForAltar(s, c) : waitForAltar(s);
+				return s.getFreeSlots() > 0 ? mineWhileWaitingForAltar(s, c) : waitForAltar(s, c);
 			}
 		}
 
@@ -2103,7 +2105,7 @@ public class Planner
 			{
 				return mineWhileWaitingForAltar(s, c);
 			}
-			return waitForAltar(s);
+			return waitForAltar(s, c);
 		}
 		if (essence > 0 && choice != null)
 		{
@@ -3034,7 +3036,7 @@ public class Planner
 			.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
 	}
 
-	private Instruction waitForAltar(Snapshot s)
+	private Instruction waitForAltar(Snapshot s, PlannerSettings c)
 	{
 		int rot = s.getAltarSecondsRemaining();
 		String when = rot >= 0 ? altarsIn(s) : "";
@@ -3045,8 +3047,15 @@ public class Planner
 		}
 		if (s.getFreeSlots() == 0 && s.getFragments() == 0 && s.getEssence() > 0 && (rot < 0 || rot > DROP_ESSENCE_WAIT_SECONDS))
 		{
-			return Instruction.builder().step(Step.DROP_ESSENCE).headline("Drop one essence")
-				.detail(when).items(ESSENCE_ITEM).build();
+			// The fragments need a slot. It is made on the run there: that goes on, only what was clicked has to be clicked again.
+			Instruction mine = mineWhileWaitingForAltar(s, c);
+			if (mine.getStep() != Step.MINE_FRAGMENTS)
+			{
+				return mine;
+			}
+			return walkSeconds(s, mine.getTarget(), 10) <= DROP_AT_THE_REMAINS_SECONDS
+				? Instruction.builder().step(Step.DROP_ESSENCE).headline("Drop one essence").detail(when).target(mine.getTarget()).items(ESSENCE_ITEM).build()
+				: mine.toBuilder().detail("Drop one essence on the way").items(ESSENCE_ITEM).build();
 		}
 		boolean none = s.getActiveElemental() == null && s.getActiveCatalytic() == null;
 		return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline(none ? "No altar is open yet" : "You cannot use either open altar")
