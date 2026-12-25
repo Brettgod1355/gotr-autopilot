@@ -27,6 +27,7 @@ package com.fabulousotter.gotr.overlay;
 import com.fabulousotter.gotr.GotrAutopilotConfig;
 import com.fabulousotter.gotr.GotrAutopilotPlugin;
 import com.fabulousotter.gotr.plan.Instruction;
+import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Urgency;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.PouchState;
@@ -116,7 +117,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 			warn(graphics, bounds, REPAIR_LABEL);
 			return;
 		}
-		if (itemId == ItemID.GOTR_GUARDIAN_ESSENCE)
+		if (toDrop(instruction, itemId))
 		{
 			// Only one essence goes: mark the first stack in the bag and nothing else.
 			if (item.getWidget() == null || item.getWidget().getIndex() != firstSlotOf(itemId))
@@ -128,6 +129,12 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		}
 		Color color = instruction.getUrgency() == Urgency.HIGH ? config.urgentColor() : config.highlightColor();
 		outline(graphics, bounds, color);
+	}
+
+	// At the altar the essence is named to be crafted: outlined like any other item.
+	static boolean toDrop(Instruction instruction, int itemId)
+	{
+		return itemId == ItemID.GOTR_GUARDIAN_ESSENCE && instruction.getStep() != Step.CRAFT_RUNES;
 	}
 
 	// Outside there is time for it, and the apprentice who sees to it is at hand.
