@@ -1,5 +1,6 @@
 package com.fabulousotter.gotr.plan;
 
+import com.fabulousotter.gotr.model.Alignment;
 import com.fabulousotter.gotr.model.Altar;
 import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
@@ -7,6 +8,7 @@ import com.fabulousotter.gotr.state.Snapshot;
 import com.google.common.collect.ImmutableMap;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class ReachTest
@@ -91,6 +93,54 @@ public class ReachTest
 					assertEquals("portal from " + start + " at tick " + tick, Step.ENTER_PORTAL, toPortal);
 				}
 			}
+		}
+	}
+
+	@Test
+	public void anotherAltarDoesNotTakeTurnsWithTheOneUnderWay()
+	{
+		// Recorded, 2:16 to 2:19: body, fire, body, fire, body, with fire too far to be reached any more.
+		for (Strategy strategy : new Strategy[]{Strategy.MASS, Strategy.GENERAL})
+		{
+			for (int seconds = 3; seconds <= 6; seconds++)
+			{
+				for (int tick = 0; tick < 4; tick++)
+				{
+					Snapshot s = game().essence(24).freeSlots(0).activeElemental(Altar.FIRE).activeCatalytic(Altar.BODY)
+						.savedElementalPoints(6).savedCatalyticPoints(7).altarSecondsRemaining((int) (seconds - tick * 0.6))
+						.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 23 - 2 * tick, Altar.BODY, 8 - 2 * tick))
+						.lastStep(Step.GO_TO_ALTAR).lastAltar(Altar.BODY).build();
+					assertEquals(seconds + " s, tick " + tick, Altar.BODY, planner.plan(s, settings(strategy)).getAltar());
+				}
+			}
+		}
+	}
+
+	@Test
+	public void theAltarNamedAtTheBenchIsKeptTo()
+	{
+		// Recorded, 4:44 and 4:46: "then go to water" became cosmic, and "then go to body" became earth, as the portal came nearer.
+		keptTo(Altar.WATER, 12, Altar.COSMIC, 10, 92, 172);
+		keptTo(Altar.BODY, 8, Altar.EARTH, 17, 172, 96);
+	}
+
+	private void keptTo(Altar named, int tiles, Altar other, int otherTiles, int elemental, int catalytic)
+	{
+		boolean first = named.getAlignment() == Alignment.ELEMENTAL;
+		Step last = Step.CRAFT_ESSENCE;
+		Altar altar = named;
+		for (int essence = 5; essence <= 10; essence++)
+		{
+			int portal = 21 - essence;
+			Snapshot s = game().unchargedCells(5).fragments(100).essence(essence).freeSlots(22 - essence).activeElemental(first ? named : other).activeCatalytic(first ? other : named)
+				.altarSecondsRemaining(portal + 1).secondsToNextPortal(portal - (first ? 0 : 3)).elementalEnergy(elemental).catalyticEnergy(catalytic)
+				.savedElementalPoints(1).savedCatalyticPoints(first ? 0 : 1)
+				.travelTicks(ImmutableMap.of(Target.WORKBENCH, 0, Target.GREAT_GUARDIAN, 13)).guardianTravelTicks(ImmutableMap.of(named, tiles, other, otherTiles))
+				.lastStep(last).lastTarget(Target.WORKBENCH).lastAltar(altar).build();
+			Instruction i = planner.plan(s, settings(Strategy.MASS));
+			assertTrue(essence + " essence: " + i.getHeadline(), i.getHeadline().contains(" " + named.getLabel().toLowerCase()));
+			last = i.getStep();
+			altar = i.getAltar();
 		}
 	}
 }

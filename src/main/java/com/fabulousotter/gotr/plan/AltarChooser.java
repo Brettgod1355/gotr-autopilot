@@ -84,7 +84,8 @@ class AltarChooser
 		}
 		int walk = (int) Math.round(tiles / 2.0 * 0.6);
 		int reaction = c.getStrategy() == Strategy.SOLO ? SOLO_REACTION_SECONDS : REACTION_SECONDS;
-		return s.getLastStep() == Step.GO_TO_ALTAR ? walk <= left + 2 : walk + reaction <= left;
+		boolean underWay = s.getLastStep() == Step.GO_TO_ALTAR && (s.getLastAltar() == null || altar == s.getLastAltar());
+		return underWay ? walk <= left + 2 : walk + reaction <= left;
 	}
 
 	@Nullable
@@ -279,9 +280,9 @@ class AltarChooser
 			return inTime(a, s, close);
 		}
 		int portal = s.getSecondsToNextPortal() < 0 ? -1 : s.getSecondsToNextPortal() + LATE_FOR_PORTAL_SECONDS;
-		if (inTime(a, s, portal) != inTime(b, s, portal))
+		if (backForPortal(a, s, portal) != backForPortal(b, s, portal))
 		{
-			return inTime(a, s, portal);
+			return backForPortal(a, s, portal);
 		}
 		if (c.goesForExperience())
 		{
@@ -292,6 +293,13 @@ class AltarChooser
 			return true;
 		}
 		return !betterCell(b, a, s, c, essence) && scoreA > scoreB;
+	}
+
+	// Told at the bench which altar comes next, the player is not sent to another as the seconds run down.
+	private static boolean backForPortal(AltarChoice choice, Snapshot s, int portal)
+	{
+		boolean named = s.getLastStep() == Step.CRAFT_ESSENCE && choice.getAltar() == s.getLastAltar();
+		return inTime(choice, s, portal < 0 || !named ? portal : portal + UNDER_WAY_SECONDS);
 	}
 
 	private static boolean inTime(AltarChoice choice, Snapshot s, int seconds)

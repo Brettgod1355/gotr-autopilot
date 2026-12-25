@@ -2146,7 +2146,7 @@ public class Planner
 					int affordable = (int) Math.floor(Math.max(0, close - trip - walkSeconds(s, Target.WORKBENCH, 10) - 3) / 0.6 * s.getCraftPerTick());
 					if (affordable >= minWorth)
 					{
-						return craftSome(s, c, Math.min(affordable, craftable), thenGo(s, choice, Math.min(affordable, craftable)), "Rift closes in ~" + close + "s");
+						return craftThenGo(s, c, choice, Math.min(affordable, craftable), "Rift closes in ~" + close + "s");
 					}
 					if (essence < MIN_TOPUP && !going)
 					{
@@ -2164,7 +2164,7 @@ public class Planner
 					int fit = (int) Math.floor(Math.max(0, s.getSecondsToNextPortal() - trip - walkSeconds(s, Target.WORKBENCH, 10) - BACK_FOR_PORTAL_SECONDS) / 0.6 * s.getCraftPerTick());
 					if (fit >= minWorth)
 					{
-						return craftSome(s, c, Math.min(fit, craftable), thenGo(s, choice, Math.min(fit, craftable)), "Before the portal in ~" + s.getSecondsToNextPortal() + "s");
+						return craftThenGo(s, c, choice, Math.min(fit, craftable), "Before the portal in ~" + s.getSecondsToNextPortal() + "s");
 					}
 				}
 				if (missesPortal && !missesClose && portalFirst)
@@ -2177,7 +2177,7 @@ public class Planner
 					int few = MIN_TRIP_ESSENCE - essence;
 					if (few > 0 && few <= craftable && craftOnlySeconds(s, few) + walkSeconds(s, Target.WORKBENCH, 10) + toAltar + INSIDE_BEFORE_PORTAL_SECONDS + 2 <= eta)
 					{
-						return craftSome(s, c, few, thenGo(s, choice, few), "Before the portal in ~" + eta + "s");
+						return craftThenGo(s, c, choice, few, "Before the portal in ~" + eta + "s");
 					}
 					if (affordable >= minWorth)
 					{
@@ -2622,11 +2622,13 @@ public class Planner
 	}
 
 	// Named only if it is still open by then.
-	private static String thenGo(Snapshot s, AltarChoice choice, int count)
+	private Instruction craftThenGo(Snapshot s, PlannerSettings c, AltarChoice choice, int count, String detail)
 	{
 		int rot = s.getAltarSecondsRemaining();
 		boolean open = rot < 0 || choice.isViaTalisman() || rot >= craftOnlySeconds(s, count) + walkSeconds(s, Target.WORKBENCH, 10) + walkSeconds(s, choice.getAltar()) + 2;
-		return open ? "then go to " + choice.getAltar().getLabel().toLowerCase() : "then go to an altar";
+		Instruction craft = craftSome(s, c, count, open ? "then go to " + choice.getAltar().getLabel().toLowerCase() : "then go to an altar", detail);
+		// Kept to once named, like one the player is on the way to.
+		return open && craft.getStep() == Step.CRAFT_ESSENCE ? craft.toBuilder().altar(choice.getAltar()).build() : craft;
 	}
 
 	// Craft part of the load, filling pouches first when the inventory is full.
