@@ -281,6 +281,13 @@ public class Snapshot
 		return alignment == Alignment.ELEMENTAL ? elementalEnergy : catalyticEnergy;
 	}
 
+	/** With the stones in hand handed in: two for each, three for one of a combination rune. */
+	public int energyWithStones(Alignment alignment)
+	{
+		return alignment == Alignment.ELEMENTAL ? elementalEnergy + 2 * elementalStones + 3 * polyElementalStones
+			: catalyticEnergy + 2 * catalyticStones + 3 * polyCatalyticStones;
+	}
+
 	public int savedPoints(Alignment alignment)
 	{
 		return alignment == Alignment.ELEMENTAL ? savedElementalPoints : savedCatalyticPoints;

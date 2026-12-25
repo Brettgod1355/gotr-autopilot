@@ -50,7 +50,7 @@ class SoloGame
 	static int slow = 12;
 	final List<String> flips = new ArrayList<>();
 	final StringBuilder log = new StringBuilder();
-	int tick = -50, power = 26, frags, ess, pouched, stones, cells, portalEnd = -1000, stonesUsed;
+	int tick = -50, power = 26, frags, ess, pouched, stones, catalytic, elE, catE, cells, portalEnd = -1000, stonesUsed;
 	CellTier cell;
 	boolean setupDone;
 	WorldPoint me = p(3615, 9480);
@@ -158,7 +158,7 @@ class SoloGame
 			.activeCatalytic(cat).altarSecondsRemaining(tick >= 0 ? (int) ((rotAt - tick) * 0.6) : -1).portalOpen(portal)
 			.portalSecondsRemaining(portal ? (int) ((portalEnd - tick) * 0.6) : -1).secondsToNextPortal(tick >= 0 && !portal ? next : -1)
 			.secondsSinceLastPortal(sec >= 160 ? (sec - 160) % 140 : -1).anyPortalThisGame(sec >= 160).altarVisitedThisGame(setupDone)
-			.guardiansActive(guards.size()).guardiansMax(2).guardianTiers(tiers).guardianHealth(low).fragments(frags).essence(ess).elementalStones(stones)
+			.guardiansActive(guards.size()).guardiansMax(2).guardianTiers(tiers).guardianHealth(low).fragments(frags).essence(ess).elementalStones(stones - catalytic).catalyticStones(catalytic).elementalEnergy(elE).catalyticEnergy(catE)
 			.chargedCell(cell).unchargedCells(cells).chisel(true).pickaxe(true).freeSlots(Math.max(0, free())).pouches(po).runecraftLevel(rc).agilityLevel(59)
 			.magicLevel(50).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
 			.portalGuardians(ImmutableMap.of(Altar.FIRE, ALTARS.get(Altar.FIRE), Altar.BLOOD, ALTARS.get(Altar.BLOOD))).barriers(b).emptyTiles(e).brokenTiles(k)
@@ -312,6 +312,8 @@ class SoloGame
 					}
 					int made = ess;
 					stones += made;
+					if (room.getAlignment() == Alignment.CATALYTIC)
+						catalytic += made;
 					ess = 0;
 					if ((cell == null) && cells > 0)
 					{
@@ -374,6 +376,10 @@ class SoloGame
 				if (n.getHeadline().startsWith("Wait"))
 					break;
 				guards.add(guard(cell.ordinal()));
+				if (n.getTarget() == Target.ESSENCE_PILE_ELEMENTAL)
+					elE += cell.getGuardianEnergy();
+				else
+					catE += cell.getGuardianEnergy();
 				cell = null;
 				change++;
 				break;
@@ -394,11 +400,15 @@ class SoloGame
 			case CELL_BARRIER_UPGRADE :
 				barrier = CellTier.values()[barrier.ordinal() + 1];
 				hp = .5;
+				elE += cell.getStrengthenEnergy();
+				catE += cell.getStrengthenEnergy();
 				cell = null;
 				change++;
 				break;
 			case CELL_BARRIER_RECHARGE :
 				hp = Math.min(1, hp + HEAL[cell.ordinal()] / MAX[barrier.ordinal()]);
+				elE += cell.getRechargeEnergy();
+				catE += cell.getRechargeEnergy();
 				cell = null;
 				change++;
 				break;
@@ -431,7 +441,9 @@ class SoloGame
 					if (barrier != null)
 						hp -= (right != null ? 19 : 50) / MAX[barrier.ordinal()];
 				}
-				stones = 0;
+				elE += 2 * (stones - catalytic);
+				catE += 2 * catalytic;
+				stones = catalytic = 0;
 				change++;
 				break;
 			case GO_TO_ALTAR :

@@ -372,6 +372,21 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theAltarNamedWithThePowerUpIsTheOneAfterIt()
+	{
+		// Recorded, 4:24: "Power up, then run to the earth altar", and with the 40 stones in, "Enter the nature portal guardian".
+		Snapshot s = recorded(10).fragments(108).essence(0).freeSlots(20).elementalStones(40).unchargedCells(7).runecraftLevel(68).lastStep(Step.PRE_BUILD_GUARDIAN)
+			.elementalEnergy(64).catalyticEnergy(70).savedElementalPoints(0).savedCatalyticPoints(0).chargedCell(null)
+			.guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.MEDIUM)).barriers(centre(CellTier.STRONG, 44)).secondsSinceStart(264)
+			.activeElemental(Altar.EARTH).activeCatalytic(Altar.NATURE).altarSecondsRemaining(14)
+			.guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 10, Altar.NATURE, 12)).build();
+		assertEquals("Power up now, then go to the nature altar", planner.plan(s, SOLO).getHeadline());
+		assertTrue(planner.plan(s.toBuilder().lastStep(Step.POWER_UP).build(), SOLO).getHeadline().endsWith("to the nature altar"));
+		Snapshot after = s.toBuilder().elementalStones(0).elementalEnergy(144).power(s.getPower() + 40).altarSecondsRemaining(12).lastStep(Step.POWER_UP).build();
+		assertEquals("Enter the nature portal guardian", planner.plan(after, SOLO).getHeadline());
+	}
+
+	@Test
 	public void theWinningLoadGoesByTalisman()
 	{
 		// Recorded, 11:08: a fire talisman in the bag, and "run to the water altar" with 6 s left of it. It closed on the way.

@@ -69,8 +69,9 @@ final class StepOutcome
 				return s.getAltarRoom() == null ? null : outOfAltar(s, now.getStep() == Step.CRAFT_RUNES, after);
 			case POWER_UP:
 				boolean won = s.getMaxPower() > 0 && s.getPower() + s.stonesTotal() >= s.getMaxPower();
-				return after.phase(won ? GamePhase.CLOSING : s.getPhase()).power(Math.min(s.getMaxPower(), s.getPower() + s.stonesTotal())).elementalStones(0).catalyticStones(0)
-					.polyElementalStones(0).polyCatalyticStones(0).freeSlots(s.getFreeSlots() + 1).build();
+				return after.elementalEnergy(s.energyWithStones(Alignment.ELEMENTAL)).catalyticEnergy(s.energyWithStones(Alignment.CATALYTIC))
+					.phase(won ? GamePhase.CLOSING : s.getPhase()).power(Math.min(s.getMaxPower(), s.getPower() + s.stonesTotal()))
+					.elementalStones(0).catalyticStones(0).polyElementalStones(0).polyCatalyticStones(0).freeSlots(s.getFreeSlots() + 1).build();
 			case PRE_TAKE_CELLS:
 				return after.unchargedCells(10).build();
 			case PRE_TAKE_WEAK_CELL:

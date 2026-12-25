@@ -1925,8 +1925,11 @@ public class Planner
 		return walkSeconds(s, errand, walkDefault) + errandSeconds + onwardSeconds + 3 <= left;
 	}
 
-	private Instruction afterStones(Snapshot s, PlannerSettings c)
+	private Instruction afterStones(Snapshot now, PlannerSettings c)
 	{
+		// Solo: they go in before the altar, so the one named is the one that is best with their energy.
+		Snapshot s = c.getStrategy() != Strategy.SOLO || !now.hasStones() ? now
+			: now.toBuilder().elementalEnergy(now.energyWithStones(Alignment.ELEMENTAL)).catalyticEnergy(now.energyWithStones(Alignment.CATALYTIC)).build();
 		// A cell kept back at the start is spent after the opening run, not on the way out.
 		if (s.getChargedCell() != null && (!openingRunUnderway(s, c) || anyBarrierCritical(s, c)))
 		{
