@@ -23,9 +23,9 @@ class MassGame
 	static final WorldPoint[] PORTALS = {p(3603, 9493), p(3615, 9487), p(3627, 9493), p(3627, 9503)};
 	WorldPoint portalAt = PORTALS[0];
 	// Percent a second the others add, how far the closing estimate strays, and the share of ticks the player is slow.
-	static double RATE = .25, DRIFT = .08;
-	static int SLOW = 12;
-	static int OPENING = 110, LARGE = 8, SAVED_E = -1, SAVED_C = -1;
+	static double RATE = .24, DRIFT = .08;
+	static int SLOW = 0;
+	static int OPENING = 110, SAVED_E = -1, SAVED_C = -1;
 	static double HUGE = 4.0 / 3;
 	static Strategy STRATEGY = Strategy.MASS;
 	boolean forXp;
@@ -34,7 +34,10 @@ class MassGame
 	final Random r;
 	final int rc, pouch;
 	int tick = -50, frags, ess, pouched, el, cat, elE, catE, cells, portalEnd = -1000, rotAt = 200, change, idle, active = 10, entered, leaving = -1;
-	int fullAt = -1;
+	int fullAt = -1, hold, standing, since, stay;
+	String told = "", doneKey = "";
+	Instruction doing;
+	Location doingAt;
 	double xp;
 	int cellXp;
 	double hugeAcc;
@@ -102,7 +105,7 @@ class MassGame
 			.portalOpen(portal).portalSecondsRemaining(portal ? (int) ((portalEnd - tick) * .6) : -1).secondsToNextPortal(tick >= 0 && !portal ? next : -1)
 			.secondsSinceLastPortal(sec >= 160 ? (sec - 160) % 140 : -1).anyPortalThisGame(sec >= 160).altarVisitedThisGame(visited).guardiansActive(active)
 			.guardiansMax(10).fragments(frags).essence(ess).elementalStones(el).catalyticStones(cat).elementalEnergy(elE).catalyticEnergy(catE)
-			.chargedCell(cell).unchargedCells(cells).fragmentsPerTick(LARGE / 10.0).hugePerTick(HUGE).savedElementalPoints(SAVED_E)
+			.chargedCell(cell).unchargedCells(cells).fragmentsPerTick(.97).hugePerTick(HUGE).savedElementalPoints(SAVED_E)
 			.savedCatalyticPoints(SAVED_C).chisel(true).pickaxe(true).freeSlots(Math.max(0, free()))
 			.pouches(ImmutableList.of(new PouchState(PouchType.GIANT, pouched, pouch, false))).runecraftLevel(rc).agilityLevel(59).magicLevel(50)
 			.depositableRunes(runes.size()).questLockedAltars(ImmutableSet.of(Altar.LAW, Altar.DEATH, Altar.BLOOD)).barriers(b).weakCellTablePresent(temple)
@@ -127,8 +130,8 @@ class MassGame
 			elE = catE = cellE = 0; // What was placed between games does not count.
 		if (tick == rotAt)
 		{
-			elAltar = Altar.values()[r.nextInt(4)];
-			catAltar = Altar.values()[4 + r.nextInt(8)];
+			elAltar = SoloGame.next(elAltar, 0, 4, r);
+			catAltar = SoloGame.next(catAltar, 4, 8, r);
 			rotAt = tick + 33;
 			change++;
 		}
@@ -179,7 +182,7 @@ class MassGame
 		switch (n.getStep())
 		{
 			case CRAFT_RUNES :
-				if (tick % 6 == 0)
+				if (tick - since >= stay * .55)
 				{
 					if (!inAltarCounted)
 					{
@@ -208,7 +211,7 @@ class MassGame
 				}
 				return;
 			case LEAVE_ALTAR :
-				if (tick % 8 == 0)
+				if (tick - since >= stay)
 				{
 					loc = Location.TEMPLE;
 					me = p(3615, 9491);
@@ -250,6 +253,12 @@ class MassGame
 			default :
 				break;
 		}
+		String what = n.getStep() + "" + n.getTarget() + n.getAltar();
+		if (!what.equals(doneKey))
+		{
+			doneKey = what;
+			standing = 0;
+		}
 		if (to == null || !SoloGameWalk(to))
 			return;
 		switch (n.getStep())
@@ -268,6 +277,8 @@ class MassGame
 				break;
 			case PRE_BUILD_GUARDIAN :
 			case CELL_GUARDIAN :
+				if (++standing < SoloGame.PILE_TICKS)
+					break;
 				placed();
 				energy(cell.getGuardianEnergy(), n.getTarget() != Target.ESSENCE_PILE_ELEMENTAL);
 				cell = null;
@@ -298,7 +309,7 @@ class MassGame
 			case MINE_FRAGMENTS :
 				if (tick >= 0)
 				{
-					frags += tick % 10 < (n.getTarget() == Target.LARGE_REMAINS ? LARGE : 5) ? 1 : 0;
+					frags += (n.getTarget() == Target.LARGE_REMAINS ? tick % 33 == 0 : tick % 3 == 0) ? 0 : 1;
 					change++;
 				}
 				break;
@@ -325,8 +336,12 @@ class MassGame
 				change++;
 				break;
 			case GO_TO_ALTAR :
+				if (++standing < SoloGame.GUARDIAN_TICKS)
+					break;
 				if (n.getAltar() == elAltar || n.getAltar() == catAltar)
 				{
+					since = tick;
+					stay = SoloGame.INSIDE.get(n.getAltar())[ess + pouched > 0 ? 1 : 0];
 					inAltarCounted = false;
 					tripLoad += ess + pouched;
 					tripLoads++;
@@ -339,6 +354,8 @@ class MassGame
 				}
 				break;
 			case ENTER_PORTAL :
+				if (++standing < SoloGame.PORTAL_TICKS)
+					break;
 				cPortals++;
 				loc = Location.HUGE_REMAINS;
 				entered = tick;
@@ -421,6 +438,24 @@ class MassGame
 			lastTarget = n.getTarget();
 			lastAltar = n.getAltar();
 			lastTile = n.getTarget() == Target.CELL_TILE ? n.getLocation() : null;
+			// New advice is followed a moment later, as in SoloGame.
+			String now = key + loc + (lastTile == null ? "" : lastTile);
+			if (!now.equals(told))
+			{
+				told = now;
+				hold = tick < 200 || loc != Location.TEMPLE ? 0
+					: (n.getStep() == Step.GO_TO_ALTAR ? SoloGame.REACTION : SoloGame.KNOWN)[r.nextInt(SoloGame.REACTION.length)];
+			}
+			if (hold > 0)
+			{
+				hold--;
+				Step d = doing == null || doingAt != loc ? null : doing.getStep();
+				if (d == Step.GO_TO_ALTAR || d == Step.MINE_FRAGMENTS || (d == Step.CRAFT_ESSENCE && n.getStep() != Step.GO_TO_ALTAR))
+					act(doing);
+				continue;
+			}
+			doing = n;
+			doingAt = loc;
 			act(n);
 		}
 	}

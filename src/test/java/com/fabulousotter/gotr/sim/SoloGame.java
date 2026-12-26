@@ -47,7 +47,7 @@ class SoloGame
 
 	final Random r;
 	final int rc, pouch;
-	static int slow = 12;
+	static int slow = 0;
 	final List<String> flips = new ArrayList<>();
 	final StringBuilder log = new StringBuilder();
 	int tick = -50, power = 26, frags, ess, pouched, stones, catalytic, elE, catE, cells, portalEnd = -1000, stonesUsed;
@@ -66,7 +66,24 @@ class SoloGame
 	Target lastTarget;
 	Altar lastAltar;
 	int entered, leaving = -1;
-	static int PORTAL_RATE = 1;
+	// Ticks between the two messages of an altar visit, for its cell alone and with a load: the middle of some 340 recorded visits. Death
+	// and blood are a guess.
+	static final Map<Altar, int[]> INSIDE = new EnumMap<>(Altar.class);
+	static
+	{
+		int[][] t = {{11, 12}, {13, 15}, {15, 18}, {16, 18}, {17, 20}, {11, 12}, {24, 26}, {15, 18}, {10, 11}, {16, 18}, {10, 12}, {10, 12}};
+		for (int i = 0; i < t.length; i++)
+			INSIDE.put(Altar.values()[i], t[i]);
+	}
+	// Beyond the walk: through a portal guardian, through a portal, and from the pile to a new guardian.
+	static final int GUARDIAN_TICKS = 4, PORTAL_TICKS = 3, PILE_TICKS = 7;
+	// From new advice to the click on it. Which altar comes next is news, most of the rest is known. So are the setup and the opening.
+	static final int[] REACTION = {1, 1, 1, 2, 2, 2, 2, 3, 3, 4}, KNOWN = {0, 0, 0, 0, 0, 1, 1, 1, 2, 3};
+	int hold, standing, since, stay;
+	String told = "", doneKey = "";
+	Instruction doing;
+	Location doingAt;
+	double mined;
 	static boolean START_INSIDE;
 	WorldPoint lastTile;
 	String result = "timeout";
@@ -92,6 +109,13 @@ class SoloGame
 	int pouchSlots()
 	{
 		return pouch > 9 ? 0 : 1;
+	}
+
+	// None opens twice in a row: not once in 2160 recorded changes. The others are as likely as each other.
+	static Altar next(Altar now, int from, int count, Random r)
+	{
+		int i = now == null ? r.nextInt(count) : (now.ordinal() - from + 1 + r.nextInt(count - 1)) % count;
+		return Altar.values()[from + i];
 	}
 
 	static int d(WorldPoint a, WorldPoint b)
@@ -172,8 +196,8 @@ class SoloGame
 			return;
 		if (tick == rotAt)
 		{
-			el = Altar.values()[r.nextInt(4)];
-			cat = Altar.values()[4 + r.nextInt(8)];
+			el = next(el, 0, 4, r);
+			cat = next(cat, 4, 8, r);
 			rotAt = tick + 33;
 			change++;
 		}
@@ -238,9 +262,9 @@ class SoloGame
 		}
 	}
 	static double[] KILL = {.08, .09, .12, .19}, TOUGH = {.35, .7, 1, 1.5}, MAX = {50, 100, 200, 400}, HEAL = {10, 25, 50, 100};
-	// About eight creatures a minute whatever the power, and fourteen once the rift burns at 60%, as counted beside the altars. With
-	// STRENGTH at 0.75 as many games are won (76%), as many lose a barrier (27%) and as few of those are won (11%) as in the recorded ones.
-	static double STRENGTH = .75, SPAWN = .137, BURN = .095, GREAT_GUARDIAN_KILL = .12, HIT = .2, WEAR = .0075, CROWD = 3, GAME = .08, WAVE = .8,
+	// Held against 52 recorded games: of the last 28, played much by this advice, 26 were won, 2 lost a barrier, and 5.8 guardians were
+	// made in one. Here 90% are won, 11% lose a barrier, and 5.6 are made. Of all recorded games in which it fell 1 of 9 was won.
+	static double STRENGTH = .6, SPAWN = .137, BURN = .12, GREAT_GUARDIAN_KILL = .12, HIT = .1, WEAR = .0125, CROWD = 3, GAME = .08, WAVE = .8,
 		HARDY = .5;
 	double seenHp, fall;
 	int seenAt;
@@ -303,7 +327,7 @@ class SoloGame
 				change++;
 				return;
 			case CRAFT_RUNES :
-				if (tick % 6 == 0)
+				if (tick - since >= stay * .55)
 				{
 					if (ess == 0)
 					{
@@ -324,7 +348,7 @@ class SoloGame
 				}
 				return;
 			case LEAVE_ALTAR :
-				if (tick % 8 == 0)
+				if (tick - since >= stay - (pouched > 0 ? 2 : 0))
 				{
 					loc = Location.TEMPLE;
 					me = p(3615, 9491);
@@ -332,10 +356,14 @@ class SoloGame
 					change++;
 				}
 				return;
-			// From recordings: the first essence after 4 s, then 1.3 to 1.8 a tick with the pouches filled between, and 3 s to leave.
+			// From recordings: the first essence 6 ticks after the message, then 4 every 3 ticks.
 			case MINE_HUGE_REMAINS :
-				if (tick - entered >= 7)
-					ess += Math.min(free(), PORTAL_RATE == 0 ? (tick % 5 < 3 ? 1 : 0) : tick % 4 == 0 ? 1 : 2);
+				if (tick - entered >= 6)
+				{
+					mined += 4 / 3.0;
+					ess += Math.min(free(), (int) mined);
+					mined -= (int) mined;
+				}
 				change++;
 				return;
 			case FILL_POUCHES :
@@ -359,6 +387,12 @@ class SoloGame
 			default :
 				break;
 		}
+		String what = n.getStep() + "" + n.getTarget() + n.getAltar();
+		if (!what.equals(doneKey))
+		{
+			doneKey = what;
+			standing = 0;
+		}
 		if (to == null || !walk(to))
 			return;
 		switch (n.getStep())
@@ -374,6 +408,8 @@ class SoloGame
 			case PRE_BUILD_GUARDIAN :
 			case CELL_GUARDIAN :
 				if (n.getHeadline().startsWith("Wait"))
+					break;
+				if (++standing < PILE_TICKS)
 					break;
 				guards.add(guard(cell.ordinal()));
 				if (n.getTarget() == Target.ESSENCE_PILE_ELEMENTAL)
@@ -421,7 +457,7 @@ class SoloGame
 			case MINE_FRAGMENTS_FOR_REPAIR :
 				if (tick >= 0)
 				{
-					frags += tick % 10 < (n.getTarget() == Target.LARGE_REMAINS ? 8 : 5) ? 1 : 0;
+					frags += (n.getTarget() == Target.LARGE_REMAINS ? tick % 33 == 0 : tick % 3 == 0) ? 0 : 1;
 					change++;
 				}
 				break;
@@ -447,8 +483,12 @@ class SoloGame
 				change++;
 				break;
 			case GO_TO_ALTAR :
+				if (++standing < GUARDIAN_TICKS)
+					break;
 				if (n.getAltar() == el || n.getAltar() == cat)
 				{
+					since = tick;
+					stay = INSIDE.get(n.getAltar())[ess + pouched > 0 ? 1 : 0];
 					loc = Location.ALTAR_ROOM;
 					room = n.getAltar();
 					setupDone = true;
@@ -456,6 +496,8 @@ class SoloGame
 				}
 				break;
 			case ENTER_PORTAL :
+				if (++standing < PORTAL_TICKS)
+					break;
 				loc = Location.HUGE_REMAINS;
 				entered = tick;
 				leaving = -1;
@@ -511,6 +553,24 @@ class SoloGame
 			lastTarget = n.getTarget();
 			lastAltar = n.getAltar();
 			lastTile = n.getTarget() == Target.CELL_TILE ? n.getLocation() : null;
+			// New advice is followed a moment later. Until then a walk to an altar, mining and crafting go on.
+			String now = key + loc;
+			if (!now.equals(told))
+			{
+				told = now;
+				hold = tick < 200 || loc != Location.TEMPLE ? 0
+					: (n.getStep() == Step.GO_TO_ALTAR ? REACTION : KNOWN)[r.nextInt(REACTION.length)];
+			}
+			if (hold > 0)
+			{
+				hold--;
+				Step d = doing == null || doingAt != loc ? null : doing.getStep();
+				if (d == Step.GO_TO_ALTAR || d == Step.MINE_FRAGMENTS || (d == Step.CRAFT_ESSENCE && n.getStep() != Step.GO_TO_ALTAR))
+					act(doing);
+				continue;
+			}
+			doing = n;
+			doingAt = loc;
 			act(n);
 		}
 	}

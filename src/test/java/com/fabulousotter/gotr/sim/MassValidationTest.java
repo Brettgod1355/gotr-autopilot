@@ -6,9 +6,8 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 /**
- * The simulation against six full Mass games recorded at 54 Runecraft with pouches of 18 (about one
- * fragment a tick, an opening of about 130, games of 502 to 524 s): 555 energy (514 to 590, read off the HUD at the close), 6.3 altar trips,
- * three portals of about 40 essence. Balancing by saved points is left out, as those games were played before it.
+ * The simulation against eleven full Mass games recorded at 67 and 68 Runecraft with 16 in the pouch: 524 s, 556 energy (450 to 658),
+ * 6.6 altar trips, 3.3 portals of 39 essence and an opening of 139 fragments.
  */
 public class MassValidationTest
 {
@@ -17,8 +16,6 @@ public class MassValidationTest
 	{
 		int n = 1000;
 		MassGame.STRATEGY = Strategy.MASS;
-		MassGame.RATE = .245;
-		MassGame.LARGE = 10;
 		MassGame.OPENING = 130;
 		MassGame.SAVED_E = 0;
 		MassGame.SAVED_C = 0;
@@ -26,23 +23,21 @@ public class MassValidationTest
 		{
 			double[] r = IntStream.range(0, n).parallel().mapToObj(i ->
 			{
-				MassGame g = new MassGame(i, 54, 18);
+				MassGame g = new MassGame(i, 67, 16);
 				g.play();
 				return new double[]{g.tick * .6, g.elE + g.catE, g.cTrips, g.cPortals, g.portalVisits == 0 ? 0 : (double) g.portalYield / g.portalVisits};
 			}).reduce(new double[5], (a, b) -> new double[]{a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4] + b[4]});
-			assertEquals("game length", 513, r[0] / n, 30);
-			assertEquals("energy", 555, r[1] / n, 56);
-			assertEquals("altar trips", 6.3, r[2] / n, 1);
-			assertEquals("portals", 3, r[3] / n, .5);
-			assertEquals("essence a portal", 40, r[4] / n, 4);
+			assertEquals("game length", 524, r[0] / n, 20);
+			assertEquals("energy", 556, r[1] / n, 30);
+			assertEquals("altar trips", 6.6, r[2] / n, .7);
+			assertEquals("portals", 3.3, r[3] / n, .8);
+			assertEquals("essence a portal", 39, r[4] / n, 3);
 		}
 		finally
 		{
-			MassGame.LARGE = 8;
 			MassGame.OPENING = 110;
 			MassGame.SAVED_E = -1;
 			MassGame.SAVED_C = -1;
-			MassGame.RATE = .25;
 		}
 	}
 }
