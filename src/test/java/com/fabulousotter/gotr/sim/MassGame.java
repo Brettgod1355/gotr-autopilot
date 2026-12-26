@@ -34,6 +34,9 @@ class MassGame
 	final Random r;
 	final int rc, pouch;
 	int tick = -50, frags, ess, pouched, el, cat, elE, catE, cells, portalEnd = -1000, rotAt = 200, change, idle, active = 10, entered, leaving = -1;
+	final Set<Altar> talismans = new LinkedHashSet<>();
+	private final Random luckyFind = new Random();
+	int byTalisman;
 	int fullAt = -1, hold, standing, since, stay;
 	String told = "", doneKey = "";
 	Instruction doing;
@@ -62,6 +65,7 @@ class MassGame
 	MassGame(long seed, int rc, int pouch)
 	{
 		r = new Random(seed);
+		luckyFind.setSeed(seed * 17 + 3);
 		this.rc = rc;
 		this.pouch = pouch;
 		for (int i = 0; i < 7; i++)
@@ -71,7 +75,7 @@ class MassGame
 
 	int free()
 	{
-		return 23 - ess - (frags > 0 ? 1 : 0) - (el > 0 ? 1 : 0) - (cat > 0 ? 1 : 0) - (cell != null ? 1 : 0) - (cells > 0 ? 0 : -1) - runes.size();
+		return 23 - ess - (frags > 0 ? 1 : 0) - (el > 0 ? 1 : 0) - (cat > 0 ? 1 : 0) - (cell != null ? 1 : 0) - (cells > 0 ? 0 : -1) - runes.size() - talismans.size();
 	}
 
 	Snapshot snap()
@@ -108,7 +112,7 @@ class MassGame
 			.chargedCell(cell).unchargedCells(cells).fragmentsPerTick(.97).hugePerTick(HUGE).savedElementalPoints(SAVED_E)
 			.savedCatalyticPoints(SAVED_C).chisel(true).pickaxe(true).freeSlots(Math.max(0, free()))
 			.pouches(ImmutableList.of(new PouchState(PouchType.GIANT, pouched, pouch, false))).runecraftLevel(rc).agilityLevel(59).magicLevel(50)
-			.depositableRunes(runes.size()).questLockedAltars(ImmutableSet.of(Altar.LAW, Altar.DEATH, Altar.BLOOD)).barriers(b).weakCellTablePresent(temple)
+			.depositableRunes(runes.size()).questLockedAltars(ImmutableSet.of(Altar.LAW, Altar.DEATH, Altar.BLOOD)).talismans(ImmutableSet.copyOf(talismans)).barriers(b).weakCellTablePresent(temple)
 			.travelTicks(temple ? tr : ImmutableMap.of()).returnTicks(temple ? ret : ImmutableMap.of()).guardianTravelTicks(temple ? ga : ImmutableMap.of())
 			.portalTicks(pt).barrierTicks(near(me)).barrierReturnTicks(near(SoloGame.AT.get(Target.WORKBENCH))).chosenTile(lastTile)
 			.lastStep(temple ? last : null).lastTarget(temple ? lastTarget : null).lastAltar(temple ? lastAltar : null).build();
@@ -200,6 +204,8 @@ class MassGame
 						cat += ess;
 					if (ess > 0)
 						runes.add(room);
+					if (SoloGame.finds(ess, luckyFind) && SoloGame.TALISMANS && room.getCellTier().isAtLeast(CellTier.MEDIUM))
+						talismans.add(room);
 					xp += ess * room.getXpPerEssence();
 					ess = 0;
 					if (cell == null && cells > 0)
@@ -338,8 +344,10 @@ class MassGame
 			case GO_TO_ALTAR :
 				if (++standing < SoloGame.GUARDIAN_TICKS)
 					break;
-				if (n.getAltar() == elAltar || n.getAltar() == catAltar)
+				boolean open = n.getAltar() == elAltar || n.getAltar() == catAltar;
+				if (open || talismans.remove(n.getAltar()))
 				{
+					byTalisman += open ? 0 : 1;
 					since = tick;
 					stay = SoloGame.INSIDE.get(n.getAltar())[ess + pouched > 0 ? 1 : 0];
 					inAltarCounted = false;

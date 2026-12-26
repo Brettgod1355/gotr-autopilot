@@ -75,6 +75,16 @@ class SoloGame
 		for (int i = 0; i < t.length; i++)
 			INSIDE.put(Altar.values()[i], t[i]);
 	}
+	// A portal talisman comes with one essence in 250 (75 of 20183 recorded, none of 280 cells charged alone) and lets the player in once while
+	// its altar is shut. Those for a lesser cell are dropped, as the owner of the recordings did.
+	static boolean TALISMANS = true;
+	final Set<Altar> talismans = new LinkedHashSet<>();
+	int byTalisman;
+	private final Random luckyFind = new Random();
+	static boolean finds(int essence, Random r)
+	{
+		return essence > 0 && r.nextDouble() > Math.pow(249 / 250.0, essence);
+	}
 	// Beyond the walk: through a portal guardian, through a portal, and from the pile to a new guardian.
 	static final int GUARDIAN_TICKS = 4, PORTAL_TICKS = 3, PILE_TICKS = 7;
 	// From new advice to the click on it. Which altar comes next is news, most of the rest is known. So are the setup and the opening.
@@ -92,6 +102,7 @@ class SoloGame
 	{
 		r = new Random(seed);
 		n.setSeed(seed * 31 + 7);
+		luckyFind.setSeed(seed * 17 + 3);
 		this.rc = rc;
 		this.pouch = pouch;
 		if (START_INSIDE)
@@ -103,7 +114,7 @@ class SoloGame
 
 	int free()
 	{
-		return 24 - pouchSlots() - ess - (frags > 0 ? 1 : 0) - (stones > 0 ? 1 : 0) - (cell != null ? 1 : 0);
+		return 24 - pouchSlots() - ess - (frags > 0 ? 1 : 0) - (stones > 0 ? 1 : 0) - (cell != null ? 1 : 0) - talismans.size();
 	}
 
 	int pouchSlots()
@@ -185,7 +196,7 @@ class SoloGame
 			.secondsSinceLastPortal(sec >= 160 ? (sec - 160) % 140 : -1).anyPortalThisGame(sec >= 160).altarVisitedThisGame(setupDone)
 			.guardiansActive(guards.size()).guardiansMax(2).guardianTiers(tiers).guardianHealth(low).fragments(frags).essence(ess).elementalStones(stones - catalytic).catalyticStones(catalytic).elementalEnergy(elE).catalyticEnergy(catE)
 			.chargedCell(cell).unchargedCells(cells).chisel(true).pickaxe(true).freeSlots(Math.max(0, free())).pouches(po).runecraftLevel(rc).agilityLevel(59)
-			.magicLevel(50).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD))
+			.magicLevel(50).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).talismans(ImmutableSet.copyOf(talismans))
 			.portalGuardians(ImmutableMap.of(Altar.FIRE, ALTARS.get(Altar.FIRE), Altar.BLOOD, ALTARS.get(Altar.BLOOD))).barriers(b).barrierTicks(ImmutableMap.of(CENTRE, d(me, CENTRE))).emptyTiles(e).brokenTiles(k)
 			.weakCellTablePresent(loc == Location.TEMPLE).travelTicks(tr).returnTicks(ret).guardianTravelTicks(ga).chosenTile(lastTile)
 			.lastStep(loc == Location.TEMPLE ? last : null).lastTarget(loc == Location.TEMPLE ? lastTarget : null).lastAltar(loc == Location.TEMPLE ? lastAltar : null).build();
@@ -336,6 +347,8 @@ class SoloGame
 						pouched = 0;
 					}
 					int made = ess;
+					if (finds(made, luckyFind) && TALISMANS && room.getCellTier().isAtLeast(CellTier.STRONG))
+						talismans.add(room);
 					stones += made;
 					if (room.getAlignment() == Alignment.CATALYTIC)
 						catalytic += made;
@@ -486,8 +499,10 @@ class SoloGame
 			case GO_TO_ALTAR :
 				if (++standing < GUARDIAN_TICKS)
 					break;
-				if (n.getAltar() == el || n.getAltar() == cat)
+				boolean open = n.getAltar() == el || n.getAltar() == cat;
+				if (open || talismans.remove(n.getAltar()))
 				{
+					byTalisman += open ? 0 : 1;
 					since = tick;
 					stay = INSIDE.get(n.getAltar())[ess + pouched > 0 ? 1 : 0];
 					loc = Location.ALTAR_ROOM;
