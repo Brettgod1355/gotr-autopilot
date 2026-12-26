@@ -111,7 +111,8 @@ class SoloGame
 		return pouch > 9 ? 0 : 1;
 	}
 
-	// None opens twice in a row: not once in 2160 recorded changes. The others are as likely as each other.
+	// None opens twice in a row, but for water at the first change of a game: 4 times in 2160 recorded changes. The others are as likely
+	// as each other.
 	static Altar next(Altar now, int from, int count, Random r)
 	{
 		int i = now == null ? r.nextInt(count) : (now.ordinal() - from + 1 + r.nextInt(count - 1)) % count;
