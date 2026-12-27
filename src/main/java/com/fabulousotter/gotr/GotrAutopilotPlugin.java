@@ -60,7 +60,6 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import lombok.Getter;
-import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.CollisionData;
 import net.runelite.api.CollisionDataFlag;
@@ -187,6 +186,9 @@ public class GotrAutopilotPlugin extends Plugin
 	private MenuGuard menuGuard;
 
 	@Inject
+	private ChatLines chatLines;
+
+	@Inject
 	private TreeHider treeHider;
 
 	@Inject
@@ -253,6 +255,7 @@ public class GotrAutopilotPlugin extends Plugin
 		overlayManager.add(pouchRepairOverlay);
 		eventBus.register(tracker);
 		eventBus.register(menuGuard);
+		eventBus.register(chatLines);
 		renderCallbackManager.register(drawListener);
 		clientThread.invokeLater(tracker::primeFromClient);
 	}
@@ -262,6 +265,8 @@ public class GotrAutopilotPlugin extends Plugin
 	{
 		eventBus.unregister(tracker);
 		eventBus.unregister(menuGuard);
+		eventBus.unregister(chatLines);
+		chatLines.clear();
 		renderCallbackManager.unregister(drawListener);
 		altarHider.reset();
 		hideGuardian = false;
@@ -319,7 +324,7 @@ public class GotrAutopilotPlugin extends Plugin
 		String message = WhatsNew.message(last, hadOldVersion);
 		if (message != null && config.updateMessage())
 		{
-			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", message, null);
+			chatLines.say(message);
 		}
 		configManager.setConfiguration(GotrAutopilotConfig.GROUP, GotrAutopilotConfig.LAST_VERSION, WhatsNew.VERSION);
 	}
@@ -1074,7 +1079,7 @@ public class GotrAutopilotPlugin extends Plugin
 		if (config.chatSteps())
 		{
 			String line = next.getDetail().isEmpty() ? next.getHeadline() : next.getHeadline() + ": " + next.getDetail();
-			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=00b3a1>[GOTR]</col> " + line, null);
+			chatLines.say(ChatLines.COLOUR + "[GOTR]</col> " + line);
 		}
 	}
 

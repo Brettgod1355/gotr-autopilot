@@ -33,10 +33,10 @@ public class WhatsNewTest
 	{
 		String[] lines = WhatsNew.message("", true).split("<br>");
 		assertEquals(1 + WhatsNew.NOTES.length, lines.length);
-		assertEquals("<col=00b3a1>GOTR Autopilot updated to " + WhatsNew.VERSION + ":", lines[0]);
+		assertEquals(ChatLines.COLOUR + "GOTR Autopilot updated to " + WhatsNew.VERSION + ":", lines[0]);
 		for (int i = 0; i < WhatsNew.NOTES.length; i++)
 		{
-			assertEquals("<col=00b3a1>* " + WhatsNew.NOTES[i], lines[i + 1]);
+			assertEquals(ChatLines.COLOUR + "* " + WhatsNew.NOTES[i], lines[i + 1]);
 		}
 	}
 }

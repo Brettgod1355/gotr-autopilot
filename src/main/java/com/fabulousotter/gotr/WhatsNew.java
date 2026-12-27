@@ -39,8 +39,6 @@ final class WhatsNew
 		"Mass: better at when to mine, craft and take the portal.",
 		"New: altar countdowns, points this game, guards against mis-clicks.",
 	};
-	// Said again on every line, so that none after a line break loses it.
-	private static final String COLOUR = "<col=00b3a1>";
 
 	/**
 	 * A setting of 1.0.4 and before, since removed. RuneLite stores every default, so whoever had
@@ -60,10 +58,10 @@ final class WhatsNew
 		{
 			return null;
 		}
-		StringBuilder message = new StringBuilder(COLOUR + "GOTR Autopilot updated to " + VERSION + ":");
+		StringBuilder message = new StringBuilder(ChatLines.COLOUR + "GOTR Autopilot updated to " + VERSION + ":");
 		for (String note : NOTES)
 		{
-			message.append("<br>").append(COLOUR).append("* ").append(note);
+			message.append("<br>").append(ChatLines.COLOUR).append("* ").append(note);
 		}
 		return message.toString();
 	}
