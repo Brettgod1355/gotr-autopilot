@@ -811,7 +811,7 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "updateMessage",
 		name = "Say when updated",
-		description = "One line in chat the first time you log in after an<br>"
+		description = "A message in chat the first time you log in after an<br>"
 			+ "update, saying what is new",
 		section = displaySection,
 		position = 16

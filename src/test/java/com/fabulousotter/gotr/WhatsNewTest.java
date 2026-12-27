@@ -5,6 +5,7 @@ import java.nio.file.Paths;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -19,11 +20,23 @@ public class WhatsNewTest
 	@Test
 	public void anUpdateIsSaidOnceAndAFreshInstallHearsNothing()
 	{
-		String line = "GOTR Autopilot updated to " + WhatsNew.VERSION + ": " + WhatsNew.NOTE + ".";
-		assertEquals(line, WhatsNew.message("", true));
-		assertEquals(line, WhatsNew.message(null, true));
-		assertEquals(line, WhatsNew.message("1.0.9", false));
+		String message = WhatsNew.message("", true);
+		assertNotNull(message);
+		assertEquals(message, WhatsNew.message(null, true));
+		assertEquals(message, WhatsNew.message("1.0.9", false));
 		assertNull(WhatsNew.message("", false));
 		assertNull(WhatsNew.message(WhatsNew.VERSION, true));
+	}
+
+	@Test
+	public void everyNoteIsALineOfItsOwnInTheSameColour()
+	{
+		String[] lines = WhatsNew.message("", true).split("<br>");
+		assertEquals(1 + WhatsNew.NOTES.length, lines.length);
+		assertEquals("<col=00b3a1>GOTR Autopilot updated to " + WhatsNew.VERSION + ":", lines[0]);
+		for (int i = 0; i < WhatsNew.NOTES.length; i++)
+		{
+			assertEquals("<col=00b3a1>* " + WhatsNew.NOTES[i], lines[i + 1]);
+		}
 	}
 }

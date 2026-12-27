@@ -25,14 +25,21 @@
 package com.fabulousotter.gotr;
 
 /**
- * The one chat line said after an update. Every release changes VERSION and rewrites NOTE to what
- * it brings, or empties it to say nothing while still remembering the version.
+ * The one chat message said after an update. Every release changes VERSION and rewrites NOTES to
+ * what it brings, a line each and short enough for the chat box, or empties it to say nothing while
+ * still remembering the version.
  */
 final class WhatsNew
 {
 	/** The same as the version in runelite-plugin.properties. */
 	static final String VERSION = "1.1";
-	static final String NOTE = "a new Solo plan, and Mass is better at when to mine, craft and take the portal";
+	static final String[] NOTES = {
+		"Solo: a new plan, with the health of your barrier and guardians.",
+		"Mass: better at when to mine, craft and take the portal.",
+		"New: altar countdowns, points this game, guards against mis-clicks.",
+	};
+	// Said again on every line, so that none after a line break loses it.
+	private static final String COLOUR = "<col=00b3a1>";
 
 	/**
 	 * A setting of 1.0.4 and before, since removed. RuneLite stores every default, so whoever had
@@ -44,14 +51,19 @@ final class WhatsNew
 	{
 	}
 
-	/** The line to say, or null: the version was said already, has nothing to say, or is a fresh install's. */
+	/** The message to say, or null: the version was said already, has nothing to say, or is a fresh install's. */
 	static String message(String lastVersion, boolean hadOldVersion)
 	{
 		boolean fresh = (lastVersion == null || lastVersion.isEmpty()) && !hadOldVersion;
-		if (VERSION.equals(lastVersion) || NOTE.isEmpty() || fresh)
+		if (VERSION.equals(lastVersion) || NOTES.length == 0 || fresh)
 		{
 			return null;
 		}
-		return "GOTR Autopilot updated to " + VERSION + ": " + NOTE + ".";
+		StringBuilder message = new StringBuilder(COLOUR + "GOTR Autopilot updated to " + VERSION + ":");
+		for (String note : NOTES)
+		{
+			message.append("<br>").append(COLOUR).append("* ").append(note);
+		}
+		return message.toString();
 	}
 }

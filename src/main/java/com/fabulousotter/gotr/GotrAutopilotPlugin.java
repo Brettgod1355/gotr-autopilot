@@ -307,7 +307,7 @@ public class GotrAutopilotPlugin extends Plugin
 		return configManager.getConfig(GotrAutopilotConfig.class);
 	}
 
-	// On the first tick in game, so the line is not lost to a login screen.
+	// On the first tick in game, so the message is not lost to a login screen.
 	private void noteVersion()
 	{
 		String last = config.lastVersion();
@@ -316,10 +316,10 @@ public class GotrAutopilotPlugin extends Plugin
 			return;
 		}
 		boolean hadOldVersion = configManager.getConfiguration(GotrAutopilotConfig.GROUP, WhatsNew.OLD_SETTING) != null;
-		String line = WhatsNew.message(last, hadOldVersion);
-		if (line != null && config.updateMessage())
+		String message = WhatsNew.message(last, hadOldVersion);
+		if (message != null && config.updateMessage())
 		{
-			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "<col=00b3a1>" + line + "</col>", null);
+			client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", message, null);
 		}
 		configManager.setConfiguration(GotrAutopilotConfig.GROUP, GotrAutopilotConfig.LAST_VERSION, WhatsNew.VERSION);
 	}
