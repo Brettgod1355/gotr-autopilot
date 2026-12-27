@@ -567,8 +567,8 @@ public class Planner
 			BarrierState made = s.getChargedCell() == CellTier.WEAK ? soloNewBarrier(s, c) : null;
 			if (made != null)
 			{
-				return Instruction.builder().step(Step.CELL_BARRIER_RECHARGE).headline("Use a second weak cell on the barrier")
-					.detail("A new barrier has only 40% of its health")
+				return Instruction.builder().step(Step.CELL_BARRIER_RECHARGE).headline("Add a second weak cell to the barrier")
+					.detail("60% health instead of 40%, to last until your first good cell")
 					.target(Target.CELL_TILE).location(made.getLocation()).items(cell).build();
 			}
 			// The centre barrier first: it draws the creatures, and losing it loses the game.
