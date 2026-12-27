@@ -983,6 +983,12 @@ public class StateTracker
 		return best;
 	}
 
+	// From the player to the tile beside the altar.
+	private static int altarDistance(@Nullable GameObject altar, @Nullable WorldPoint from)
+	{
+		return altar == null || from == null ? 0 : Math.max(0, altar.getWorldLocation().distanceTo2D(from) - altar.sizeX() / 2 - 1);
+	}
+
 	// Use the arrival position to avoid switching exits as the player moves.
 	@Nullable
 	public GameObject getAltarExit()
@@ -1734,6 +1740,7 @@ public class StateTracker
 		return Snapshot.builder()
 			.location(location)
 			.altarRoom(location == Location.ALTAR_ROOM ? nearestAltar(altarObjects, where) : null)
+			.altarDistance(location == Location.ALTAR_ROOM ? altarDistance(getAltarObject(), where) : 0)
 			.playerLocation(where)
 			.phase(phase)
 			.secondsToStart(toStart)

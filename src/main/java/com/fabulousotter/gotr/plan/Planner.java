@@ -243,7 +243,7 @@ public class Planner
 	/** From fully charged to the rift closing. */
 	public static final int FULL_TO_CLOSE_SECONDS = (int) Math.round(Snapshot.FULL_TO_CLOSE_TICKS * 0.6);
 	/** From stepping out of an altar to the stones being handed in: 551 recorded times, mostly 8 or 9. */
-	private static final int HAND_IN_TICKS = 8;
+	static final int HAND_IN_TICKS = 8;
 	/** From the huge remains out to an altar and the stones handed in: 23 s in a recorded game. */
 	private static final int LAST_LOAD_SECONDS = 24;
 	/** About how long a portal leaves for mining in the huge remains, after the walk in and the pouches. */
@@ -637,8 +637,8 @@ public class Planner
 		}
 		// Fully charged, but the rift is still open: a load in an altar is crafted and handed in if there is time.
 		if (s.getLocation() == Location.ALTAR_ROOM && s.getAltarRoom() != null && s.essenceTotal() > 0
-			// Two ticks for the altar, one more with the pouches still to be emptied.
-			&& s.getSecondsToRiftClose() >= outAndHandInSeconds(s.getAltarRoom(), s.getEssence() > 0 ? 2 : 3))
+			// The walk to the altar and two ticks for it, one more with the pouches still to be emptied.
+			&& s.getSecondsToRiftClose() >= outAndHandInSeconds(s.getAltarRoom(), (s.getAltarDistance() + 1) / 2 + (s.getEssence() > 0 ? 2 : 3)))
 		{
 			Instruction craft = inAltar(s, c);
 			if (craft.getStep() == Step.CRAFT_RUNES)
@@ -801,7 +801,8 @@ public class Planner
 
 		boolean solo = c.getStrategy() == Strategy.SOLO;
 		boolean holding = s.hasStones() && (solo ? soloHoldsStones(s, c) : shouldHoldStones(s, c));
-		if (!s.getBrokenTiles().isEmpty())
+		// Mass: with a crowd at the barriers, a walk to an altar is not broken off for a tile.
+		if (!s.getBrokenTiles().isEmpty() && !(c.getStrategy() == Strategy.MASS && s.getLastStep() == Step.GO_TO_ALTAR))
 		{
 			// The tile chosen is kept while it is broken, so the walk does not change its mind.
 			WorldPoint tile = s.getChosenTile() != null && s.getBrokenTiles().contains(s.getChosenTile())
@@ -2275,7 +2276,8 @@ public class Planner
 			// The close estimate drifts by seconds: a trip under way is not abandoned for a
 			// close only just too soon, and the checklist is not left for a trip only just possible.
 			int closeSlack = s.getLastStep() == Step.GO_TO_ALTAR ? -5 : preppingForClose(s) ? 5 : 0;
-			if (close >= 0 && close < trip + closeSlack)
+			// The last stones have to be handed in by then as well.
+			if (close >= 0 && close < (int) Math.round(AltarChooser.handInSeconds(s, choice.getAltar())) + closeSlack)
 			{
 				return stayForClose(s, c, close);
 			}

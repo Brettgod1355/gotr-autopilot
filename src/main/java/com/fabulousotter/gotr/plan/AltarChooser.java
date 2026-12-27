@@ -275,9 +275,9 @@ class AltarChooser
 	{
 		// The one the stones can still be handed in from, then the one with the player back for the portal.
 		int close = s.getSecondsToClose() < 0 ? s.getSecondsToRiftClose() : s.getSecondsToClose() + Planner.FULL_TO_CLOSE_SECONDS;
-		if (inTime(a, s, close) != inTime(b, s, close))
+		if (handedInInTime(a, s, close) != handedInInTime(b, s, close))
 		{
-			return inTime(a, s, close);
+			return handedInInTime(a, s, close);
 		}
 		int portal = s.getSecondsToNextPortal() < 0 ? -1 : s.getSecondsToNextPortal() + LATE_FOR_PORTAL_SECONDS;
 		if (backForPortal(a, s, portal) != backForPortal(b, s, portal))
@@ -306,6 +306,18 @@ class AltarChooser
 	{
 		boolean underWay = s.getLastStep() == Step.GO_TO_ALTAR && choice.getAltar() == s.getLastAltar();
 		return seconds < 0 || tripSeconds(s, choice.getAltar()) <= seconds + (underWay ? UNDER_WAY_SECONDS : 0);
+	}
+
+	private static boolean handedInInTime(AltarChoice choice, Snapshot s, int close)
+	{
+		return inTime(choice, s, close < 0 ? close : Math.max(0, close - (int) Math.round(handInSeconds(s, choice.getAltar()) - tripSeconds(s, choice.getAltar()))));
+	}
+
+	/** A trip up to the stones being handed in: however near the Great Guardian the player is now, it takes a while from the altar's portal. */
+	static double handInSeconds(Snapshot s, Altar altar)
+	{
+		Integer walk = s.getGuardianTravelTicks().get(altar);
+		return Math.max(tripSeconds(s, altar), ((walk == null ? 25 : walk) / 2.0 + altar.getInsideTicks() + Planner.HAND_IN_TICKS) * 0.6);
 	}
 
 	// Mass, with the points close either way: the altar with the better cell, if one can be charged.

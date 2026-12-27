@@ -672,4 +672,45 @@ public class MassPlanTest
 			assertNotEquals("Leave and hand in your stones", planner.plan(back.toBuilder().location(Location.HUGE_REMAINS).secondsToRiftClose(-1).pointsCredited(true).build(), c).getHeadline());
 		}
 	}
+
+	@Test
+	public void noLastTripThatIsBackTooLateToHandIn()
+	{
+		// Recorded, 7:41: beside the Great Guardian with 24 essence, "Rift closes ~0:21", and off to cosmic. Back three seconds before the
+		// close, which is less than the 8 or 9 ticks to the Great Guardian: the stones were lost, and the essence with them.
+		Snapshot s = game().power(980).secondsToClose(2).essence(24).freeSlots(0).fragments(57).secondsToNextPortal(-1)
+			.activeCatalytic(Altar.COSMIC).activeElemental(null).altarSecondsRemaining(15).elementalEnergy(195).catalyticEnergy(277)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false)))
+			.travelTicks(ImmutableMap.of(Target.GREAT_GUARDIAN, 1)).guardianTravelTicks(ImmutableMap.of(Altar.COSMIC, 12))
+			.lastStep(Step.FILL_POUCHES).build();
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(s, MASS).getStep());
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToClose(8).build(), MASS).getStep());
+	}
+
+	@Test
+	public void theWalkToTheAltarCountsBeforeTheClose()
+	{
+		// Recorded, the same trip: "Craft at the cosmic altar" for five ticks on the way to it, then "Leave the altar".
+		Snapshot in = game().phase(GamePhase.CLOSING).power(1000).secondsToClose(-1).essence(24).freeSlots(0).fragments(57)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false)))
+			.location(Location.ALTAR_ROOM).altarRoom(Altar.COSMIC).altarDistance(18).secondsToRiftClose(16).build();
+		assertEquals(Step.LEAVE_ALTAR, planner.plan(in, MASS).getStep());
+		// In time for it, the walk uses up no more than it takes.
+		for (int left = 20, distance = 18; distance >= 0; left--, distance -= 3)
+		{
+			assertEquals("distance " + distance, Step.CRAFT_RUNES, planner.plan(in.toBuilder().secondsToRiftClose(left).altarDistance(distance).build(), MASS).getStep());
+		}
+	}
+
+	@Test
+	public void aBrokenTileDoesNotCallTheCrowdBackFromAnAltar()
+	{
+		// Recorded, 2:22: "Repair the broken tile" for a second, two steps from the cosmic guardian, with a crowd at the barriers.
+		WorldPoint tile = new WorldPoint(3615, 9512, 0);
+		Snapshot s = game().essence(24).freeSlots(0).fragments(114).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).activeCatalytic(Altar.COSMIC).activeElemental(null).altarSecondsRemaining(17)
+			.guardianTravelTicks(ImmutableMap.of(Altar.COSMIC, 4)).brokenTiles(ImmutableList.of(tile)).lastStep(Step.GO_TO_ALTAR).lastAltar(Altar.COSMIC).build();
+		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, MASS).getStep());
+		assertEquals(Step.REPAIR_TILE, planner.plan(s, PlannerSettings.builder().strategy(Strategy.GENERAL).build()).getStep());
+		assertEquals(Step.REPAIR_TILE, planner.plan(s.toBuilder().lastStep(Step.CRAFT_ESSENCE).build(), MASS).getStep());
+	}
 }

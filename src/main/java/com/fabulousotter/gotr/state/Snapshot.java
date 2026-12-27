@@ -55,6 +55,8 @@ public class Snapshot
 	Location location = Location.OUTSIDE;
 	@Nullable
 	Altar altarRoom;
+	// Tiles still to walk to the altar inside one; 0 if unknown.
+	int altarDistance;
 	@Nullable
 	WorldPoint playerLocation;
 
