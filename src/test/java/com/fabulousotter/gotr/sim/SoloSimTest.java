@@ -40,7 +40,7 @@ public class SoloSimTest
 		}
 		out.insert(0, "flips " + count + "\nresults " + results + "\n");
 		Files.write(Paths.get("build/solo-sim.txt"), out.toString().getBytes("UTF-8"));
-		// Once in a thousand games the seconds fall so that it does.
-		assertTrue(count.toString(), count.values().stream().mapToInt(n -> n).sum() <= 3);
+		// Once in some 600 games the seconds fall so that it does, and not evenly. A rule that swaps does it far more often.
+		assertTrue(count.toString(), count.values().stream().mapToInt(n -> n).sum() <= 10);
 	}
 }
