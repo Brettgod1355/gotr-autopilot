@@ -29,7 +29,7 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 
 ## Strategies
 
-Selectable in the Strategy settings:
+Selectable in the Strategy settings. The panel tells you when you use Solo on a mass world, or Mass with nobody else there.
 
 - **Mass** (default): Perfect for mass worlds, best for adapting to larger groups of players. It works out how long to mine before the first altars and has you back in time for them, or has you mine until the first portal if you joined late. It takes the better cell while your points are even and the type you are short of otherwise, and passes up an altar when you have plenty of its type and the next pair is close.
 - **General / team**: Uses the Wiki strategy as a base for what you should be doing and when.

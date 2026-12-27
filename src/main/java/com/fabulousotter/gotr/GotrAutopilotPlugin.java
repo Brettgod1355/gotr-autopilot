@@ -193,6 +193,9 @@ public class GotrAutopilotPlugin extends Plugin
 	private ChatLines chatLines;
 
 	@Inject
+	private StrategyCheck strategyCheck;
+
+	@Inject
 	private TreeHider treeHider;
 
 	@Inject
@@ -226,6 +229,9 @@ public class GotrAutopilotPlugin extends Plugin
 	private TileObject countdownObject;
 	@Getter
 	private Pathfinder.Path path = Pathfinder.Path.EMPTY;
+	/** That the strategy does not fit who else is there, or null. */
+	@Getter
+	private String strategyWarning;
 	/** Where to stand before the step itself, while the player is not there yet. */
 	@Getter
 	private WorldPoint standFirst;
@@ -298,6 +304,7 @@ public class GotrAutopilotPlugin extends Plugin
 		clearHintArrow();
 		snapshot = Snapshot.OUTSIDE;
 		instruction = NOT_IN_GAME;
+		strategyWarning = null;
 		followUp = null;
 		followUpObject = null;
 		targetNpc = null;
@@ -369,9 +376,12 @@ public class GotrAutopilotPlugin extends Plugin
 		if (s.getLocation() == Location.OUTSIDE)
 		{
 			clearInstruction();
+			strategyCheck.reset();
 			pathfinder.clear();
 			return;
 		}
+		String misfit = strategyCheck.tick(s, config.strategy());
+		strategyWarning = config.strategyWarning() ? misfit : null;
 		boolean shortcutsAvailable = s.getAgilityLevel() >= SHORTCUT_AGILITY_LEVEL;
 		if (sceneVersion != tracker.getSceneVersion() || canUseShortcuts != shortcutsAvailable)
 		{

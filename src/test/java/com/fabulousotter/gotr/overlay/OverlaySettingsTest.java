@@ -66,6 +66,19 @@ public class OverlaySettingsTest
 	}
 
 	@Test
+	public void aStrategyThatDoesNotFitIsSaidInEitherLayout()
+	{
+		for (boolean compact : new boolean[]{true, false})
+		{
+			when(config.compactOverlay()).thenReturn(compact);
+			when(plugin.getStrategyWarning()).thenReturn(null);
+			int without = draw().height;
+			when(plugin.getStrategyWarning()).thenReturn("You're alone here. Switch Strategy to Solo in the settings.");
+			assertTrue(draw().height > without);
+		}
+	}
+
+	@Test
 	public void theSizeGoesForEitherLayout()
 	{
 		// Short lines: between the whole sizes the letters are a little wider, and a full line may wrap.

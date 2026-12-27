@@ -125,6 +125,10 @@ public class InstructionOverlay extends OverlayPanel
 			panelComponent.getChildren().add(LineComponent.builder()
 				.left("Next: " + headline.substring(0, 1).toLowerCase() + headline.substring(1)).leftColor(NEXT).leftFont(small).build());
 		}
+		if (plugin.getStrategyWarning() != null)
+		{
+			panelComponent.getChildren().add(LineComponent.builder().left(plugin.getStrategyWarning()).leftColor(HIGH).leftFont(small).build());
+		}
 		Snapshot s = plugin.getSnapshot();
 		if (compact)
 		{

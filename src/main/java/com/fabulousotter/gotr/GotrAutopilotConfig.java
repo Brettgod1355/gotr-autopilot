@@ -338,6 +338,19 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "strategyWarning",
+		name = "Warn if it does not fit",
+		description = "A line in the overlay when you use Solo on a mass world or<br>"
+			+ "with many others around, or Mass with nobody else there",
+		section = strategySection,
+		position = 1
+	)
+	default boolean strategyWarning()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "leaveGame",
 		name = "Leave after each game",
 		description = "When a game is over, send you to the entrance barrier to<br>"
