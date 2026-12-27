@@ -222,6 +222,9 @@ public class GotrAutopilotPlugin extends Plugin
 	private TileObject countdownObject;
 	@Getter
 	private Pathfinder.Path path = Pathfinder.Path.EMPTY;
+	/** Where to stand before the step itself, while the player is not there yet. */
+	@Getter
+	private WorldPoint standFirst;
 
 	private Pathfinder pathfinder;
 	private List<Pathfinder.Transport> transports = Collections.emptyList();
@@ -297,6 +300,7 @@ public class GotrAutopilotPlugin extends Plugin
 		targetObject = null;
 		countdownObject = null;
 		hideGuardian = false;
+		standFirst = null;
 		path = Pathfinder.Path.EMPTY;
 		transports = Collections.emptyList();
 		lastStep = Step.NOT_IN_GAME;
@@ -341,6 +345,7 @@ public class GotrAutopilotPlugin extends Plugin
 			targetObject = null;
 			followUpObject = null;
 			countdownObject = null;
+			standFirst = null;
 			path = Pathfinder.Path.EMPTY;
 		}
 	}
@@ -432,6 +437,8 @@ public class GotrAutopilotPlugin extends Plugin
 		TileObject then = config.showNextStep() && followUp != null && s.getLocation() == Location.TEMPLE ? resolveObject(followUp) : null;
 		followUpObject = then == targetObject ? null : then;
 		countdownObject = resolveCountdownObject(s, next);
+		Player player = client.getLocalPlayer();
+		standFirst = standFirst(next, player == null ? null : player.getWorldLocation());
 		updateHintArrow(next);
 		path = config.showPath() ? computePath(next) : Pathfinder.Path.EMPTY;
 		hideGuardian = config.hideGuardianForCells()
@@ -456,6 +463,11 @@ public class GotrAutopilotPlugin extends Plugin
 		{
 			pathfinder.clear();
 			return Pathfinder.Path.EMPTY;
+		}
+		if (standFirst != null)
+		{
+			LocalPoint stand = LocalPoint.fromWorld(player.getWorldView(), standFirst);
+			return stand == null ? Pathfinder.Path.EMPTY : pathfinder.pathOnto(stand.getSceneX(), stand.getSceneY(), transports);
 		}
 		if (targetNpc != null)
 		{
@@ -1083,6 +1095,12 @@ public class GotrAutopilotPlugin extends Plugin
 		}
 	}
 
+	@Nullable
+	static WorldPoint standFirst(Instruction next, @Nullable WorldPoint here)
+	{
+		return next.getStandAt() == null || next.getStandAt().equals(here) ? null : next.getStandAt();
+	}
+
 	private void updateHintArrow(Instruction next)
 	{
 		if (!config.hintArrow() || next.getTarget() == Target.NONE)
@@ -1096,7 +1114,7 @@ public class GotrAutopilotPlugin extends Plugin
 			hintArrowSet = true;
 			return;
 		}
-		WorldPoint point = next.getLocation();
+		WorldPoint point = standFirst != null ? standFirst : next.getLocation();
 		if (point == null && targetObject != null)
 		{
 			point = targetObject.getWorldLocation();

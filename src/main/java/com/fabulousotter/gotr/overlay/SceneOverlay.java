@@ -38,6 +38,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
+import java.awt.Rectangle;
 import java.awt.Stroke;
 import java.util.List;
 import java.util.Set;
@@ -117,7 +118,6 @@ public class SceneOverlay extends Overlay
 		}
 		drawActiveAltarRunes(graphics);
 		drawDoNotPowerUp(graphics, instruction);
-		drawStandAt(graphics, instruction);
 		drawNextSpot(graphics);
 		if (instruction.getTarget() == Target.NONE)
 		{
@@ -125,6 +125,10 @@ public class SceneOverlay extends Overlay
 		}
 		Color color = instruction.getUrgency() == Urgency.HIGH ? config.urgentColor() : config.highlightColor();
 		drawPath(graphics, plugin.getPath(), color);
+		if (drawStandFirst(graphics, instruction, color))
+		{
+			return null;
+		}
 		NPC npc = plugin.getTargetNpc();
 		if (npc != null)
 		{
@@ -197,22 +201,37 @@ public class SceneOverlay extends Overlay
 		}
 	}
 
-	private void drawStandAt(Graphics2D graphics, Instruction instruction)
+	// The tile to stand on is the step for now; where the cell goes after that is only faint.
+	private boolean drawStandFirst(Graphics2D graphics, Instruction instruction, Color color)
 	{
-		Player player = client.getLocalPlayer();
-		if (instruction.getStandAt() == null || player == null)
+		WorldPoint stand = plugin.getStandFirst();
+		if (stand == null)
 		{
-			return;
+			return false;
 		}
-		LocalPoint lp = LocalPoint.fromWorld(client, instruction.getStandAt());
+		int bottom = drawTile(graphics, stand, color, "1. Stand here", Integer.MIN_VALUE);
+		drawTile(graphics, instruction.getLocation(), NEXT, "2. Then place the cell", bottom);
+		return true;
+	}
+
+	/**
+	 * A tile with its label below it, clear of the hint arrow, and further down where another label ends
+	 * at {@code above}: side by side the two would be drawn over each other. Returns where this one ends.
+	 */
+	private int drawTile(Graphics2D graphics, @Nullable WorldPoint at, Color color, String text, int above)
+	{
+		LocalPoint lp = at == null ? null : LocalPoint.fromWorld(client, at);
 		Polygon poly = lp == null ? null : Perspective.getCanvasTilePoly(client, lp);
 		if (poly == null)
 		{
-			return;
+			return above;
 		}
-		boolean there = instruction.getStandAt().equals(player.getWorldLocation());
-		OverlayUtil.renderPolygon(graphics, poly, config.urgentColor());
-		label(graphics, lp, there ? "Now place the cell" : "Stand here first", config.urgentColor(), 0);
+		OverlayUtil.renderPolygon(graphics, poly, color);
+		Rectangle box = poly.getBounds();
+		int y = Math.max(box.y + box.height, above) + graphics.getFontMetrics().getHeight();
+		int x = box.x + (box.width - graphics.getFontMetrics().stringWidth(text)) / 2;
+		OverlayUtil.renderTextLocation(graphics, new Point(x, y), text, color);
+		return y;
 	}
 
 	// The rune of each open altar over its portal guardian, so the pair can be read from the
