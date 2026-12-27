@@ -125,6 +125,7 @@ public class StateTracker
 	private static final int JOINED_LATE_TICKS = 5;
 	private static final int UNKNOWN_TICK = Integer.MIN_VALUE;
 	private static final int PORTAL_INTERVAL_SECONDS = 140;
+	private static final int PORTAL_OPEN_TICKS = 43;
 	private static final int INVENTORY_SIZE = 28;
 	private static final int QUEST_REFRESH_TICKS = 100;
 
@@ -577,7 +578,8 @@ public class StateTracker
 			portalOpen = portalLocation > 0;
 			if (portalOpen)
 			{
-				portalClosesTick = hudPortalTicks >= 0 ? hudTick + hudPortalTicks : -1;
+				// The HUD counts it down from the tick after it has opened.
+				portalClosesTick = hudPortalTicks >= 0 ? hudTick + hudPortalTicks : lastPortalSpawnTick == hudTick ? hudTick + PORTAL_OPEN_TICKS : -1;
 			}
 			updatePhaseFromHud();
 		}

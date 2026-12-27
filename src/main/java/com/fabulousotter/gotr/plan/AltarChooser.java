@@ -45,7 +45,7 @@ class AltarChooser
 	/** Mass: what each energy a type would be ahead of the other weighs against it. The points buy only in pairs. */
 	private static final double BALANCE_WEIGHT = 0.2;
 	/** A portal stays open for some 26 s: this much after it opens nothing of it is lost yet. */
-	private static final int LATE_FOR_PORTAL_SECONDS = 5;
+	static final int LATE_FOR_PORTAL_SECONDS = 5;
 	/** The altar the player is on the way to still counts as in time this much later, so that the two do not take turns. */
 	private static final int UNDER_WAY_SECONDS = 6;
 	/** The load that wins goes by talisman when that trip is no longer than this above the other. */

@@ -746,4 +746,43 @@ public class MassPlanTest
 			}
 		}
 	}
+
+	@Test
+	public void aFewEssenceGoToAnAltarBeforeThePortal()
+	{
+		// Recorded, 4:00: 24 s of mining by the entrance with 101 fragments in hand, 76 of which were left over in the end.
+		Snapshot s = game().fragments(101).essence(0).freeSlots(24).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).runecraftLevel(68)
+			.secondsToNextPortal(24).activeElemental(Altar.AIR).activeCatalytic(Altar.COSMIC).altarSecondsRemaining(19).lastStep(Step.DEPOSIT_RUNES).lastTarget(Target.DEPOSIT_POOL)
+			.travelTicks(ImmutableMap.of(Target.WORKBENCH, 4, Target.GUARDIAN_REMAINS_ENTRANCE, 8)).guardianTravelTicks(ImmutableMap.of(Altar.AIR, 14, Altar.COSMIC, 16)).build();
+		Instruction trip = planner.plan(s, MASS);
+		assertEquals(Step.CRAFT_ESSENCE, trip.getStep());
+		assertEquals(Altar.AIR, trip.getAltar());
+		assertTrue(trip.getHeadline(), trip.getHeadline().endsWith("essence, then go to air"));
+		assertEquals("Before the portal in ~24s", trip.getDetail());
+		// Too late for ten, nothing to craft, or a bag that the portal does not fill: as before.
+		assertNotEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(12).build(), MASS).getStep());
+		assertNotEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().fragments(5).build(), MASS).getStep());
+		assertNotEquals("Before the portal in ~24s", planner.plan(s.toBuilder().runecraftLevel(85)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).build(), MASS).getDetail());
+		// Mass only.
+		for (Strategy strategy : new Strategy[]{Strategy.SOLO, Strategy.GENERAL})
+		{
+			assertNotEquals("Before the portal in ~24s", planner.plan(s, PlannerSettings.builder().strategy(strategy).build()).getDetail());
+		}
+	}
+
+	@Test
+	public void theOtherAltarIsTakenWhenTheOneMeantIsTooFarBeforeTheClose()
+	{
+		// Recorded, 8:02: fully charged on the way to chaos, too far to be back from. "Collect uncharged cells" with 23 essence, two steps from
+		// the earth guardian, from which the stones were handed in six ticks before the close.
+		Snapshot s = game().phase(GamePhase.CLOSING).power(1000).secondsToClose(-1).secondsToRiftClose(19).essence(23).freeSlots(0).fragments(76).runecraftLevel(68)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).elementalEnergy(274).catalyticEnergy(134)
+			.activeElemental(Altar.EARTH).activeCatalytic(Altar.CHAOS).altarSecondsRemaining(14).lastStep(Step.GO_TO_ALTAR).lastAltar(Altar.CHAOS)
+			.travelTicks(ImmutableMap.of(Target.GREAT_GUARDIAN, 6)).guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 2, Altar.CHAOS, 14)).build();
+		Instruction next = planner.plan(s, MASS);
+		assertEquals(Step.GO_TO_ALTAR, next.getStep());
+		assertEquals(Altar.EARTH, next.getAltar());
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToRiftClose(12).build(), MASS).getStep());
+	}
 }

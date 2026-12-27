@@ -650,7 +650,12 @@ public class Planner
 		if (s.getLocation() == Location.TEMPLE && s.getLastStep() == Step.GO_TO_ALTAR && s.essenceTotal() > 0 && !s.hasStones() && s.getSecondsToRiftClose() >= 0)
 		{
 			AltarChoice choice = AltarChooser.choose(s, c);
-			if (choice != null && altarWalkSeconds(s, choice) + (int) Math.round((choice.getAltar().getInsideTicks() + HAND_IN_TICKS) * 0.6) <= s.getSecondsToRiftClose())
+			if (choice != null && !backBeforeClose(s, choice))
+			{
+				// The other one may be nearer.
+				choice = AltarChooser.choose(s.toBuilder().lastStep(null).build(), c);
+			}
+			if (choice != null && backBeforeClose(s, choice))
 			{
 				return goToAltar(s, choice, "The rift closes in ~" + s.getSecondsToRiftClose() + "s");
 			}
@@ -673,6 +678,11 @@ public class Planner
 			return leaveGame(s, c);
 		}
 		return last != null ? last : withPouchWarning(s, preGame(s, c));
+	}
+
+	private static boolean backBeforeClose(Snapshot s, AltarChoice choice)
+	{
+		return altarWalkSeconds(s, choice) + (int) Math.round((choice.getAltar().getInsideTicks() + HAND_IN_TICKS) * 0.6) <= s.getSecondsToRiftClose();
 	}
 
 	// The way out is a little under half the time inside, as recorded for each altar.
@@ -2298,6 +2308,11 @@ public class Planner
 		boolean portalSoon = portalEta >= 0 && room >= c.getPortalMinCapacity() && !(staysForPortal(s, c) && openingSecondsLeft(s, c) > 0)
 			&& portalEta <= walkSeconds(s, Target.PORTAL, 15) + c.getPortalWarningSeconds()
 			&& (close < 0 || close > portalEta + 30 - soonSlack);
+		Instruction quick = tripBeforePortal(s, c, portalEta, close);
+		if (quick != null)
+		{
+			return quick;
+		}
 		if (portalSoon)
 		{
 			// The last portal of the round: resupply for the next round before it opens. The
@@ -2569,6 +2584,11 @@ public class Planner
 			// The rift closes before that portal comes: the close alone sets the time left.
 			return null;
 		}
+		if (s.getLastStep() == Step.GO_TO_ALTAR && essence >= MIN_TRIP_ESSENCE)
+		{
+			// On the way there with a small load: it goes on.
+			return null;
+		}
 		int fit = (int) Math.floor(Math.max(0, eta - trip - walkSeconds(s, Target.WORKBENCH, 10) - 3) / 0.6 * s.getCraftPerTick());
 		int crafted = Math.min(fit, craftable);
 		if (essence + crafted > MIN_PRE_PORTAL_TRIP)
@@ -2695,6 +2715,47 @@ public class Planner
 	{
 		return craft.getStep() != Step.CRAFT_ESSENCE || !craft.getDetail().isEmpty() ? craft
 			: craft.toBuilder().detail("Portal in ~" + portalEta + "s: less to mine in there").build();
+	}
+
+	/**
+	 * Mass, with fragments and nothing crafted as a portal comes near: a few essence to an altar and back about when it opens, rather
+	 * than more fragments, which are mostly left over in the end. Only with a bag that the portal fills in any case.
+	 */
+	@Nullable
+	private Instruction tripBeforePortal(Snapshot s, PlannerSettings c, int eta, int close)
+	{
+		int essence = s.essenceTotal();
+		int craftable = Math.min(s.getFragments(), s.capacity());
+		if (eta < 0 || eta > STAY_NEAR_PORTAL_SECONDS || (close >= 0 && close < eta) || craftable <= 0 || essence >= MIN_TRIP_ESSENCE
+			|| s.hasStones() || !pastOpening(s) || !portalFillsAll(s, c))
+		{
+			return null;
+		}
+		AltarChoice best = null;
+		int most = 0;
+		for (Altar altar : new Altar[]{s.getActiveElemental(), s.getActiveCatalytic()})
+		{
+			if (altar == null || AltarChooser.unusableReason(altar, s) != null)
+			{
+				continue;
+			}
+			AltarChoice choice = new AltarChoice(altar, null, false, 2, "");
+			int walk = walkSeconds(s, Target.WORKBENCH, 10) + altarWalkSeconds(s, choice) + 1;
+			double left = eta + AltarChooser.LATE_FOR_PORTAL_SECONDS - walk - altar.getInsideTicks() * 0.6;
+			if (s.getAltarSecondsRemaining() >= 0)
+			{
+				left = Math.min(left, s.getAltarSecondsRemaining() - walk - 1);
+			}
+			int load = essence + Math.min(craftable, (int) Math.floor(Math.max(0, left) / 0.6 * s.getCraftPerTick()));
+			if (load > most)
+			{
+				most = load;
+				best = choice;
+			}
+		}
+		// Once begun, it is not given up for a second lost on the way.
+		int least = s.getLastStep() == Step.CRAFT_ESSENCE ? MIN_TRIP_ESSENCE - 1 : MIN_TRIP_ESSENCE;
+		return best == null || most < least || most <= essence ? null : craftThenGo(s, c, best, most - essence, "Before the portal in ~" + eta + "s");
 	}
 
 	private static boolean miningByEntrance(Snapshot s)

@@ -27,6 +27,9 @@ class MassGame
 	static int SLOW = 0;
 	static int OPENING = 110, SAVED_E = -1, SAVED_C = -1;
 	static double HUGE = 4.0 / 3;
+	/** Out of an altar until the first step: with the walk, the stones are handed in 8 or 9 ticks after it, as in 87 recorded trips. */
+	static int BACK_TICKS = 3;
+	private int backUntil = Integer.MIN_VALUE;
 	static Strategy STRATEGY = Strategy.MASS;
 	boolean forXp;
 	static BarrierPriority PRIORITY = BarrierPriority.CLOSEST;
@@ -171,6 +174,8 @@ class MassGame
 
 	void act(Instruction n)
 	{
+		if (tick < backUntil)
+			return;
 		if (n.getStep() == Step.IDLE_DEFEND || n.getStep() == Step.WAIT_FOR_PORTAL || n.getStep() == Step.WAIT_FOR_ALTAR || n.getStep() == Step.HOLD_STONES)
 			idle++;
 		if (r.nextInt(100) < SLOW)
@@ -223,6 +228,7 @@ class MassGame
 					loc = Location.TEMPLE;
 					me = p(3615, 9491);
 					room = null;
+					backUntil = tick + BACK_TICKS;
 					change++;
 				}
 				return;
