@@ -53,6 +53,7 @@ class MassGame
 	WorldPoint me = p(3615, 9480), lastTile;
 	Step last = Step.NOT_IN_GAME;
 	Target lastTarget;
+	boolean lastUntilPortal;
 	Altar lastAltar;
 	final Set<Altar> runes = new LinkedHashSet<>();
 	final int[] health = {90, 80, 95, 70, 85, 100, 75};
@@ -115,7 +116,7 @@ class MassGame
 			.depositableRunes(runes.size()).questLockedAltars(ImmutableSet.of(Altar.LAW, Altar.DEATH, Altar.BLOOD)).talismans(ImmutableSet.copyOf(talismans)).barriers(b).weakCellTablePresent(temple)
 			.travelTicks(temple ? tr : ImmutableMap.of()).returnTicks(temple ? ret : ImmutableMap.of()).guardianTravelTicks(temple ? ga : ImmutableMap.of())
 			.portalTicks(pt).barrierTicks(near(me)).barrierReturnTicks(near(SoloGame.AT.get(Target.WORKBENCH))).chosenTile(lastTile)
-			.lastStep(temple ? last : null).lastTarget(temple ? lastTarget : null).lastAltar(temple ? lastAltar : null).build();
+			.lastStep(temple ? last : null).lastTarget(temple ? lastTarget : null).lastAltar(temple ? lastAltar : null).lastUntilPortal(temple && lastUntilPortal).build();
 	}
 
 	private static Map<WorldPoint, Integer> near(WorldPoint from)
@@ -444,6 +445,7 @@ class MassGame
 			}
 			last = n.getStep();
 			lastTarget = n.getTarget();
+			lastUntilPortal = n.isUntilPortal();
 			lastAltar = n.getAltar();
 			lastTile = n.getTarget() == Target.CELL_TILE ? n.getLocation() : null;
 			// New advice is followed a moment later, as in SoloGame.

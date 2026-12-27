@@ -457,7 +457,7 @@ public class MassPlanTest
 	{
 		// Recorded, joined 83 s in: sent back to the bench with 30 fragments as the first altars opened, 39 s before the portal.
 		Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(Altar.EARTH).activeCatalytic(Altar.MIND).secondsToClose(-1).agilityLevel(59)
-			.fragments(30).fragmentsPerTick(1).secondsSinceStart(114).altarSecondsRemaining(5).secondsToNextPortal(46).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS)
+			.fragments(30).fragmentsPerTick(1).secondsSinceStart(114).altarSecondsRemaining(5).secondsToNextPortal(46).lastStep(Step.MINE_FRAGMENTS).lastTarget(Target.LARGE_REMAINS).lastUntilPortal(true)
 			.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 40)).returnTicks(ImmutableMap.of(Target.LARGE_REMAINS, 28, Target.GUARDIAN_REMAINS, 6)).build();
 		Instruction stay = planner.plan(s, MASS);
 		assertEquals(Step.MINE_FRAGMENTS, stay.getStep());
@@ -471,7 +471,7 @@ public class MassPlanTest
 		Snapshot leave = soon.toBuilder().fragments(91).secondsSinceStart(157).altarSecondsRemaining(4).secondsToNextPortal(3).build();
 		assertNotEquals(Target.LARGE_REMAINS, planner.plan(leave, MASS).getTarget());
 		// There from the start, the first altars come first as before.
-		Snapshot full = s.toBuilder().fragments(90).secondsSinceStart(100).altarSecondsRemaining(20).secondsToNextPortal(60).build();
+		Snapshot full = s.toBuilder().lastUntilPortal(false).fragments(90).secondsSinceStart(100).altarSecondsRemaining(20).secondsToNextPortal(60).build();
 		assertEquals(Step.CRAFT_ESSENCE, planner.plan(full, MASS).getStep());
 		assertEquals("40 fragments", planner.plan(full.toBuilder().fragments(40).secondsSinceStart(40).altarSecondsRemaining(80).secondsToNextPortal(120).build(), MASS).getDetail());
 	}
@@ -712,5 +712,38 @@ public class MassPlanTest
 		assertEquals(Step.GO_TO_ALTAR, planner.plan(s, MASS).getStep());
 		assertEquals(Step.REPAIR_TILE, planner.plan(s, PlannerSettings.builder().strategy(Strategy.GENERAL).build()).getStep());
 		assertEquals(Step.REPAIR_TILE, planner.plan(s.toBuilder().lastStep(Step.CRAFT_ESSENCE).build(), MASS).getStep());
+	}
+
+	@Test
+	public void joinedLateTheChoiceBetweenTheBenchAndThePortalIsMadeOnce()
+	{
+		// Recorded, joined 45 s in, 2:13 to 2:29: "Mine the large guardian remains", "Craft essence at the workbench" and "Mine the guardian
+		// parts by the entrance" by turns, with 113 to 137 fragments. Told to leave, the player is not sent back.
+		for (int pouch : new int[]{0, 8, 16, 27, 40})
+		{
+			for (int joined = 0; joined <= 150; joined += 5)
+			{
+				for (double rate = 0.6; rate <= 1.21; rate += 0.05)
+				{
+					Instruction last = null;
+					for (int second = joined + 10; second < 158; second++)
+					{
+						// The rate as the plugin sees it wavers a little.
+						double seen = rate + 0.04 * Math.sin(second / 3.0);
+						Snapshot s = game().anyPortalThisGame(false).altarVisitedThisGame(false).activeElemental(Altar.EARTH).activeCatalytic(Altar.MIND).secondsToClose(-1).agilityLevel(59)
+							.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, pouch, false))).freeSlots(24)
+							.fragments((int) ((second - joined - 10) / 0.6 * rate)).fragmentsPerTick(seen).secondsSinceStart(second)
+							.altarSecondsRemaining(second < 120 ? 120 - second : 20 - second % 20).secondsToNextPortal(160 - second)
+							.lastStep(last == null ? Step.PRE_TAKE_CELLS : last.getStep()).lastTarget(last == null ? null : last.getTarget()).lastUntilPortal(last != null && last.isUntilPortal())
+							.travelTicks(ImmutableMap.of(Target.LARGE_REMAINS, 1, Target.GUARDIAN_REMAINS, 40, Target.GUARDIAN_REMAINS_ENTRANCE, 34, Target.WORKBENCH, 28))
+							.returnTicks(ImmutableMap.of(Target.LARGE_REMAINS, 28, Target.GUARDIAN_REMAINS, 6)).build();
+						Instruction next = planner.plan(s, MASS);
+						assertFalse("pouch " + pouch + ", joined " + joined + ", rate " + rate + ", second " + second,
+							last != null && last.getTarget() != Target.LARGE_REMAINS && next.getTarget() == Target.LARGE_REMAINS);
+						last = next;
+					}
+				}
+			}
+		}
 	}
 }

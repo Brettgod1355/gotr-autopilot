@@ -2442,7 +2442,7 @@ public class Planner
 		}
 		if (staysForPortal(s, c))
 		{
-			mine = mine.toBuilder().detail(mine.getDetail() + " - Until the portal").build();
+			mine = mine.toBuilder().detail(mine.getDetail() + " - Until the portal").untilPortal(true).build();
 		}
 		return leaveNotice(mine, openingSecondsLeft(s, c));
 	}
@@ -2497,14 +2497,18 @@ public class Planner
 		{
 			return false;
 		}
-		boolean mining = s.getLastStep() == Step.MINE_FRAGMENTS;
 		double left = FIRST_ALTARS_SECONDS - s.getSecondsSinceStart() - openingReturnSeconds(s, c) - openingCraftSeconds(s);
+		// Settled by the time to leave: the rate and the walk it is judged by go on changing a little.
+		if (left <= 0 && (s.isLastUntilPortal() || s.getLastStep() == Step.MINE_FRAGMENTS || s.getLastStep() == Step.CRAFT_ESSENCE))
+		{
+			return s.isLastUntilPortal();
+		}
 		if (left > 0)
 		{
 			left = Math.max(0, left - walkSeconds(s, miningTarget(s, c.getOpeningFragmentTarget() - s.getFragments()), 0));
 		}
 		double then = s.getFragments() + left / 0.6 * s.getFragmentsPerTick();
-		return then < s.capacity() + OPENING_LOAD + (left <= 0 && mining ? STAY_SLACK_FRAGMENTS : 0);
+		return then < s.capacity() + OPENING_LOAD + (s.isLastUntilPortal() ? STAY_SLACK_FRAGMENTS : 0);
 	}
 
 	private static boolean preppingForClose(Snapshot s)

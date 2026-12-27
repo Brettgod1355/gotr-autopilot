@@ -60,6 +60,8 @@ public class Instruction
 	// When to stop and leave, shown above the headline at the target; -1 while there is nothing to say.
 	@Builder.Default
 	int leaveInSeconds = -1;
+	// Mass, joined during the opening: the mining goes on until the first portal.
+	boolean untilPortal;
 	// Where to stand for the step, when it matters.
 	@Nullable
 	WorldPoint standAt;

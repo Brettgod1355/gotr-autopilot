@@ -403,6 +403,7 @@ public class GotrAutopilotPlugin extends Plugin
 				.lastStep(lastStep)
 				.lastTarget(instruction.getTarget())
 				.lastAltar(instruction.getAltar())
+				.lastUntilPortal(instruction.isUntilPortal())
 				.build();
 		}
 		if (config.strategy() == Strategy.SOLO && snapshot != null && s.getChargedCell() != null
