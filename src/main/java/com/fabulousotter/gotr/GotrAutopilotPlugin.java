@@ -101,6 +101,10 @@ public class GotrAutopilotPlugin extends Plugin
 	private static final Instruction NOT_IN_GAME = Instruction.builder().step(Step.NOT_IN_GAME).headline("").build();
 	private static final int SHORTCUT_AGILITY_LEVEL = 56;
 	private static final int CENTRE_WAIT_SEARCH_TILES = 8;
+	// Where to wait for the altars, by the average run from there once they open: the best cells are to the north and
+	// east, and south of the Great Guardian most of them are round the other side.
+	private static final WorldPoint SOLO_ALTAR_WAIT = new WorldPoint(3620, 9508, 0);
+	private static final WorldPoint ALTAR_WAIT = new WorldPoint(3621, 9502, 0);
 	// Ticks the previous altar instruction is kept after its talisman is spent, covering the
 	// fade before the client reports the altar room.
 	private static final int TALISMAN_FADE_TICKS = 5;
@@ -411,7 +415,8 @@ public class GotrAutopilotPlugin extends Plugin
 		if (next.getTarget() == Target.CENTRE_WAIT)
 		{
 			// With no reachable wait tile, the guardian itself is the destination.
-			WorldPoint wait = centreWaitTile();
+			WorldPoint wait = altarWaitTile(next, config.strategy());
+			wait = wait != null && walkable(wait) ? wait : centreWaitTile();
 			next = next.toBuilder().location(wait != null ? wait : tracker.getGreatGuardianCentre()).build();
 		}
 		lastTile = next.getTarget() == Target.CELL_TILE || next.getTarget() == Target.BARRIER ? next.getLocation() : null;
@@ -584,6 +589,23 @@ public class GotrAutopilotPlugin extends Plugin
 			return instruction;
 		}
 		return next;
+	}
+
+	@Nullable
+	static WorldPoint altarWaitTile(Instruction next, Strategy strategy)
+	{
+		if (next.getStep() != Step.WAIT_FOR_ALTAR)
+		{
+			return null;
+		}
+		return strategy == Strategy.SOLO ? SOLO_ALTAR_WAIT : ALTAR_WAIT;
+	}
+
+	private boolean walkable(WorldPoint tile)
+	{
+		Player player = client.getLocalPlayer();
+		LocalPoint lp = player == null ? null : LocalPoint.fromWorld(player.getWorldView(), tile);
+		return lp != null && pathfinder.distanceTo(lp.getSceneX(), lp.getSceneY(), lp.getSceneX(), lp.getSceneY(), transports) >= 0;
 	}
 
 	// Use a walkable tile outside the guardian footprint.

@@ -2898,7 +2898,7 @@ public class Planner
 			String why = s.getActiveElemental() == null && s.getActiveCatalytic() == null
 				? "No altar is open yet" : "You cannot use either open altar";
 			return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline(why)
-				.detail("Wait in the centre")
+				.detail("Wait on the marked tile")
 				.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
 		}
 		boolean weak = choice.getAltar().getCellTier() == CellTier.WEAK && (solo || choice.getCombination() == null);
@@ -3147,7 +3147,7 @@ public class Planner
 		}
 		boolean none = s.getActiveElemental() == null && s.getActiveCatalytic() == null;
 		return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline(none ? "No altar is open yet" : "You cannot use either open altar")
-			.detail("Wait in the centre")
+			.detail("Wait on the marked tile")
 			.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
 	}
 
@@ -3199,7 +3199,7 @@ public class Planner
 	private static Instruction waitInCentre(Snapshot s)
 	{
 		return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline(altarsIn(s))
-			.detail("Wait in the centre")
+			.detail("Wait on the marked tile")
 			.target(Target.CENTRE_WAIT).urgency(Urgency.INFO).build();
 	}
 

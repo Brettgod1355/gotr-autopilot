@@ -37,7 +37,7 @@ class SoloGame
 		AT.put(Target.GUARDIAN_REMAINS, p(3605, 9488));
 		AT.put(Target.GUARDIAN_REMAINS_ENTRANCE, p(3605, 9488));
 		AT.put(Target.PORTAL, p(3603, 9493));
-		AT.put(Target.CENTRE_WAIT, p(3615, 9497));
+		AT.put(Target.CENTRE_WAIT, p(3620, 9508));
 		Altar[] a = Altar.values();
 		WorldPoint[] w = {p(3617, 9494), p(3623, 9500), p(3623, 9505), p(3617, 9511), p(3612, 9494), p(3608, 9496), p(3621, 9496), p(3606, 9500), p(3621, 9509),
 			p(3608, 9509), p(3606, 9505), p(3612, 9511)};

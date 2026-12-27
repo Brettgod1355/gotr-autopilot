@@ -510,7 +510,7 @@ public class PlannerTest
 		i = planner.plan(s.toBuilder().altarSecondsRemaining(20).build(), settings);
 		assertEquals(Step.WAIT_FOR_ALTAR, i.getStep());
 		assertEquals(Target.CENTRE_WAIT, i.getTarget());
-		assertTrue(i.getDetail().startsWith("Wait in the centre"));
+		assertTrue(i.getDetail().startsWith("Wait on the marked tile"));
 
 		// One free slot is a fragment stack: mine into it for the 92 s until the altars open,
 		// to the opening target, and never craft one essence into that slot.
