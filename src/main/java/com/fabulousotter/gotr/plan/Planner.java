@@ -2509,7 +2509,7 @@ public class Planner
 	{
 		Step last = s.getLastStep();
 		return last == Step.DEPOSIT_RUNES || last == Step.PRE_TAKE_CELLS || last == Step.PRE_REPAIR_POUCHES
-			|| last == Step.PRE_POSITION;
+			|| last == Step.PRE_TAKE_WEAK_CELL || last == Step.PRE_POSITION;
 	}
 
 	/**
@@ -3273,7 +3273,8 @@ public class Planner
 			return false;
 		}
 		int remaining = s.getMaxPower() - s.getPower();
-		if (s.stonesTotal() < remaining)
+		// Fully charged, the rift closes with or without them.
+		if (remaining <= 0 || s.stonesTotal() < remaining)
 		{
 			return false;
 		}

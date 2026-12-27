@@ -217,6 +217,10 @@ public class PlannerTest
 
 		s = s.toBuilder().secondsSinceLastPortal(30).elementalStones(5).build();
 		assertEquals(Step.POWER_UP, planner.plan(s, settings).getStep());
+
+		// Fully charged already: the rift closes with or without them.
+		s = s.toBuilder().elementalStones(20).power(250).build();
+		assertEquals(Step.POWER_UP, planner.plan(s, settings).getStep());
 	}
 
 	@Test
@@ -438,6 +442,26 @@ public class PlannerTest
 
 		s = s.toBuilder().secondsToClose(300).build();
 		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s, mass).getStep());
+	}
+
+	@Test
+	public void theWeakCellBeforeTheCloseIsStuckTo()
+	{
+		// Recorded, 4:39: with the portal in 31 s and the close about 100 s away, the weak cell gave way to the parts and came back.
+		PlannerSettings mass = settings.toBuilder().strategy(Strategy.MASS).build();
+		int said = 0;
+		for (int close = 40; close <= 110; close++)
+		{
+			Snapshot s = active().anyPortalThisGame(true).secondsToNextPortal(31).secondsToClose(close).power(205)
+				.unchargedCells(10).weakCellTablePresent(true).lastStep(Step.PRE_TAKE_CELLS).build();
+			if (planner.plan(s, mass).getStep() == Step.PRE_TAKE_WEAK_CELL)
+			{
+				said++;
+				Snapshot next = s.toBuilder().lastStep(Step.PRE_TAKE_WEAK_CELL).lastTarget(Target.WEAK_CELL_TABLE).build();
+				assertEquals("close " + close, Step.PRE_TAKE_WEAK_CELL, planner.plan(next, mass).getStep());
+			}
+		}
+		assertTrue(said > 0);
 	}
 
 	@Test
