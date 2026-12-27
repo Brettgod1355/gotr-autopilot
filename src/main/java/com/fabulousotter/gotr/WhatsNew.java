@@ -34,7 +34,8 @@ final class WhatsNew
 	/** The same as the version in runelite-plugin.properties. */
 	static final String VERSION = "1.1";
 	static final String[] NOTES = {
-		"Solo: a new plan, with the health of your barrier and guardians.",
+		"Solo strategy now works properly.",
+		"You can easily win solo games by following the plugin.",
 		"Mass: better at when to mine, craft and take the portal.",
 		"New: altar countdowns, points this game, guards against mis-clicks.",
 	};
