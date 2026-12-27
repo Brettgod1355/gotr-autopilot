@@ -2018,6 +2018,27 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void nobodyIsSentToMineAsTheAltarsChange()
+	{
+		// Recorded, 2:14: an overcharged guardian made, "Mine here until the portal opens in ~20s", and a second later "Enter the cosmic portal guardian".
+		Snapshot s = recorded(10).anyPortalThisGame(false).fragments(143).unchargedCells(9).secondsToNextPortal(20).activeElemental(Altar.AIR)
+			.activeCatalytic(Altar.MIND).altarSecondsRemaining(1).barriers(centre(CellTier.WEAK, 60)).lastStep(Step.CELL_GUARDIAN).build();
+		Instruction wait = planner.plan(s, SOLO);
+		assertEquals("Wait here: the altars change in 1s", wait.getHeadline());
+		assertEquals(Step.WAIT_FOR_ALTAR, wait.getStep());
+		Snapshot waited = s.toBuilder().lastStep(Step.WAIT_FOR_ALTAR).build();
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(waited, SOLO).getStep());
+		Instruction cosmic = planner.plan(waited.toBuilder().activeCatalytic(Altar.COSMIC).altarSecondsRemaining(19).secondsToNextPortal(19).build(), SOLO);
+		assertEquals(Altar.COSMIC, cosmic.getAltar());
+		// Nothing worth a cell opened: mining after all, and no load begun this close to the portal.
+		assertEquals("Mine here until the portal opens in ~19s",
+			planner.plan(waited.toBuilder().altarSecondsRemaining(19).secondsToNextPortal(19).build(), SOLO).getHeadline());
+		// Mining already goes on, and with no cell to charge there is nothing to wait for.
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().lastStep(Step.MINE_FRAGMENTS).build(), SOLO).getStep());
+		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(s.toBuilder().unchargedCells(0).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void noLoadIsBegunRightBeforeAPortal()
 	{
 		// Recorded, 4:38: 22 fragments crafted from 16 s before a portal, which then had room for 14 essence only.

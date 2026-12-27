@@ -1061,9 +1061,17 @@ public class Planner
 		if (c.getStrategy() != Strategy.SOLO || s.isPortalOpen() || eta < 0 || eta > soon || !pastOpening(s)
 			|| (!s.isAnyPortalThisGame() && !soloHolds(s, c)) || s.getEssence() > 0 || s.getFreeSlots() == 0
 			// Already waiting by the altars, with nothing to mine for.
-			|| s.getLastStep() == Step.WAIT_FOR_ALTAR)
+			|| (s.getLastStep() == Step.WAIT_FOR_ALTAR && soloBidesAtTheAltars(s, c)))
 		{
 			return null;
+		}
+		int rot = s.getAltarSecondsRemaining();
+		// One of the next pair may be worth a cell: nobody is sent to the remains to be called back on the way.
+		if (rot >= 0 && rot <= SOLO_WAIT_FOR_ALTARS_SECONDS && rot < eta && s.getLastStep() != Step.MINE_FRAGMENTS && s.getLastStep() != Step.DEPOSIT_RUNES
+			&& s.getChargedCell() == null && s.getUnchargedCells() > 0 && !soloDone(s, soloBarrierRank(s, c)))
+		{
+			return Instruction.builder().step(Step.WAIT_FOR_ALTAR).headline("Wait here: the altars change in " + rot + "s")
+				.detail("One may be worth a cell before the portal").target(Target.CENTRE_WAIT).build();
 		}
 		// Each kind of rune takes a slot the portal would fill, and the pool is beside the parts.
 		if (s.getDepositableRunes() > 0 && (s.getLastStep() == Step.DEPOSIT_RUNES || eta > walkSeconds(s, Target.DEPOSIT_POOL, 10)))
@@ -1072,6 +1080,12 @@ public class Planner
 		}
 		return Instruction.builder().step(Step.MINE_FRAGMENTS).headline("Mine here until the portal opens in ~" + eta + "s")
 			.detail(s.getFragments() + " fragments - Keep your inventory free for the portal").target(Target.GUARDIAN_REMAINS_ENTRANCE).build();
+	}
+
+	private boolean soloBidesAtTheAltars(Snapshot s, PlannerSettings c)
+	{
+		Instruction bide = soloBide(s, c);
+		return bide != null && bide.getStep() == Step.WAIT_FOR_ALTAR;
 	}
 
 	// Solo: the centre barrier, the second cell on it, the first guardian or the weak barrier on the far right is still to come.
