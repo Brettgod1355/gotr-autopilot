@@ -104,6 +104,12 @@ class MenuGuard
 			client.getMenu().removeMenuEntry(entry);
 			return;
 		}
+		// Standing still there is no run to keep up: the click takes the workbench behind the pile, or walks towards it.
+		if (uselessPile(entry.getOption(), entry.getIdentifier()) && client.getLocalDestinationLocation() == null)
+		{
+			client.getMenu().removeMenuEntry(entry);
+			return;
+		}
 		if (POWER_UP.equals(entry.getOption()))
 		{
 			NPC npc = entry.getNpc();
@@ -131,11 +137,16 @@ class MenuGuard
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
 	{
-		if (config.ignoreEssencePile() && ASSEMBLE.equals(event.getMenuOption()) && PILES.contains(event.getId())
-			&& client.getItemContainer(InventoryID.INV) != null && !carrying(CHARGED_CELLS))
+		if (uselessPile(event.getMenuOption(), event.getId()))
 		{
 			event.consume();
 		}
+	}
+
+	private boolean uselessPile(String option, int objectId)
+	{
+		return config.ignoreEssencePile() && ASSEMBLE.equals(option) && PILES.contains(objectId)
+			&& client.getItemContainer(InventoryID.INV) != null && !carrying(CHARGED_CELLS);
 	}
 
 	/**
