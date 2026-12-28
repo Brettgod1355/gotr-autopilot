@@ -199,7 +199,7 @@ class SoloGame
 			.magicLevel(50).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).talismans(ImmutableSet.copyOf(talismans))
 			.portalGuardians(ImmutableMap.of(Altar.FIRE, ALTARS.get(Altar.FIRE), Altar.BLOOD, ALTARS.get(Altar.BLOOD))).barriers(b).barrierTicks(ImmutableMap.of(CENTRE, d(me, CENTRE))).emptyTiles(e).brokenTiles(k)
 			.weakCellTablePresent(loc == Location.TEMPLE).travelTicks(tr).returnTicks(ret).guardianTravelTicks(ga).chosenTile(lastTile)
-			.lastStep(loc == Location.TEMPLE ? last : null).lastTarget(loc == Location.TEMPLE ? lastTarget : null).lastAltar(loc == Location.TEMPLE ? lastAltar : null).build();
+			.lastStep(loc == Location.ALTAR_ROOM ? null : last).lastTarget(loc == Location.ALTAR_ROOM ? null : lastTarget).lastAltar(loc == Location.ALTAR_ROOM ? null : lastAltar).build();
 	}
 
 	void world()

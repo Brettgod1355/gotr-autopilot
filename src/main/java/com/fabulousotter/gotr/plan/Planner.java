@@ -36,8 +36,10 @@ import com.fabulousotter.gotr.state.Snapshot;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -413,7 +415,8 @@ public class Planner
 	private static boolean repairsEmptyHanded(Snapshot s)
 	{
 		// A portal about to open is still open after it; one already open has to be reached in time.
-		int left = s.getPortalSecondsRemaining() + (s.getLastStep() == Step.PRE_REPAIR_POUCHES ? 4 : 0);
+		boolean repairing = s.getLastStep() == Step.PRE_REPAIR_POUCHES;
+		int left = (s.getPortalSecondsRemaining() < 0 && repairing ? PORTAL_OPEN_SECONDS : s.getPortalSecondsRemaining()) + (repairing ? 4 : 0);
 		return (pearlForWornPouch(s) || (s.anyPouchDegraded() && s.isAbyssalPearl())) && besideCordelia(s)
 			&& (!s.isPortalOpen() || errandFits(s, Target.APPRENTICE_CORDELIA, 15, REPAIR_SECONDS, left))
 			&& s.getFragments() == 0 && s.essenceTotal() == 0 && !s.hasStones() && s.getChargedCell() == null
@@ -560,7 +563,10 @@ public class Planner
 		Integer weak = s.getTravelTicks().get(Target.WEAK_CELL_TABLE), uncharged = s.getTravelTicks().get(Target.UNCHARGED_CELL_TABLE);
 		boolean weakFirst = c.buildsBeforeGame() && s.getChargedCell() == null && s.isWeakCellTablePresent() && s.getFreeSlots() > 1
 			&& weak != null && uncharged != null && weak < uncharged && (t < 0 || t > POSITION_SECONDS);
-		if (s.getUnchargedCells() < 10 && !weakFirst)
+		boolean roundOn = s.getPhase() == GamePhase.ACTIVE;
+		// With a load in hand there may be no slot for a cell.
+		boolean slot = !roundOn || s.getFreeSlots() > 0;
+		if (s.getUnchargedCells() < 10 && !weakFirst && (slot || s.getUnchargedCells() > 0))
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("Collect uncharged cells")
 				.detail(when).target(Target.UNCHARGED_CELL_TABLE).build();
@@ -570,8 +576,7 @@ public class Planner
 		boolean positioning = t >= 0 && t <= POSITION_SECONDS && !soloSetupLeft(s, c);
 		boolean cellReachable = t < 0 || t >= 15 || walkSeconds(s, Target.WEAK_CELL_TABLE, 0) <= t || soloSetupLeft(s, c);
 		// While the game goes on a cell still gives its energy.
-		boolean roundOn = s.getPhase() == GamePhase.ACTIVE;
-		if ((c.buildsBeforeGame() || roundOn) && !positioning && s.getChargedCell() == null && s.isWeakCellTablePresent() && cellReachable)
+		if ((c.buildsBeforeGame() || roundOn) && slot && !positioning && s.getChargedCell() == null && s.isWeakCellTablePresent() && cellReachable)
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_WEAK_CELL).headline("Collect a weak cell")
 				.detail(when).target(Target.WEAK_CELL_TABLE).build();
@@ -699,9 +704,8 @@ public class Planner
 			return Instruction.builder().step(Step.LEAVE_ALTAR).headline("Leave now and hand in your stones")
 				.detail("The rift closes in ~" + s.getSecondsToRiftClose() + "s").target(Target.ALTAR_EXIT).urgency(Urgency.HIGH).build();
 		}
-		// With a portal open the stones wait their turn among the errands that fit before it closes. Once the rift has closed
-		// the Great Guardian takes no more.
-		if (s.hasStones() && !s.isPointsCredited() && s.getLocation() == Location.TEMPLE && (!s.isPortalOpen() || c.isLeaveAfterGame()) && !(leaves(s, c) && s.getPhase() == GamePhase.ENDED))
+		// Before a portal still open too: in there they are lost. Once the rift has closed the Great Guardian takes no more.
+		if (s.hasStones() && !s.isPointsCredited() && s.getLocation() == Location.TEMPLE && !(leaves(s, c) && s.getPhase() == GamePhase.ENDED))
 		{
 			return Instruction.builder().step(Step.POWER_UP).headline("Hand in your stones now")
 				.detail("The rift is closing").target(Target.GREAT_GUARDIAN).items(STONE_ITEMS).urgency(Urgency.HIGH).build();
@@ -738,12 +742,21 @@ public class Planner
 		{
 			return null;
 		}
-		Integer tiles = place.getLocation() == null ? null : s.getBarrierTicks().get(place.getLocation());
-		int walk = tiles == null ? walkSeconds(s, place.getTarget(), 5) : (int) Math.round(tiles / 2.0 * 0.6);
-		// A portal still open is worth more than the cell: there must be time for both.
-		boolean portalFirst = s.isPortalOpen() && s.getPortalSecondsRemaining() < 2 * walk + walkSeconds(s, Target.PORTAL, 10) + 3;
-		return portalFirst || walk + 1 > s.getSecondsToRiftClose() ? null
+		return portalBeforeCell(s, place) || cellWalkSeconds(s, place) + 1 > s.getSecondsToRiftClose() ? null
 			: place.toBuilder().detail("For its energy, before the rift closes").urgency(Urgency.HIGH).build();
+	}
+
+	// A portal still open is worth more than the cell: there must be time for both. On the way to it the player is not turned round.
+	private static boolean portalBeforeCell(Snapshot s, Instruction place)
+	{
+		return s.isPortalOpen() && s.getPortalSecondsRemaining() < 2 * cellWalkSeconds(s, place) + walkSeconds(s, Target.PORTAL, 10)
+			+ (s.getLastStep() == Step.ENTER_PORTAL ? 8 : 3);
+	}
+
+	private static int cellWalkSeconds(Snapshot s, Instruction place)
+	{
+		Integer tiles = place.getLocation() == null ? null : s.getBarrierTicks().get(place.getLocation());
+		return tiles == null ? walkSeconds(s, place.getTarget(), 5) : (int) Math.round(tiles / 2.0 * 0.6);
 	}
 
 	/**
@@ -832,11 +845,20 @@ public class Planner
 				{
 					return prep;
 				}
+				if (s.hasStones() && !s.energyCapped())
+				{
+					return powerUp("The rift closes soon");
+				}
+				Instruction cell = s.getChargedCell() == null || s.isCellEnergyCapped() || s.energyCapped() ? null : cellPlan(s, c);
+				if (cell != null && !portalBeforeCell(s, cell))
+				{
+					return cell;
+				}
 				return Instruction.builder().step(Step.ENTER_PORTAL).headline("Enter the portal and wait inside" + direction(s))
 					.detail("Wait inside for the next game")
 					.target(Target.PORTAL).urgency(Urgency.HIGH).build();
 			}
-			if (s.capacity() >= c.getPortalMinCapacity() && !energyDone(s, c))
+			if (s.capacity() >= c.getPortalMinCapacity() && !energyDone(s, c) && !(graceTime(s, c) && lastLoadFits(s, c)))
 			{
 				String leftText = left >= 0 ? left + "s left" : "";
 				AltarChoice first = altarBeforePortal(s, c, left);
@@ -961,6 +983,10 @@ public class Planner
 				return held.headline("Keep your stones, do not power up yet").detail(reason + " - " + next.getHeadline()).build();
 			}
 			return held.detail(next.getDetail().isEmpty() ? why : why + " - " + next.getDetail()).build();
+		}
+		if (next.getStep() == Step.GO_TO_ALTAR)
+		{
+			return powerUp("");
 		}
 		int wait = c.getGracePortalSeconds() - s.getSecondsSinceLastPortal();
 		if (next.getStep() == Step.IDLE_DEFEND)
@@ -1112,7 +1138,7 @@ public class Planner
 	{
 		int eta = s.getSecondsToNextPortal();
 		// Already mining, a little longer is not spent walking to the bench and back.
-		int soon = SOLO_PORTAL_SOON_SECONDS + (s.getLastStep() == Step.MINE_FRAGMENTS ? 8 : 0);
+		int soon = SOLO_PORTAL_SOON_SECONDS + (s.getLastStep() == Step.MINE_FRAGMENTS || s.getLastStep() == Step.DEPOSIT_RUNES ? 8 : 0);
 		if (c.getStrategy() != Strategy.SOLO || s.isPortalOpen() || eta < 0 || eta > soon || !pastOpening(s)
 			|| (!s.isAnyPortalThisGame() && !soloHolds(s, c)) || s.getEssence() > 0 || s.getFreeSlots() == 0
 			// Already waiting by the altars, with nothing to mine for.
@@ -1888,7 +1914,7 @@ public class Planner
 		Step last = s.getLastStep();
 		boolean wasGrace = last == Step.POWER_UP || last == Step.DEPOSIT_RUNES || last == Step.PRE_TAKE_CELLS
 			|| last == Step.PRE_REPAIR_POUCHES;
-		int slack = wasGrace ? 5 : last == Step.ENTER_PORTAL ? -5 : 0;
+		int slack = wasGrace ? 5 : last == Step.ENTER_PORTAL && s.capacity() >= c.getPortalMinCapacity() ? -5 : 0;
 		return s.energyCapped() || (close >= 0 && close <= (left >= 0 ? left : 30) + GRACE_MARGIN_SECONDS + slack);
 	}
 
@@ -2017,7 +2043,8 @@ public class Planner
 			// Its time is not known yet for the tick in which it opens.
 			left = PORTAL_OPEN_SECONDS;
 		}
-		if (left < 0 || s.essenceTotal() < (s.getLastStep() == Step.GO_TO_ALTAR ? MIN_BEGUN_TRIP_ESSENCE : MIN_TRIP_ESSENCE) || !portalFillsAll(s, c))
+		// The altars let nobody in with stones.
+		if (s.hasStones() || left < 0 || s.essenceTotal() < (s.getLastStep() == Step.GO_TO_ALTAR ? MIN_BEGUN_TRIP_ESSENCE : MIN_TRIP_ESSENCE) || !portalFillsAll(s, c))
 		{
 			return null;
 		}
@@ -2364,7 +2391,7 @@ public class Planner
 		int portalEta = s.getSecondsToNextPortal();
 		// Both run down in steps of their own, so what was begun on either side of the line is kept to.
 		Step before = s.getLastStep();
-		int soonSlack = before == Step.CRAFT_ESSENCE || before == Step.PRE_POSITION ? -5 : preppingForClose(s) || before == Step.WAIT_FOR_PORTAL ? 5 : 0;
+		int soonSlack = before == Step.CRAFT_ESSENCE || before == Step.PRE_POSITION || before == Step.PRE_TAKE_WEAK_CELL ? -5 : preppingForClose(s) || before == Step.WAIT_FOR_PORTAL ? 5 : 0;
 		boolean portalSoon = portalEta >= 0 && room >= c.getPortalMinCapacity() && !(staysForPortal(s, c) && openingSecondsLeft(s, c) > 0)
 			&& portalEta <= walkSeconds(s, Target.PORTAL, 15) + c.getPortalWarningSeconds()
 			&& (close < 0 || close > portalEta + 30 - soonSlack);
@@ -2789,23 +2816,25 @@ public class Planner
 		{
 			return null;
 		}
+		Set<Altar> altars = new LinkedHashSet<>(Arrays.asList(s.getActiveElemental(), s.getActiveCatalytic()));
+		altars.addAll(s.getTalismans());
+		altars.remove(null);
+		// One that shuts before the player is there is no altar, unless its talisman is in the bag.
+		altars.removeIf(a -> AltarChooser.unusableReason(a, s) != null
+			|| (!AltarChooser.byTalisman(a, s) && s.getAltarSecondsRemaining() >= 0 && walkSeconds(s, a) > s.getAltarSecondsRemaining() + (going ? 2 : 0)));
 		if (going)
 		{
-			// Not called back for another two or three essence.
-			boolean open = named != null && (named == s.getActiveElemental() || named == s.getActiveCatalytic());
-			return open && essence >= MIN_BEGUN_TRIP_ESSENCE && essence < MIN_TRIP_ESSENCE ? goToAltar(s, AltarChooser.at(named, s), AltarChooser.at(named, s).getReason()) : null;
+			// Not called back for more essence.
+			AltarChoice on = named == null || !altars.contains(named) || essence < MIN_BEGUN_TRIP_ESSENCE ? null : AltarChooser.at(named, s);
+			return on == null ? null : goToAltar(s, on, on.getReason());
 		}
 		AltarChoice liked = AltarChooser.choose(s.toBuilder().essence(Math.max(s.getEssence(), MIN_TRIP_ESSENCE)).build(), c);
 		// Once begun, it is not given up for a second or two lost on the way.
 		int least = named != null ? MIN_BEGUN_TRIP_ESSENCE : MIN_TRIP_ESSENCE;
 		Altar best = null;
 		int most = 0;
-		for (Altar altar : new Altar[]{s.getActiveElemental(), s.getActiveCatalytic()})
+		for (Altar altar : altars)
 		{
-			if (altar == null || AltarChooser.unusableReason(altar, s) != null)
-			{
-				continue;
-			}
 			int load = essence + Math.min(craftable, essenceBeforePortal(s, altar, eta));
 			boolean first = altar == named || (best != named && liked != null && altar == liked.getAltar());
 			boolean bestFirst = best != null && (best == named || (altar != named && liked != null && best == liked.getAltar()));
@@ -2829,7 +2858,7 @@ public class Planner
 		Integer tiles = s.getGuardianTravelTicks().get(altar);
 		int walk = walkSeconds(s, Target.WORKBENCH, 10) + (tiles == null ? 10 : (int) Math.round(tiles / 2.0 * 0.6)) + 1;
 		double left = eta + AltarChooser.LATE_FOR_PORTAL_SECONDS - walk - altar.getInsideTicks() * 0.6;
-		if (s.getAltarSecondsRemaining() >= 0)
+		if (s.getAltarSecondsRemaining() >= 0 && !AltarChooser.byTalisman(altar, s))
 		{
 			left = Math.min(left, s.getAltarSecondsRemaining() - walk - 1);
 		}
@@ -3387,6 +3416,11 @@ public class Planner
 
 	private Instruction mineFragments(Snapshot s, PlannerSettings c, int target)
 	{
+		if (s.getFragments() == 0 && s.getFreeSlots() == 0 && s.getEssence() > 0 && s.pouchSpace() > 0)
+		{
+			// No slot for the first fragment.
+			return Instruction.builder().step(Step.FILL_POUCHES).headline("Fill your pouches").detail("").items(pouchesWithSpace(s)).build();
+		}
 		StringBuilder detail = new StringBuilder(target >= PlannerSettings.AUTOMATIC_OPENING ? s.getFragments() + " fragments" : s.getFragments() + " / " + target + " fragments");
 		if (!s.isPickaxe())
 		{
@@ -3427,9 +3461,11 @@ public class Planner
 		return portalPrep(s, c, eta);
 	}
 
+	// Not in Mass, where one player's stones hardly move the end: held, they keep the player out of the altars.
 	private boolean shouldHoldStones(Snapshot s, PlannerSettings c)
 	{
-		if (c.isLeaveAfterGame() || !s.isAnyPortalThisGame() || s.getMaxPower() <= 0 || s.getSecondsSinceLastPortal() < 0)
+		// Nor once on the way with them.
+		if (c.getStrategy() == Strategy.MASS || s.getLastStep() == Step.POWER_UP || c.isLeaveAfterGame() || !s.isAnyPortalThisGame() || s.getMaxPower() <= 0 || s.getSecondsSinceLastPortal() < 0)
 		{
 			return false;
 		}

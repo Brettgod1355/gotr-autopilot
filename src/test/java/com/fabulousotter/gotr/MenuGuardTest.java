@@ -21,7 +21,6 @@ import net.runelite.api.Menu;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
-import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InventoryID;
@@ -279,31 +278,6 @@ public class MenuGuardTest
 		carry(ItemID.CHISEL);
 		when(config.ignoreEssencePile()).thenReturn(false);
 		assertFalse(dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
-	}
-
-	@Test
-	public void standingStillAClickGoesThroughTheEssencePile()
-	{
-		// Recorded, 1:45: up the rubble and five clicks on the pile in front of the workbench, each dropped, with the player standing there.
-		when(config.ignoreEssencePile()).thenReturn(true);
-		add("Assemble", -1, ObjectID.GOTR_GUARDIAN_SPAWN_EAST);
-		carry(ItemID.CHISEL, ItemID.GOTR_CELL_UNCHARGED);
-		when(client.getLocalDestinationLocation()).thenReturn(new LocalPoint(6400, 6400, -1));
-		add("Assemble", -1, ObjectID.GOTR_GUARDIAN_SPAWN_EAST);
-		when(client.getLocalDestinationLocation()).thenReturn(null);
-		add("Work-at", -1, ObjectID.GOTR_WORKBENCH);
-		carry(ItemID.CHISEL, CellTier.WEAK.getCellItemId());
-		add("Assemble", -1, ObjectID.GOTR_GUARDIAN_SPAWN_EAST);
-		carry(ItemID.CHISEL);
-		when(config.ignoreEssencePile()).thenReturn(false);
-		add("Assemble", -1, ObjectID.GOTR_GUARDIAN_SPAWN_EAST);
-		verify(menu, never()).removeMenuEntry(any());
-		when(config.ignoreEssencePile()).thenReturn(true);
-		for (int pile : new int[]{ObjectID.GOTR_GUARDIAN_SPAWN_EAST, ObjectID.GOTR_GUARDIAN_SPAWN_WEST})
-		{
-			MenuEntry entry = add("Assemble", -1, pile);
-			verify(menu).removeMenuEntry(entry);
-		}
 	}
 
 	@Test

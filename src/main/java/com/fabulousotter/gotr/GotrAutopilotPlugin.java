@@ -168,7 +168,7 @@ public class GotrAutopilotPlugin extends Plugin
 		@Override
 		public boolean drawObject(Scene scene, TileObject object)
 		{
-			return !altarHider.hides(object);
+			return !altarHider.hides(object) && !pileHider.hides(object);
 		}
 	};
 	private boolean hideGuardian;
@@ -200,6 +200,9 @@ public class GotrAutopilotPlugin extends Plugin
 
 	@Inject
 	private AltarHider altarHider;
+
+	@Inject
+	private PileHider pileHider;
 
 	@Inject
 	private SpellOverlay spellOverlay;
@@ -281,16 +284,20 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.unregister(chatLines);
 		chatLines.clear();
 		renderCallbackManager.unregister(drawListener);
-		altarHider.reset();
-		hideGuardian = false;
 		overlayManager.remove(instructionOverlay);
 		overlayManager.remove(sceneOverlay);
 		overlayManager.remove(itemHighlightOverlay);
 		overlayManager.remove(spellOverlay);
 		overlayManager.remove(pouchRepairOverlay);
-		tracker.reset();
-		clearInstruction();
-		pathfinder = null;
+		// Called on the Swing thread: a tick may still be going on.
+		clientThread.invoke(() ->
+		{
+			altarHider.reset();
+			pileHider.reset();
+			treeHider.reset();
+			tracker.reset();
+			clearInstruction();
+		});
 	}
 
 	// Called for every renderable each frame, so it does nothing but compare references.
@@ -373,6 +380,7 @@ public class GotrAutopilotPlugin extends Plugin
 		Snapshot s = tracker.snapshot();
 		treeHider.tick(s);
 		altarHider.tick(s);
+		pileHider.tick(s);
 		if (s.getLocation() == Location.OUTSIDE)
 		{
 			clearInstruction();
@@ -400,6 +408,12 @@ public class GotrAutopilotPlugin extends Plugin
 				.barrierReturnTicks(barrierTicks(s, tracker.getLandmarks().get(ObjectID.GOTR_WORKBENCH)))
 				.portalTicks(s.isPortalOpen() ? portalTicks() : Collections.emptyMap())
 				.chosenTile(lastTile)
+				.build();
+		}
+		if (s.getLocation() == Location.TEMPLE || s.getLocation() == Location.HUGE_REMAINS)
+		{
+			// Inside an altar the plan does not need it.
+			s = s.toBuilder()
 				.lastStep(lastStep)
 				.lastTarget(instruction.getTarget())
 				.lastAltar(instruction.getAltar())

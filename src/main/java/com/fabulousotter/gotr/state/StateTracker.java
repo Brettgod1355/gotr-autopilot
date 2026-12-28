@@ -44,6 +44,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.Set;
@@ -126,6 +127,9 @@ public class StateTracker
 	private static final int UNKNOWN_TICK = Integer.MIN_VALUE;
 	private static final int PORTAL_INTERVAL_SECONDS = 140;
 	private static final int PORTAL_OPEN_TICKS = 43;
+	// Away for so long, another game may have got past its opening, which is announced.
+	private static final int AWAY_TICKS = 300;
+	private static final int LEFT_TICKS = 10;
 	private static final int INVENTORY_SIZE = 28;
 	private static final int QUEST_REFRESH_TICKS = 100;
 
@@ -237,6 +241,11 @@ public class StateTracker
 	private int fullTick = -1;
 	private int gameEndTick = -1;
 	private int learnedBreakSeconds = -1;
+	// Ticks in a row outside the temple, its altars and the huge remains: nothing is heard of the game there.
+	private int ticksAway;
+	private boolean awayTooLong;
+	// The account the saved points belong to.
+	private String pointsProfile;
 	private int lastPortalSpawnTick = -1;
 	private boolean anyPortalThisGame;
 	private boolean altarVisitedThisGame;
@@ -390,27 +399,48 @@ public class StateTracker
 		lastLocation = Location.OUTSIDE;
 		altarArrival = null;
 		phase = GamePhase.WAITING;
+		startAtTick = -1;
+		ticksAway = 0;
+		awayTooLong = false;
+		forgetGame();
+		loadBreak();
+		pointsProfile = null;
+		savedElementalPoints = -1;
+		savedCatalyticPoints = -1;
+		playedGame = false;
+		portalDirection = null;
+		hudTick = -1;
+		hudGuardianTicks = -1;
+		hudPortalTicks = -1;
+		hudPortalLocation = -1;
+		hudPower = 0;
+		hudMaxPower = 0;
+		hudGuardians = 0;
+		handedInTick = -1;
+		lastStones = 0;
+		guardianRoster.clear();
+		barrierMemory.clear();
+		questCheckedTick = -1;
+	}
+
+	/** What is true of one game only. Another one may be under way when it is next heard of. */
+	private void forgetGame()
+	{
 		gameStartTick = UNKNOWN_TICK;
 		openingUnderway = false;
-		startAtTick = -1;
+		pointsCredited = false;
+		gameLost = false;
 		closingTick = -1;
 		fullTick = -1;
 		gameEndTick = -1;
-		loadBreak();
 		lastPortalSpawnTick = -1;
 		anyPortalThisGame = false;
 		altarVisitedThisGame = false;
 		cellEnergyCapped = false;
 		portalOpen = false;
 		portalClosesTick = -1;
-		portalDirection = null;
-		hudTick = -1;
-		hudGuardianTicks = -1;
-		hudPortalTicks = -1;
-		hudMaxPower = 0;
-		guardianRoster.clear();
-		barrierMemory.clear();
-		questCheckedTick = -1;
+		rates.reset();
+		barrierMemory.forgetHealth();
 	}
 
 	private void resetScene()
@@ -568,6 +598,19 @@ public class StateTracker
 			hudGuardianTicks = toInt(args[10]);
 			hudPortalTicks = toInt(args[11]);
 			hudTick = client.getTickCount();
+			if (awayTooLong && phase != GamePhase.COUNTDOWN && phase != GamePhase.WAITING)
+			{
+				// Whatever is going on now, the clock and the portals of the game left are not to be relied on.
+				forgetGame();
+				phase = GamePhase.WAITING;
+				hudPortalLocation = -1;
+			}
+			else if (phase == GamePhase.ENDED && hudPower > 0 && hudPower < hudMaxPower)
+			{
+				forgetGame();
+				hudPortalLocation = -1;
+			}
+			awayTooLong = false;
 			correctStartFromHud();
 			if (portalLocation > 0 && hudPortalLocation <= 0)
 			{
@@ -699,23 +742,12 @@ public class StateTracker
 		if (msg.contains("The rift becomes active!"))
 		{
 			learnBreak(tick);
-			rates.reset();
-			pointsCredited = false;
-			gameLost = false;
+			forgetGame();
+			awayTooLong = false;
 			phase = GamePhase.ACTIVE;
 			gameStartTick = tick;
 			openingUnderway = true;
 			startAtTick = -1;
-			closingTick = -1;
-			fullTick = -1;
-			gameEndTick = -1;
-			lastPortalSpawnTick = -1;
-			anyPortalThisGame = false;
-			altarVisitedThisGame = false;
-			cellEnergyCapped = false;
-			portalOpen = false;
-			portalClosesTick = -1;
-			barrierMemory.forgetHealth();
 			return;
 		}
 		// Two minutes in, every game.
@@ -743,7 +775,8 @@ public class StateTracker
 			fullTick = -1;
 			return;
 		}
-		if (msg.contains("You found some loot:"))
+		// Tempoross and Wintertodt say the same.
+		if (msg.contains("You found some loot:") && locatePlayer() != Location.OUTSIDE)
 		{
 			if (savedElementalPoints > 0)
 			{
@@ -1299,6 +1332,13 @@ public class StateTracker
 			scanScene();
 		}
 		Location location = locatePlayer();
+		ticksAway = location == Location.OUTSIDE || location == Location.LOBBY ? ticksAway + 1 : 0;
+		awayTooLong |= ticksAway >= AWAY_TICKS;
+		if (!Objects.equals(pointsProfile, configManager.getRSProfileKey()))
+		{
+			pointsProfile = configManager.getRSProfileKey();
+			loadPoints();
+		}
 		if (location == Location.OUTSIDE)
 		{
 			// Pouches filled away from here, at a bank say, say nothing about their capacity.
@@ -1358,6 +1398,12 @@ public class StateTracker
 			// The start message was missed (chat filtered), if the Great Guardian has any power. Without, nobody was there as
 			// the countdown ran out, and no game began.
 			boolean started = hudTick > startAtTick && hudPower > 0;
+			if (started)
+			{
+				pointsCredited = false;
+				gameLost = false;
+				cellEnergyCapped = false;
+			}
 			phase = started ? GamePhase.ACTIVE : GamePhase.WAITING;
 			gameStartTick = started ? startAtTick : UNKNOWN_TICK;
 			startAtTick = -1;
@@ -1930,22 +1976,50 @@ public class StateTracker
 	private void loadBreak()
 	{
 		Integer saved = configManager.getConfiguration(GotrAutopilotConfig.GROUP, BREAK_KEY, Integer.class);
-		learnedBreakSeconds = saved == null ? -1 : saved;
-		// Banked points are only announced at the end of a game or by the Rewards Guardian, so
-		// the last known totals carry over between sessions.
-		Integer elemental = configManager.getConfiguration(GotrAutopilotConfig.GROUP, ELEMENTAL_POINTS_KEY, Integer.class);
-		Integer catalytic = configManager.getConfiguration(GotrAutopilotConfig.GROUP, CATALYTIC_POINTS_KEY, Integer.class);
+		learnedBreakSeconds = saved == null || !plausibleBreak(saved) ? -1 : saved;
+	}
+
+	// Banked points are only announced at the end of a game or by the Rewards Guardian, so the last
+	// known totals carry over between sessions, for each account by itself.
+	private void loadPoints()
+	{
+		savedElementalPoints = -1;
+		savedCatalyticPoints = -1;
+		if (pointsProfile == null)
+		{
+			return;
+		}
+		Integer elemental = configManager.getRSProfileConfiguration(GotrAutopilotConfig.GROUP, ELEMENTAL_POINTS_KEY, Integer.class);
+		Integer catalytic = configManager.getRSProfileConfiguration(GotrAutopilotConfig.GROUP, CATALYTIC_POINTS_KEY, Integer.class);
 		if (elemental != null && catalytic != null)
 		{
 			savedElementalPoints = elemental;
 			savedCatalyticPoints = catalytic;
+			return;
+		}
+		// Up to 1.0.4 they were saved for all accounts together: the first one to log in keeps them.
+		elemental = configManager.getConfiguration(GotrAutopilotConfig.GROUP, ELEMENTAL_POINTS_KEY, Integer.class);
+		catalytic = configManager.getConfiguration(GotrAutopilotConfig.GROUP, CATALYTIC_POINTS_KEY, Integer.class);
+		if (elemental != null && catalytic != null)
+		{
+			savedElementalPoints = elemental;
+			savedCatalyticPoints = catalytic;
+			savePoints();
+			configManager.unsetConfiguration(GotrAutopilotConfig.GROUP, ELEMENTAL_POINTS_KEY);
+			configManager.unsetConfiguration(GotrAutopilotConfig.GROUP, CATALYTIC_POINTS_KEY);
 		}
 	}
 
 	private void savePoints()
 	{
-		configManager.setConfiguration(GotrAutopilotConfig.GROUP, ELEMENTAL_POINTS_KEY, savedElementalPoints);
-		configManager.setConfiguration(GotrAutopilotConfig.GROUP, CATALYTIC_POINTS_KEY, savedCatalyticPoints);
+		configManager.setRSProfileConfiguration(GotrAutopilotConfig.GROUP, ELEMENTAL_POINTS_KEY, savedElementalPoints);
+		configManager.setRSProfileConfiguration(GotrAutopilotConfig.GROUP, CATALYTIC_POINTS_KEY, savedCatalyticPoints);
+	}
+
+	// Anything else was not one break seen from end to end.
+	private static boolean plausibleBreak(int seconds)
+	{
+		return seconds >= 20 && seconds <= 180;
 	}
 
 	private int breakSeconds()
@@ -1962,7 +2036,7 @@ public class StateTracker
 			return;
 		}
 		int seconds = ticksToSeconds(startTick - end);
-		if (seconds != learnedBreakSeconds)
+		if (seconds != learnedBreakSeconds && plausibleBreak(seconds))
 		{
 			learnedBreakSeconds = seconds;
 			configManager.setConfiguration(GotrAutopilotConfig.GROUP, BREAK_KEY, seconds);
@@ -2067,7 +2141,8 @@ public class StateTracker
 			return inLobby(where) ? Location.LOBBY : Location.TEMPLE;
 		}
 		// Shared altar scenes require a GOTR HUD or an active round.
-		if (!altarObjects.isEmpty() && (hudVisible() || phase == GamePhase.ACTIVE || phase == GamePhase.CLOSING))
+		// Nor after leaving in the middle of one: the altars are used outside the minigame too.
+		if (!altarObjects.isEmpty() && (hudVisible() || (ticksAway < LEFT_TICKS && (phase == GamePhase.ACTIVE || phase == GamePhase.CLOSING))))
 		{
 			return Location.ALTAR_ROOM;
 		}

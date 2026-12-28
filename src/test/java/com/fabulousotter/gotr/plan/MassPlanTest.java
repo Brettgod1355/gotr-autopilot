@@ -555,9 +555,11 @@ public class MassPlanTest
 		for (PlannerSettings c : new PlannerSettings[]{MASS, MASS.toBuilder().strategy(Strategy.GENERAL).build()})
 		{
 			assertEquals(Step.GO_TO_ALTAR, planner.plan(out, c).getStep());
-			// Without the time for it, or with room for what is in there, the portal it is.
+			// Without the time for it, or not sent out and with room for what is in there, the portal it is.
 			assertEquals(Step.ENTER_PORTAL, planner.plan(out.toBuilder().secondsToClose(0).lastStep(null).build(), c).getStep());
-			assertEquals(Step.ENTER_PORTAL, planner.plan(out.toBuilder().essence(0).freeSlots(22).build(), c).getStep());
+			assertEquals(Step.ENTER_PORTAL, planner.plan(out.toBuilder().essence(0).freeSlots(22).lastStep(null).build(), c).getStep());
+			// Sent out with part of one, it goes to the altar as well.
+			assertEquals(Step.GO_TO_ALTAR, planner.plan(out.toBuilder().essence(0).freeSlots(22).build(), c).getStep());
 			// Inside, the judgement does not turn as the portal's own seconds run out.
 			Snapshot in = out.toBuilder().location(Location.HUGE_REMAINS).secondsToClose(3).lastStep(Step.WAIT_FOR_PORTAL).build();
 			for (int left = 8; left >= 0; left--)
@@ -888,5 +890,98 @@ public class MassPlanTest
 		Snapshot begun = s.toBuilder().phase(GamePhase.ACTIVE).power(0).secondsToClose(-1).anyPortalThisGame(false).altarVisitedThisGame(false).portalOpen(false).portalSecondsRemaining(-1).secondsSinceStart(1)
 			.activeElemental(null).activeCatalytic(null).altarSecondsRemaining(119).secondsToNextPortal(159).build();
 		assertEquals(Step.MINE_HUGE_REMAINS, planner.plan(begun, MASS).getStep());
+	}
+
+	private static Snapshot fed(Snapshot s, Instruction last)
+	{
+		return last == null ? s : s.toBuilder().lastStep(last.getStep()).lastTarget(last.getTarget()).lastAltar(last.getAltar()).lastUntilPortal(last.isUntilPortal()).build();
+	}
+
+	@Test
+	public void leavingTheHugeRemainsWithTheLastLoadIsStuckTo()
+	{
+		// The estimate of the close moves by a second or two: "Fill your pouches", "Leave now" and "Wait inside" by turns.
+		Instruction last = null;
+		for (int close : new int[]{7, 6, 7, 5, 4, 6, 3, 5})
+		{
+			Snapshot s = game().location(Location.HUGE_REMAINS).runecraftLevel(69).power(950).essence(24).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 2, 16, false)))
+				.secondsToClose(close).portalOpen(true).portalSecondsRemaining(5).build();
+			Instruction next = planner.plan(fed(s, last), MASS);
+			assertTrue(close + ": " + next.getHeadline(), last == null || last.getStep() != Step.LEAVE_HUGE_REMAINS || next.getStep() == Step.LEAVE_HUGE_REMAINS);
+			last = next;
+		}
+		assertEquals(Step.LEAVE_HUGE_REMAINS, last.getStep());
+	}
+
+	@Test
+	public void stonesAreHandedInBeforeAPortalAsTheRiftCloses()
+	{
+		// "Enter the portal and wait inside" with 18 stones, all lost in there.
+		Snapshot s = game().phase(GamePhase.CLOSING).power(1000).secondsToClose(-1).secondsToRiftClose(12).elementalStones(18).portalOpen(true).portalSecondsRemaining(9)
+			.travelTicks(ImmutableMap.of(Target.GREAT_GUARDIAN, 9, Target.PORTAL, 14)).build();
+		for (Strategy strategy : new Strategy[]{Strategy.MASS, Strategy.GENERAL})
+		{
+			PlannerSettings c = PlannerSettings.builder().strategy(strategy).build();
+			assertEquals(Step.POWER_UP, planner.plan(s, c).getStep());
+			assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).build(), c).getStep());
+			assertEquals(Step.POWER_UP, planner.plan(s.toBuilder().portalSecondsRemaining(-1).build(), c).getStep());
+			// Nor are they taken to an altar, which lets nobody in with them.
+			Snapshot early = s.toBuilder().phase(GamePhase.ACTIVE).power(600).secondsToRiftClose(-1).secondsToClose(200).essence(18).freeSlots(3).portalSecondsRemaining(25)
+				.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 8, Altar.NATURE, 8)).build();
+			assertNotEquals(Step.GO_TO_ALTAR, planner.plan(early, c).getStep());
+			Snapshot hold = early.toBuilder().power(985).elementalStones(32).portalOpen(false).portalSecondsRemaining(-1).secondsSinceLastPortal(40).secondsToNextPortal(100).build();
+			assertNotEquals(Step.GO_TO_ALTAR, planner.plan(hold, c).getStep());
+		}
+	}
+
+	@Test
+	public void aFullBagInTheLastSecondsDoesNotTurnBackAndForth()
+	{
+		Snapshot s = game().power(980).secondsToClose(19).essence(22).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).portalOpen(true).portalSecondsRemaining(20)
+			.altarSecondsRemaining(3).travelTicks(ImmutableMap.of(Target.PORTAL, 14, Target.GREAT_GUARDIAN, 9)).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 40, Altar.NATURE, 40)).build();
+		for (Strategy strategy : new Strategy[]{Strategy.MASS, Strategy.GENERAL})
+		{
+			PlannerSettings c = PlannerSettings.builder().strategy(strategy).build();
+			Instruction last = planner.plan(s, c);
+			for (int i = 0; i < 5; i++)
+			{
+				Instruction next = planner.plan(fed(s, last), c);
+				assertEquals(last.getStep(), next.getStep());
+				last = next;
+			}
+		}
+	}
+
+	@Test
+	public void aTripBegunBeforeThePortalIsNotCalledBack()
+	{
+		// "Enter the water portal guardian" with 15 essence, and a tick later "Craft 13 essence, then go to an altar".
+		Snapshot s = game().runecraftLevel(69).activeElemental(Altar.WATER).essence(15).fragments(24).freeSlots(9).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false)))
+			.secondsToNextPortal(29).altarSecondsRemaining(6).travelTicks(ImmutableMap.of(Target.WORKBENCH, 1, Target.GREAT_GUARDIAN, 9)).guardianTravelTicks(ImmutableMap.of(Altar.WATER, 13, Altar.NATURE, 14))
+			.lastStep(Step.CRAFT_ESSENCE).lastAltar(Altar.WATER).build();
+		Instruction go = planner.plan(s, MASS);
+		assertEquals(Step.GO_TO_ALTAR, go.getStep());
+		Instruction on = planner.plan(fed(s.toBuilder().secondsToNextPortal(28).altarSecondsRemaining(5).build(), go), MASS);
+		assertEquals(Step.GO_TO_ALTAR, on.getStep());
+		assertEquals(go.getAltar(), on.getAltar());
+		// With 7 on the way to one that shuts before the player is there: not sent to it.
+		Snapshot shut = s.toBuilder().essence(7).freeSlots(17).altarSecondsRemaining(1).build();
+		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(shut, MASS).getStep());
+		// Its talisman opens it all the same.
+		Instruction talisman = planner.plan(s.toBuilder().essence(0).freeSlots(24).secondsToNextPortal(27).altarSecondsRemaining(1).talismans(ImmutableSet.of(Altar.WATER)).lastStep(Step.DEPOSIT_RUNES).lastAltar(null).build(), MASS);
+		assertEquals(Altar.WATER, talisman.getAltar());
+	}
+
+	@Test
+	public void noCellIsFetchedWithoutASlotForIt()
+	{
+		Snapshot s = game().power(990).secondsToClose(0).essence(24).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).unchargedCells(0).weakCellTablePresent(true)
+			.activeElemental(null).activeCatalytic(null).secondsToNextPortal(100).travelTicks(ImmutableMap.of(Target.UNCHARGED_CELL_TABLE, 40, Target.WEAK_CELL_TABLE, 40)).build();
+		for (int cells : new int[]{0, 10})
+		{
+			Step step = planner.plan(s.toBuilder().unchargedCells(cells).build(), MASS).getStep();
+			assertNotEquals(Step.PRE_TAKE_WEAK_CELL, step);
+			assertNotEquals(Step.PRE_TAKE_CELLS, step);
+		}
 	}
 }

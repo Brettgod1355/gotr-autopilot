@@ -863,11 +863,10 @@ public interface GotrAutopilotConfig extends Config
 
 	@ConfigItem(
 		keyName = "ignoreEssencePile",
-		name = "Ignore pile without a cell",
-		description = "Keep clicks off the essence piles while you carry no charged<br>"
-			+ "cell. On the run such a click is dropped, and the run goes on.<br>"
-			+ "Standing still it goes through the pile, to the workbench or<br>"
-			+ "the ground behind it",
+		name = "Hide piles without a cell",
+		description = "Hide the essence piles while you carry no charged cell. They<br>"
+			+ "do nothing then, and one stands in the way of the workbench.<br>"
+			+ "A click on one all the same is dropped",
 		section = misclickSection,
 		position = 2
 	)

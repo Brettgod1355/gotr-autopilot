@@ -80,7 +80,10 @@ public class StateTrackerTest
 	private final Client client = mock(Client.class);
 	private final Player player = mock(Player.class);
 	private final ItemManager items = mock(ItemManager.class);
-	private final StateTracker tracker = new StateTracker(client, mock(ClientThread.class), items, mock(ConfigManager.class), mock(GotrAutopilotConfig.class));
+	private final ConfigManager configManager = mock(ConfigManager.class);
+	private final StateTracker tracker = new StateTracker(client, mock(ClientThread.class), items, configManager, mock(GotrAutopilotConfig.class));
+	private static final WorldPoint INSIDE = new WorldPoint(3615, 9490, 0);
+	private static final WorldPoint ELSEWHERE = new WorldPoint(3200, 3200, 0);
 
 	@Before
 	public void setUp()
@@ -439,5 +442,125 @@ public class StateTrackerTest
 		tracker.primeFromClient();
 		tracker.tick();
 		verify(view.getScene()).getTiles();
+	}
+
+	private void away(int from, int to)
+	{
+		when(player.getWorldLocation()).thenReturn(ELSEWHERE);
+		for (int tick = from; tick <= to; tick++)
+		{
+			at(tick);
+		}
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+	}
+
+	@Test
+	public void anotherGameJoinedUnderWayHasNoClockOfTheOneBefore()
+	{
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		chat(100, "The rift becomes active!");
+		chat(101, "points for using cells this game");
+		hud(400, 20);
+		assertEquals(180, at(400).getSecondsSinceStart(), 1);
+		// Out for a minute, and back in the same game: it keeps its clock.
+		away(401, 500);
+		assertEquals(241, hud(501, 20).getSecondsSinceStart(), 1);
+		// Left in the middle, and into another one well under way, whose start nobody announced.
+		away(502, 1500);
+		Snapshot other = hud(1501, 20);
+		assertEquals(GamePhase.ACTIVE, other.getPhase());
+		assertEquals(-1, other.getSecondsSinceStart());
+		assertEquals(-1, other.getSecondsToNextPortal());
+		assertFalse(other.isCellEnergyCapped());
+	}
+
+	@Test
+	public void aGameAfterOneThatEndedHasNoClockOfItEither()
+	{
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		chat(100, "The rift becomes active!");
+		hud(400, 20);
+		chat(900, "The Portal Guardians will keep their rifts open for another 30 seconds");
+		at(1000);
+		away(1001, 1200);
+		Snapshot other = hud(1201, 20);
+		assertEquals(GamePhase.ACTIVE, other.getPhase());
+		assertEquals(-1, other.getSecondsSinceStart());
+	}
+
+	@Test
+	public void theCloseIsNotEstimatedFromAnotherWorld()
+	{
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		int[] close = new int[2];
+		for (int hop = 0; hop < 2; hop++)
+		{
+			tracker.reset();
+			if (hop == 1)
+			{
+				chat(1000, "The rift becomes active!");
+				for (int tick = 1001; tick < 1100; tick++)
+				{
+					hud(tick, 20, 100 + (tick - 1001) * 2);
+				}
+				tracker.reset();
+			}
+			for (int tick = 1101; tick < 1172; tick++)
+			{
+				close[hop] = hud(tick, 20, 600 + (tick - 1101) / 2).getSecondsToClose();
+			}
+		}
+		assertEquals(close[0], close[1]);
+	}
+
+	@Test
+	public void lootFromElsewhereTakesNoPoints()
+	{
+		when(configManager.getRSProfileKey()).thenReturn("a");
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		at(1);
+		chat(2, "Total elemental energy: <col=ef1020>50</col>. Total catalytic energy: <col=ef1020>60</col>.");
+		when(player.getWorldLocation()).thenReturn(ELSEWHERE);
+		chat(3, "You found some loot: 20 x Raw tuna");
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		assertEquals(50, at(4).getSavedElementalPoints());
+		chat(5, "You found some loot: 20 x Cosmic rune");
+		assertEquals(49, at(6).getSavedElementalPoints());
+		assertEquals(59, at(6).getSavedCatalyticPoints());
+	}
+
+	@Test
+	public void eachAccountHasItsOwnPoints()
+	{
+		String group = GotrAutopilotConfig.GROUP;
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		when(configManager.getRSProfileKey()).thenReturn("a");
+		when(configManager.getRSProfileConfiguration(group, "savedElementalPoints", Integer.class)).thenReturn(7);
+		when(configManager.getRSProfileConfiguration(group, "savedCatalyticPoints", Integer.class)).thenReturn(8);
+		assertEquals(7, at(1).getSavedElementalPoints());
+		// Another one with none known: not those of the first.
+		tracker.reset();
+		when(configManager.getRSProfileKey()).thenReturn("b");
+		when(configManager.getRSProfileConfiguration(group, "savedElementalPoints", Integer.class)).thenReturn(null);
+		when(configManager.getRSProfileConfiguration(group, "savedCatalyticPoints", Integer.class)).thenReturn(null);
+		assertEquals(-1, at(2).getSavedElementalPoints());
+		// Saved for all together by an earlier version: they go to the first account that logs in.
+		tracker.reset();
+		when(configManager.getConfiguration(group, "savedElementalPoints", Integer.class)).thenReturn(3);
+		when(configManager.getConfiguration(group, "savedCatalyticPoints", Integer.class)).thenReturn(4);
+		assertEquals(3, at(3).getSavedElementalPoints());
+		verify(configManager).setRSProfileConfiguration(group, "savedCatalyticPoints", 4);
+		verify(configManager).unsetConfiguration(group, "savedElementalPoints");
+	}
+
+	@Test
+	public void onlyABreakSeenFromEndToEndIsLearned()
+	{
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		chat(100, "The Portal Guardians will keep their rifts open for another 30 seconds");
+		at(200);
+		chat(4000, "The rift will become active in 30 seconds.");
+		verify(configManager, never()).setConfiguration(GotrAutopilotConfig.GROUP, "learnedBreakSeconds", 2340);
+		verify(configManager, never()).setConfiguration(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq("learnedBreakSeconds"), org.mockito.ArgumentMatchers.anyInt());
 	}
 }

@@ -2172,4 +2172,23 @@ public class SoloPlanTest
 			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).build(), SOLO);
 		assertEquals("Recharge the barrier, then run to the fire altar", full.getHeadline());
 	}
+
+	@Test
+	public void theRunesBeforeAPortalAreDepositedInOneGo()
+	{
+		// "Mine nearby" and "Deposit your runes" every other tick, from 32 to 24 s before the portal.
+		PlannerSettings c = SOLO.toBuilder().depositRunes(true).build();
+		Instruction last = null;
+		boolean deposited = false;
+		for (int eta = 36; eta >= 20; eta--)
+		{
+			Snapshot s = ready(36).fragments(0).essence(0).freeSlots(20).depositableRunes(2).unchargedCells(8).activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).altarSecondsRemaining(14)
+				.anyPortalThisGame(true).altarVisitedThisGame(true).secondsToNextPortal(eta).barriers(centre(CellTier.OVERCHARGED, 95)).build();
+			s = last == null ? s : s.toBuilder().lastStep(last.getStep()).lastTarget(last.getTarget()).lastAltar(last.getAltar()).build();
+			last = planner.plan(s, c);
+			assertTrue(eta + ": " + last.getHeadline(), !deposited || last.getStep() == Step.DEPOSIT_RUNES);
+			deposited |= last.getStep() == Step.DEPOSIT_RUNES;
+		}
+		assertTrue(deposited);
+	}
 }

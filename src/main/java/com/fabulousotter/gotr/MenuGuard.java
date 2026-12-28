@@ -60,7 +60,6 @@ class MenuGuard
 	private static final String CRAFT_RUNE = "Craft-rune";
 	private static final String ASSEMBLE = "Assemble";
 	private static final String CHOP_DOWN = "Chop down";
-	private static final Set<Integer> PILES = ImmutableSet.of(ObjectID.GOTR_GUARDIAN_SPAWN_EAST, ObjectID.GOTR_GUARDIAN_SPAWN_WEST);
 	private static final Set<Integer> STONES = ImmutableSet.of(
 		ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL,
 		ItemID.GOTR_GUARDIAN_STONE_CATALYTIC,
@@ -104,12 +103,6 @@ class MenuGuard
 			client.getMenu().removeMenuEntry(entry);
 			return;
 		}
-		// Standing still there is no run to keep up: the click takes the workbench behind the pile, or walks towards it.
-		if (uselessPile(entry.getOption(), entry.getIdentifier()) && client.getLocalDestinationLocation() == null)
-		{
-			client.getMenu().removeMenuEntry(entry);
-			return;
-		}
 		if (POWER_UP.equals(entry.getOption()))
 		{
 			NPC npc = entry.getNpc();
@@ -133,6 +126,7 @@ class MenuGuard
 	/**
 	 * Running to the workbench with the camera still turning, the essence pile slides under the mouse, and one click
 	 * more sends the player there. It does nothing without a charged cell, so that click is dropped and the run goes on.
+	 * The piles are not drawn then either (PileHider), but for a tick or with a renderer that draws them all the same.
 	 */
 	@Subscribe
 	public void onMenuOptionClicked(MenuOptionClicked event)
@@ -145,7 +139,7 @@ class MenuGuard
 
 	private boolean uselessPile(String option, int objectId)
 	{
-		return config.ignoreEssencePile() && ASSEMBLE.equals(option) && PILES.contains(objectId)
+		return ASSEMBLE.equals(option) && PileHider.PILES.contains(objectId) && config.ignoreEssencePile()
 			&& client.getItemContainer(InventoryID.INV) != null && !carrying(CHARGED_CELLS);
 	}
 

@@ -83,6 +83,8 @@ public class SceneOverlay extends Overlay
 
 	private final Client client;
 	private final GotrAutopilotPlugin plugin;
+	private Color pathOf;
+	private Color pathColor;
 	private final GotrAutopilotConfig config;
 	private final ModelOutlineRenderer modelOutlineRenderer;
 	private final ItemManager itemManager;
@@ -252,13 +254,14 @@ public class SceneOverlay extends Overlay
 		}
 		if (config.altarCountdown() && s.getAltarSecondsRemaining() >= 0)
 		{
-			drawCountdown(graphics, s, s.getActiveElemental());
-			drawCountdown(graphics, s, s.getActiveCatalytic());
+			String left = plugin.getTracker().altarCountdown();
+			drawCountdown(graphics, s, s.getActiveElemental(), left);
+			drawCountdown(graphics, s, s.getActiveCatalytic(), left);
 		}
 	}
 
 	// How long the altar stays open, above its rune; in the urgent colour once it closes before the player is there.
-	private void drawCountdown(Graphics2D graphics, Snapshot s, @Nullable Altar altar)
+	private void drawCountdown(Graphics2D graphics, Snapshot s, @Nullable Altar altar, String text)
 	{
 		GameObject guardian = altar == null ? null : plugin.getTracker().getPortalGuardians().get(altar);
 		BufferedImage image = runeImages.get(altar);
@@ -266,7 +269,6 @@ public class SceneOverlay extends Overlay
 		{
 			return;
 		}
-		String text = plugin.getTracker().altarCountdown();
 		Point p = Perspective.getCanvasTextLocation(client, graphics, guardian.getLocalLocation(), text, RUNE_ICON_HEIGHT);
 		if (p != null)
 		{
@@ -384,7 +386,12 @@ public class SceneOverlay extends Overlay
 			return;
 		}
 		Stroke old = graphics.getStroke();
-		graphics.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), PATH_ALPHA));
+		if (!color.equals(pathOf))
+		{
+			pathOf = color;
+			pathColor = new Color(color.getRed(), color.getGreen(), color.getBlue(), PATH_ALPHA);
+		}
+		graphics.setColor(pathColor);
 		int plane = player.getWorldView().getPlane();
 		Point prev = Perspective.localToCanvas(client, player.getLocalLocation(), plane);
 		int start = resyncIndex(points, path.getClimbs(), here);

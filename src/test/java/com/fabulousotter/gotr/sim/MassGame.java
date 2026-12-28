@@ -119,7 +119,7 @@ class MassGame
 			.depositableRunes(runes.size()).questLockedAltars(ImmutableSet.of(Altar.LAW, Altar.DEATH, Altar.BLOOD)).talismans(ImmutableSet.copyOf(talismans)).barriers(b).weakCellTablePresent(temple)
 			.travelTicks(temple ? tr : ImmutableMap.of()).returnTicks(temple ? ret : ImmutableMap.of()).guardianTravelTicks(temple ? ga : ImmutableMap.of())
 			.portalTicks(pt).barrierTicks(near(me)).barrierReturnTicks(near(SoloGame.AT.get(Target.WORKBENCH))).chosenTile(lastTile)
-			.lastStep(temple ? last : null).lastTarget(temple ? lastTarget : null).lastAltar(temple ? lastAltar : null).lastUntilPortal(temple && lastUntilPortal).build();
+			.lastStep(room == null ? last : null).lastTarget(room == null ? lastTarget : null).lastAltar(room == null ? lastAltar : null).lastUntilPortal(room == null && lastUntilPortal).build();
 	}
 
 	private static Map<WorldPoint, Integer> near(WorldPoint from)

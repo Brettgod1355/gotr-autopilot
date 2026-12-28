@@ -13,8 +13,11 @@ There are three strategies: Mass (the default), General / team and Solo.
 
 - Despite the name it never clicks, types or moves the mouse, and it sends nothing anywhere.
 - Menu entries are only taken away to prevent a mis-click (`MenuGuard`): Power-up while no guardian stones are carried,
-  and, off by default, left-click Craft-rune when combination runes are meant. A click on an essence pile is dropped while
-  no charged cell is carried, as it does nothing then. None is added or reordered to save a click.
+  and, all off by default, left-click Craft-rune when combination runes are meant, the portal guardians that are closed and
+  the cell table the player is not sent to. None is added or reordered to save a click.
+- What is of no use at the moment and in the way is not drawn: the Great Guardian while a cell is to be placed beside it, the
+  essence piles while no charged cell is carried (`PileHider`; a click on one is dropped as well), closed portal guardians
+  (`AltarHider`, off by default). The dead trees in the fire altar are taken out of the scene (`TreeHider`).
 
 ## Where bugs have been
 

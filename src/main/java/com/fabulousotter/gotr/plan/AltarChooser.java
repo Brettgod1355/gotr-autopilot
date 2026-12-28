@@ -429,8 +429,8 @@ class AltarChooser
 	/** The trip to this altar, whichever would be chosen. */
 	static AltarChoice at(Altar altar, Snapshot s)
 	{
-		AltarChoice choice = new AltarChoice(altar, null, false, 2, "");
-		return new AltarChoice(altar, null, false, 2, reason(choice, s.essenceTotal()));
+		boolean talisman = byTalisman(altar, s);
+		return new AltarChoice(altar, null, talisman, 2, reason(new AltarChoice(altar, null, talisman, 2, ""), s.essenceTotal()));
 	}
 
 	private static String reason(AltarChoice choice, int essence)
