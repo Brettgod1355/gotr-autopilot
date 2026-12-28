@@ -411,10 +411,11 @@ public class Planner
 	/** In a game under way, joined just now or between two loads: with nothing in hand the repair costs only its few seconds. */
 	private static boolean repairsEmptyHanded(Snapshot s)
 	{
-		int eta = s.getSecondsToNextPortal();
-		return (pearlForWornPouch(s) || (s.anyPouchDegraded() && s.isAbyssalPearl())) && besideCordelia(s) && !s.isPortalOpen()
+		// A portal about to open is still open after it; one already open has to be reached in time.
+		int left = s.getPortalSecondsRemaining() + (s.getLastStep() == Step.PRE_REPAIR_POUCHES ? 4 : 0);
+		return (pearlForWornPouch(s) || (s.anyPouchDegraded() && s.isAbyssalPearl())) && besideCordelia(s)
+			&& (!s.isPortalOpen() || errandFits(s, Target.APPRENTICE_CORDELIA, 15, REPAIR_SECONDS, left))
 			&& s.getFragments() == 0 && s.essenceTotal() == 0 && !s.hasStones() && s.getChargedCell() == null
-			&& (eta < 0 || eta >= PEARL_REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES)
 			&& (s.getSecondsToClose() < 0 || s.getSecondsToClose() >= REPAIR_BEFORE_CLOSE_SECONDS);
 	}
 

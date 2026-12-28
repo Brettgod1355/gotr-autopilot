@@ -848,8 +848,13 @@ public class MassPlanTest
 				.activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).altarSecondsRemaining(14).build();
 			assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(joined, c).getStep());
 			assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(joined.toBuilder().pouchesWearing(ImmutableList.of()).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 14, true))).build(), c).getStep());
-			for (Snapshot busy : new Snapshot[]{joined.toBuilder().fragments(40).build(), joined.toBuilder().essence(20).build(), joined.toBuilder().secondsToClose(40).build(), joined.toBuilder().secondsToNextPortal(8).build(),
-				joined.toBuilder().secondsToNextPortal(-1).portalOpen(true).portalSecondsRemaining(20).build(), joined.toBuilder().travelTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 40)).build()})
+			assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(joined.toBuilder().secondsToNextPortal(8).build(), c).getStep());
+			// Recorded, in with the portal open for another 23 s: there is time for both.
+			Snapshot open = joined.toBuilder().secondsToNextPortal(-1).portalOpen(true).portalSecondsRemaining(23).portalTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 20)).build();
+			assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(open, c).getStep());
+			assertEquals(Step.ENTER_PORTAL, planner.plan(open.toBuilder().pouchesWearing(ImmutableList.of()).build(), c).getStep());
+			for (Snapshot busy : new Snapshot[]{joined.toBuilder().fragments(40).build(), joined.toBuilder().essence(20).build(), joined.toBuilder().secondsToClose(40).build(),
+				open.toBuilder().portalSecondsRemaining(14).build(), joined.toBuilder().travelTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 40)).build()})
 			{
 				assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(busy, c).getStep());
 			}
