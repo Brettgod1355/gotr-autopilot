@@ -273,6 +273,8 @@ public class Planner
 	private static final int REPAIR_AFTER_START_SECONDS = 30;
 	/** Joined later in the opening, a nearly worn pouch is still repaired on the way past. */
 	private static final int REPAIR_JOINED_LATE_SECONDS = 100;
+	/** With less than this to go, a repair can wait until after the game. */
+	private static final int REPAIR_BEFORE_CLOSE_SECONDS = 90;
 	/** Seconds before the game starts under which runes are no longer locked just for later. */
 	private static final int LOCK_RUNES_SECONDS = 40;
 	// Solo: the steps that follow from the one before in at least 95 of 100 simulated games.
@@ -399,6 +401,21 @@ public class Planner
 		return Instruction.builder().step(Step.PRE_REPAIR_POUCHES).headline("Repair your pouches")
 			.detail(contact ? "Cast Astral Contact and choose the Dark Mage" : "Right-click Apprentice Cordelia and choose Repair")
 			.target(contact ? Target.NONE : Target.APPRENTICE_CORDELIA).items(degradedPouches(s)).spell(contact ? Spell.ASTRAL_CONTACT : null).build();
+	}
+
+	private static boolean besideCordelia(Snapshot s)
+	{
+		return walkSeconds(s, Target.APPRENTICE_CORDELIA, 99) <= (s.getLastStep() == Step.PRE_REPAIR_POUCHES ? 8 : 5);
+	}
+
+	/** In a game under way, joined just now or between two loads: with nothing in hand the repair costs only its few seconds. */
+	private static boolean repairsEmptyHanded(Snapshot s)
+	{
+		int eta = s.getSecondsToNextPortal();
+		return (pearlForWornPouch(s) || (s.anyPouchDegraded() && s.isAbyssalPearl())) && besideCordelia(s) && !s.isPortalOpen()
+			&& s.getFragments() == 0 && s.essenceTotal() == 0 && !s.hasStones() && s.getChargedCell() == null
+			&& (eta < 0 || eta >= PEARL_REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES)
+			&& (s.getSecondsToClose() < 0 || s.getSecondsToClose() >= REPAIR_BEFORE_CLOSE_SECONDS);
 	}
 
 	// Apprentice Cordelia also repairs a pouch that is only nearly worn, which else holds less from the middle of the game on.
@@ -781,7 +798,11 @@ public class Planner
 		}
 		if (c.getStrategy() != Strategy.SOLO && pearlForWornPouch(s) && !pastOpening(s) && s.getSecondsSinceStart() >= 0
 			&& (s.getSecondsSinceStart() < REPAIR_AFTER_START_SECONDS || (s.getSecondsSinceStart() < REPAIR_JOINED_LATE_SECONDS
-			&& walkSeconds(s, Target.APPRENTICE_CORDELIA, 99) <= (s.getLastStep() == Step.PRE_REPAIR_POUCHES ? 8 : 5))))
+			&& besideCordelia(s))))
+		{
+			return repairPouches(s);
+		}
+		if (c.getStrategy() != Strategy.SOLO && repairsEmptyHanded(s))
 		{
 			return repairPouches(s);
 		}

@@ -842,8 +842,17 @@ public class MassPlanTest
 			}
 			// Not from the large remains, nor with the altars about to open or the game under way.
 			assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().secondsSinceStart(70).travelTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 60)).build(), c).getStep());
-			assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().secondsSinceStart(105).build(), c).getStep());
-			assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().secondsSinceStart(200).anyPortalThisGame(true).build(), c).getStep());
+			assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().secondsSinceStart(105).fragments(60).build(), c).getStep());
+			// Recorded, in at 22% with nothing in hand and 115 s to the next portal: "Collect uncharged cells" again.
+			Snapshot joined = begun.toBuilder().secondsSinceStart(-1).anyPortalThisGame(true).secondsToNextPortal(115).secondsToClose(600).maxPower(1000).power(220)
+				.activeElemental(Altar.AIR).activeCatalytic(Altar.MIND).altarSecondsRemaining(14).build();
+			assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(joined, c).getStep());
+			assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(joined.toBuilder().pouchesWearing(ImmutableList.of()).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 14, true))).build(), c).getStep());
+			for (Snapshot busy : new Snapshot[]{joined.toBuilder().fragments(40).build(), joined.toBuilder().essence(20).build(), joined.toBuilder().secondsToClose(40).build(), joined.toBuilder().secondsToNextPortal(8).build(),
+				joined.toBuilder().secondsToNextPortal(-1).portalOpen(true).portalSecondsRemaining(20).build(), joined.toBuilder().travelTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 40)).build()})
+			{
+				assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(busy, c).getStep());
+			}
 		}
 	}
 }
