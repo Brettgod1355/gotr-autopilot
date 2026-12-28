@@ -248,6 +248,7 @@ public class Planner
 	static final int HAND_IN_TICKS = 8;
 	/** From the huge remains out to an altar and the stones handed in: 23 s in a recorded game. */
 	private static final int LAST_LOAD_SECONDS = 24;
+	private static final int LAST_LOAD_NOTICE_SECONDS = 2;
 	/** About how long a portal leaves for mining in the huge remains, after the walk in and the pouches. */
 	private static final int PORTAL_MINING_TICKS = 32;
 	/** A load up to this the portal fills by itself in the time it is open: 40 took 16 to 18 s in recorded games. */
@@ -1896,7 +1897,13 @@ public class Planner
 	private static boolean lastLoadFits(Snapshot s, PlannerSettings c)
 	{
 		if (s.getLocation() != Location.TEMPLE || s.hasStones() || s.energyCapped() || s.getSecondsToClose() < 0
-			|| s.essenceTotal() < MIN_TRIP_ESSENCE || s.capacity() >= c.getPortalMinCapacity())
+			|| s.essenceTotal() < MIN_TRIP_ESSENCE)
+		{
+			return false;
+		}
+		// Sent out with part of one, that is the last load.
+		boolean sentOut = s.getLastStep() == Step.LEAVE_HUGE_REMAINS || s.getLastStep() == Step.GO_TO_ALTAR;
+		if (s.capacity() >= c.getPortalMinCapacity() && !sentOut)
 		{
 			return false;
 		}
@@ -2939,9 +2946,8 @@ public class Planner
 
 	/**
 	 * Inside the huge remains. During a round the load is mined and taken out; between rounds
-	 * (the grace portal), or once this round's energy is maxed, it is mined for the next round
-	 * and the wait is spent inside. The one slot kept free is for the fragments mined while
-	 * the first altars are still closed.
+	 * (the grace portal), or with no time left for a load, the wait is spent inside, to mine from the
+	 * moment the next round starts. Nothing is mined for it before: the start takes all essence away.
 	 */
 	private Instruction inHugeRemains(Snapshot s, PlannerSettings c, boolean betweenRounds)
 	{
@@ -2953,17 +2959,34 @@ public class Planner
 		// Inside, what counts is whether a load can still be taken out, crafted and handed in, not when the portal closes.
 		int toClose = s.getSecondsToClose() < 0 ? -1 : s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
 		boolean load = c.getStrategy() != Strategy.SOLO && !c.isLeaveAfterGame() && s.essenceTotal() >= MIN_TRIP_ESSENCE && !s.energyCapped() && toClose >= 0;
+		// Back in with a load: no altar was near enough for it.
+		boolean backIn = s.getLastStep() == Step.ENTER_PORTAL || s.getLastStep() == Step.WAIT_FOR_PORTAL;
 		boolean stay = betweenRounds
-			|| (load ? toClose < LAST_LOAD_SECONDS - (s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? 5 : 0) : graceTime(s, c));
+			|| (load ? toClose < LAST_LOAD_SECONDS + (s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? -5 : backIn ? 12 : 0)
+			: graceTime(s, c) || (c.getStrategy() != Strategy.SOLO && !c.isLeaveAfterGame() && tooLateForLoad(s, toClose)));
 		Instruction done = stay
 			? Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait inside for the next game")
-				.detail("").urgency(Urgency.INFO).build()
+				.detail("Essence you have now is gone when it starts").urgency(Urgency.INFO).build()
 			: Instruction.builder().step(Step.LEAVE_HUGE_REMAINS).headline("Leave through the portal")
 				.detail("").target(Target.PORTAL).build();
 		boolean noAltarYet = s.getActiveElemental() == null && s.getActiveCatalytic() == null;
+		if (stay && (betweenRounds || s.energyCapped() || tooLateForLoad(s, toClose)))
+		{
+			// From the moment the rift has closed until the next game the remains cannot be mined.
+			return betweenRounds && (s.getMaxPower() <= 0 || s.getPower() < s.getMaxPower())
+				? Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait here, then mine as the game starts")
+					.detail(s.getSecondsToStart() >= 0 ? "Starts in " + s.getSecondsToStart() + "s" : "The remains cannot be mined before")
+					.target(Target.HUGE_REMAINS).urgency(Urgency.INFO).build()
+				: done;
+		}
 		if ((stay || noAltarYet) && s.getFreeSlots() <= 1 && s.pouchSpace() == 0 && s.getFragments() == 0)
 		{
 			return done;
+		}
+		if (!stay && load && toClose < LAST_LOAD_SECONDS + LAST_LOAD_NOTICE_SECONDS + (s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? 10 : 0))
+		{
+			// More essence would be too late, and what there is now is worth nothing in the next game.
+			return done.toBuilder().headline("Leave now, there is time for one more altar").urgency(Urgency.HIGH).build();
 		}
 		if (!stay && soloReplacesFallen(s, c))
 		{
@@ -2983,17 +3006,17 @@ public class Planner
 				return Instruction.builder().step(Step.FILL_POUCHES).headline("Fill your pouches")
 					.detail("").items(pouchesWithSpace(s)).build();
 			}
-			if (betweenRounds && (s.getMaxPower() <= 0 || s.getPower() < s.getMaxPower()))
-			{
-				// From the moment the rift has closed until the next game the remains cannot be mined.
-				return Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait here, then mine as the game starts")
-					.detail(s.getSecondsToStart() >= 0 ? "Starts in " + s.getSecondsToStart() + "s" : "The remains cannot be mined before")
-					.target(Target.HUGE_REMAINS).urgency(Urgency.INFO).build();
-			}
 			return Instruction.builder().step(Step.MINE_HUGE_REMAINS).headline("Mine the huge remains")
 				.detail("").target(Target.HUGE_REMAINS).build();
 		}
 		return done;
+	}
+
+	// Not even the smallest load can still be mined, taken to an altar and handed in.
+	private static boolean tooLateForLoad(Snapshot s, int toClose)
+	{
+		double mining = Math.max(0, MIN_TRIP_ESSENCE - s.essenceTotal()) / s.getHugePerTick() * 0.6;
+		return toClose >= 0 && toClose < LAST_LOAD_SECONDS + mining + (s.getLastStep() == Step.WAIT_FOR_PORTAL ? 15 : 0);
 	}
 
 	// Solo: an overcharged altar opened that the player can still make from the huge remains.

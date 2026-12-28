@@ -860,4 +860,33 @@ public class MassPlanTest
 			}
 		}
 	}
+
+	@Test
+	public void nothingIsMinedForTheNextGame()
+	{
+		// Recorded, 7:33 to the next game: "Mine the huge remains", then "Fill your pouches" with 22 essence, all of it gone as the game started.
+		Snapshot s = game().location(Location.HUGE_REMAINS).runecraftLevel(69).power(980).secondsToClose(1).secondsToNextPortal(-1).portalOpen(true).portalSecondsRemaining(10)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).freeSlots(22).lastStep(Step.ENTER_PORTAL).build();
+		for (int essence = 0; essence <= 22; essence += 11)
+		{
+			Snapshot now = s.toBuilder().essence(essence).freeSlots(22 - essence).build();
+			Instruction wait = planner.plan(now, MASS);
+			assertEquals("Wait inside for the next game", wait.getHeadline());
+			assertEquals("Essence you have now is gone when it starts", wait.getDetail());
+			Snapshot full = now.toBuilder().phase(GamePhase.CLOSING).power(1000).secondsToClose(-1).secondsToRiftClose(10).build();
+			assertEquals("Wait inside for the next game", planner.plan(full, MASS).getHeadline());
+			Snapshot between = now.toBuilder().phase(GamePhase.COUNTDOWN).power(0).secondsToClose(-1).portalOpen(false).portalSecondsRemaining(-1).secondsToStart(12).build();
+			assertEquals("Wait here, then mine as the game starts", planner.plan(between, MASS).getHeadline());
+			assertEquals(Target.HUGE_REMAINS, planner.plan(between, MASS).getTarget());
+		}
+		// The last moment for a load: out with what there is.
+		Snapshot last = s.toBuilder().secondsToClose(6).essence(13).freeSlots(9).lastStep(Step.MINE_HUGE_REMAINS).build();
+		assertEquals(Step.LEAVE_HUGE_REMAINS, planner.plan(last, MASS).getStep());
+		assertEquals(Step.LEAVE_HUGE_REMAINS, planner.plan(last.toBuilder().secondsToClose(3).lastStep(Step.LEAVE_HUGE_REMAINS).build(), MASS).getStep());
+		// With time for a load it is mined as before, and from the start of the game on.
+		assertEquals(Step.MINE_HUGE_REMAINS, planner.plan(s.toBuilder().power(900).secondsToClose(35).build(), MASS).getStep());
+		Snapshot begun = s.toBuilder().phase(GamePhase.ACTIVE).power(0).secondsToClose(-1).anyPortalThisGame(false).altarVisitedThisGame(false).portalOpen(false).portalSecondsRemaining(-1).secondsSinceStart(1)
+			.activeElemental(null).activeCatalytic(null).altarSecondsRemaining(119).secondsToNextPortal(159).build();
+		assertEquals(Step.MINE_HUGE_REMAINS, planner.plan(begun, MASS).getStep());
+	}
 }

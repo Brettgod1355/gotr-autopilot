@@ -635,8 +635,8 @@ public class SoloPlanTest
 		Snapshot s = game().phase(GamePhase.CLOSING).location(Location.HUGE_REMAINS).power(0).freeSlots(20).build();
 		assertEquals(Step.WAIT_FOR_PORTAL, planner.plan(s, MASS).getStep());
 		assertEquals("Starts in 20s", planner.plan(s.toBuilder().phase(GamePhase.COUNTDOWN).secondsToStart(20).build(), MASS).getDetail());
-		// Until the rift has closed they can be.
-		assertEquals(Step.MINE_HUGE_REMAINS, planner.plan(s.toBuilder().power(100).build(), MASS).getStep());
+		// Until the rift has closed they can be, but the start of the game takes the essence away.
+		assertEquals("Wait inside for the next game", planner.plan(s.toBuilder().power(100).build(), MASS).getHeadline());
 	}
 
 	@Test
