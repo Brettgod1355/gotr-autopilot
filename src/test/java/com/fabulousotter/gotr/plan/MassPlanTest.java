@@ -785,4 +785,39 @@ public class MassPlanTest
 		assertEquals(Altar.EARTH, next.getAltar());
 		assertNotEquals(Step.GO_TO_ALTAR, planner.plan(s.toBuilder().secondsToRiftClose(12).build(), MASS).getStep());
 	}
+
+	@Test
+	public void theTripBeforeThePortalKeepsToItsAltar()
+	{
+		// Recorded, 4:41 to 4:55: "Craft 20 essence, then go to body", "then go to fire", "then take the portal", "then go to body", and with the
+		// portal just open "Enter the portal" one step from the body guardian.
+		for (int lost = 0; lost <= 3; lost++)
+		{
+			Instruction last = null;
+			int essence = 0;
+			for (int tick = 0; tick < 24; tick++)
+			{
+				int eta = 21 - (int) (tick * 0.6), bench = Math.max(0, 6 - 2 * tick);
+				boolean walking = last != null && last.getStep() == Step.GO_TO_ALTAR;
+				Snapshot s = game().runecraftLevel(69).fragments(118 - essence).essence(essence).freeSlots(24 - essence).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false)))
+					.elementalEnergy(11).catalyticEnergy(171).secondsToClose(180).secondsToNextPortal(eta).altarSecondsRemaining(18 - (int) (tick * 0.6))
+					.activeElemental(Altar.FIRE).activeCatalytic(Altar.BODY).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 18, Altar.BODY, 14))
+					.travelTicks(ImmutableMap.of(Target.WORKBENCH, bench, Target.GUARDIAN_REMAINS_ENTRANCE, 8, Target.GREAT_GUARDIAN, 14))
+					.lastStep(last == null ? Step.MINE_FRAGMENTS : last.getStep()).lastTarget(last == null ? Target.GUARDIAN_REMAINS_ENTRANCE : last.getTarget()).lastAltar(last == null ? null : last.getAltar()).build();
+				Instruction next = planner.plan(s, MASS);
+				assertTrue("tick " + tick + ": " + next.getHeadline(), next.getStep() == Step.GO_TO_ALTAR || (!walking && next.getStep() == Step.CRAFT_ESSENCE));
+				assertTrue("tick " + tick + ": " + next.getHeadline(), last == null || next.getAltar() == last.getAltar());
+				last = next;
+				essence += bench == 0 && tick >= 3 + lost && next.getStep() == Step.CRAFT_ESSENCE ? 1 : 0;
+			}
+			assertEquals(Step.GO_TO_ALTAR, last.getStep());
+			assertTrue("essence " + essence, essence >= 7);
+			Snapshot open = game().runecraftLevel(69).fragments(100).essence(12).freeSlots(12).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false)))
+				.secondsToNextPortal(-1).portalOpen(true).activeElemental(Altar.FIRE).activeCatalytic(Altar.BODY).altarSecondsRemaining(4)
+				.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 18, Altar.BODY, 1)).travelTicks(ImmutableMap.of(Target.GREAT_GUARDIAN, 12, Target.PORTAL, 30))
+				.lastStep(Step.GO_TO_ALTAR).lastTarget(Target.ALTAR_PORTAL).lastAltar(Altar.BODY).build();
+			assertEquals(Altar.BODY, planner.plan(open, MASS).getAltar());
+			assertEquals(Altar.BODY, planner.plan(open.toBuilder().portalSecondsRemaining(25).build(), MASS).getAltar());
+		}
+	}
 }

@@ -28,7 +28,8 @@ public class MassValidationTest
 				return new double[]{g.tick * .6, g.elE + g.catE, g.cTrips, g.cPortals, g.portalVisits == 0 ? 0 : (double) g.portalYield / g.portalVisits};
 			}).reduce(new double[5], (a, b) -> new double[]{a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3], a[4] + b[4]});
 			assertEquals("game length", 524, r[0] / n, 20);
-			assertEquals("energy", 556, r[1] / n, 30);
+			// 556 as recorded, with the advice of then. The trips before a portal since are worth 13 more in simulation.
+			assertEquals("energy", 556 + 13, r[1] / n, 30);
 			assertEquals("altar trips", 6.6, r[2] / n, .7);
 			assertEquals("portals", 3.3, r[3] / n, .8);
 			assertEquals("essence a portal", 39, r[4] / n, 3);
