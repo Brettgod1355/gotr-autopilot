@@ -220,6 +220,8 @@ public class Planner
 	private static final int MIN_PARTS_STINT_SECONDS = 10;
 	// The least mining worth the walk to the parts before a portal opens.
 	private static final int MIN_PORTAL_STINT_SECONDS = 3;
+	/** With a load in hand, altars that change this soon are waited for although a portal is near. */
+	private static final int ALTARS_BEFORE_PORTAL_SECONDS = 5;
 	// Mass, after the opening: with this many fragments, or any this close to a portal, no new run for more is begun.
 	private static final int MIN_LOAD_IN_HAND = 20;
 	// Mass, the opening run: it ends in time to craft this much before the first altars open, whatever the pouches hold. The
@@ -2423,6 +2425,12 @@ public class Planner
 			if (fragments > 0 && room > 0 && !miningByEntrance(s) && (craftSeconds <= portalEta || begun) && ((begun && essence > 0) || !portalFillsAll(s, c)))
 			{
 				return beforeThePortal(craftEssence(s, c), portalEta);
+			}
+			// With a load in hand and new altars before the portal, the player stays near them: the bench, then the centre.
+			int rot = s.getAltarSecondsRemaining();
+			if (essence >= MIN_TRIP_ESSENCE && choice == null && !skipAltar && rot >= 0 && rot <= ALTARS_BEFORE_PORTAL_SECONDS && rot < portalEta)
+			{
+				return fragments > 0 && room > 0 && walkSeconds(s, Target.WORKBENCH, 10) < rot ? craftEssence(s, c) : waitInCentre(s);
 			}
 			return portalPrep(s, c, portalEta);
 		}

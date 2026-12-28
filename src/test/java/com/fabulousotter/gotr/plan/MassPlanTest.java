@@ -774,6 +774,24 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void aLoadInHandWaitsForNewAltarsBeforeThePortal()
+	{
+		// Recorded, 4:35: both altars too far for the seconds they had left. "Mine the guardian parts by the entrance" with 24 essence in
+		// hand, and 5 s later "Enter the air portal guardian".
+		Snapshot s = game().fragments(109).essence(8).freeSlots(16).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).runecraftLevel(69)
+			.secondsToNextPortal(18).activeElemental(Altar.FIRE).activeCatalytic(Altar.COSMIC).altarSecondsRemaining(4).lastStep(Step.GO_TO_ALTAR).lastAltar(Altar.FIRE)
+			.travelTicks(ImmutableMap.of(Target.WORKBENCH, 3, Target.GUARDIAN_REMAINS_ENTRANCE, 8)).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 26, Altar.COSMIC, 24)).build();
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s, MASS).getStep());
+		// Nothing to craft, or the bench too far for it: near the guardians.
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s.toBuilder().fragments(0).build(), MASS).getStep());
+		assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s.toBuilder().travelTicks(ImmutableMap.of(Target.WORKBENCH, 12, Target.GUARDIAN_REMAINS_ENTRANCE, 14)).build(), MASS).getStep());
+		// The portal is there first, or too little for a trip: as before.
+		assertNotEquals(Step.WAIT_FOR_ALTAR, planner.plan(s.toBuilder().secondsToNextPortal(3).build(), MASS).getStep());
+		assertEquals(Target.GUARDIAN_REMAINS_ENTRANCE, planner.plan(s.toBuilder().fragments(0).essence(5).freeSlots(19)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).build(), MASS).getTarget());
+	}
+
+	@Test
 	public void theOtherAltarIsTakenWhenTheOneMeantIsTooFarBeforeTheClose()
 	{
 		// Recorded, 8:02: fully charged on the way to chaos, too far to be back from. "Collect uncharged cells" with 23 essence, two steps from
