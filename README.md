@@ -53,4 +53,4 @@ To ask a question, make a suggestion or talk about a game, join the [Discord](ht
 
 ## Credits
 
-GOTR Autopilot was created by [FabulousOtter](https://github.com/FabulousOtter/gotr-autopilot). Some of the changes in 1.1 are by [JaredEzz](https://github.com/JaredEzz).
+GOTR Autopilot was created by [FabulousOtter](https://github.com/FabulousOtter/gotr-autopilot). This plugin is now maintained by [BrettG](https://github.com/Brettgod1355).
