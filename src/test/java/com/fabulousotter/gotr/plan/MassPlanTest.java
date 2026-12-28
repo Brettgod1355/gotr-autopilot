@@ -820,4 +820,30 @@ public class MassPlanTest
 			assertEquals(Altar.BODY, planner.plan(open.toBuilder().portalSecondsRemaining(25).build(), MASS).getAltar());
 		}
 	}
+
+	@Test
+	public void aNearlyWornPouchIsRepairedWithThePearlInHand()
+	{
+		// Recorded: in with 16 pearls and three fills left in the pouch, and "Collect uncharged cells".
+		Snapshot s = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.COUNTDOWN).secondsToStart(20).freeSlots(24).chisel(true).pickaxe(true).runecraftLevel(69)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).pouchesWearing(ImmutableList.of("colossal")).abyssalPearl(true).abyssalPearls(16)
+			.travelTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 10, Target.UNCHARGED_CELL_TABLE, 6)).build();
+		Snapshot begun = s.toBuilder().phase(GamePhase.ACTIVE).secondsToStart(-1).secondsSinceStart(1).build();
+		for (Strategy strategy : new Strategy[]{Strategy.MASS, Strategy.GENERAL})
+		{
+			PlannerSettings c = PlannerSettings.builder().strategy(strategy).build();
+			for (Snapshot now : new Snapshot[]{s, s.toBuilder().secondsToStart(3).build(), s.toBuilder().phase(GamePhase.WAITING).secondsToStart(-1).build(), begun, begun.toBuilder().secondsSinceStart(70).build()})
+			{
+				Instruction repair = planner.plan(now, c);
+				assertEquals(Step.PRE_REPAIR_POUCHES, repair.getStep());
+				assertEquals(Target.APPRENTICE_CORDELIA, repair.getTarget());
+				assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(now.toBuilder().pouchesWearing(ImmutableList.of()).build(), c).getStep());
+				assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(now.toBuilder().abyssalPearl(false).abyssalPearls(0).build(), c).getStep());
+			}
+			// Not from the large remains, nor with the altars about to open or the game under way.
+			assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().secondsSinceStart(70).travelTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 60)).build(), c).getStep());
+			assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().secondsSinceStart(105).build(), c).getStep());
+			assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().secondsSinceStart(200).anyPortalThisGame(true).build(), c).getStep());
+		}
+	}
 }
