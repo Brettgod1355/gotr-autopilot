@@ -22,7 +22,6 @@ import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.events.MenuEntryAdded;
-import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
@@ -250,34 +249,29 @@ public class MenuGuardTest
 		verify(add("Chop down", -1, 1282), never()).setDeprioritized(true);
 	}
 
-	private boolean dropped(String option, int id)
-	{
-		MenuOptionClicked click = mock(MenuOptionClicked.class);
-		when(click.getMenuOption()).thenReturn(option);
-		when(click.getId()).thenReturn(id);
-		guard.onMenuOptionClicked(click);
-		return mockingDetails(click).getInvocations().stream().anyMatch(i -> i.getMethod().getName().equals("consume"));
-	}
-
 	@Test
-	public void theEssencePileIsIgnoredOnlyWithoutAChargedCell()
+	public void theEssencePileIsClickedThroughOnlyWithoutAChargedCell()
 	{
-		// Recorded: the workbench clicked three times on the run, then the pile that had slid under the mouse.
+		// Recorded, 1:58: the pile not drawn, and Assemble the left click all the same.
+		int east = ObjectID.GOTR_GUARDIAN_SPAWN_EAST;
 		when(config.ignoreEssencePile()).thenReturn(true);
-		assertFalse("the inventory is not known yet", dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
+		assertFalse("the inventory is not known yet", taken(east, MenuAction.GAME_OBJECT_FIRST_OPTION));
 		carry(ItemID.CHISEL, ItemID.GOTR_CELL_UNCHARGED);
-		assertTrue(dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
-		assertTrue(dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_WEST));
-		assertFalse(dropped("Work-at", ObjectID.GOTR_WORKBENCH));
-		assertFalse(dropped("Examine", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
+		for (MenuAction type : new MenuAction[]{MenuAction.GAME_OBJECT_FIRST_OPTION, MenuAction.EXAMINE_OBJECT, MenuAction.WIDGET_TARGET_ON_GAME_OBJECT})
+		{
+			assertTrue(taken(east, type));
+			assertTrue(taken(ObjectID.GOTR_GUARDIAN_SPAWN_WEST, type));
+			assertFalse(taken(ObjectID.GOTR_WORKBENCH, type));
+		}
+		assertFalse("the same number on a widget", taken(east, MenuAction.CC_OP));
 		for (CellTier tier : CellTier.values())
 		{
 			carry(ItemID.CHISEL, tier.getCellItemId());
-			assertFalse(tier.name(), dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
+			assertFalse(tier.name(), taken(east, MenuAction.GAME_OBJECT_FIRST_OPTION));
 		}
 		carry(ItemID.CHISEL);
 		when(config.ignoreEssencePile()).thenReturn(false);
-		assertFalse(dropped("Assemble", ObjectID.GOTR_GUARDIAN_SPAWN_EAST));
+		assertFalse(taken(east, MenuAction.GAME_OBJECT_FIRST_OPTION));
 	}
 
 	@Test

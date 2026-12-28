@@ -16,7 +16,7 @@ There are three strategies: Mass (the default), General / team and Solo.
   and, all off by default, left-click Craft-rune when combination runes are meant, the portal guardians that are closed and
   the cell table the player is not sent to. None is added or reordered to save a click.
 - What is of no use at the moment and in the way is not drawn: the Great Guardian while a cell is to be placed beside it, the
-  essence piles while no charged cell is carried (`PileHider`; a click on one is dropped as well), closed portal guardians
+  essence piles while no charged cell is carried (`PileHider`; `MenuGuard` removes their options too), closed portal guardians
   (`AltarHider`, off by default). The dead trees in the fire altar are taken out of the scene (`TreeHider`).
 
 ## Where bugs have been

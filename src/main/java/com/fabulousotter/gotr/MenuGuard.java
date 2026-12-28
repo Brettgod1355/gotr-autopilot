@@ -43,7 +43,6 @@ import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
 import net.runelite.api.events.MenuEntryAdded;
-import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.NpcID;
@@ -58,7 +57,6 @@ class MenuGuard
 {
 	private static final String POWER_UP = "Power-up";
 	private static final String CRAFT_RUNE = "Craft-rune";
-	private static final String ASSEMBLE = "Assemble";
 	private static final String CHOP_DOWN = "Chop down";
 	private static final Set<Integer> STONES = ImmutableSet.of(
 		ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL,
@@ -98,7 +96,8 @@ class MenuGuard
 	{
 		MenuEntry entry = event.getMenuEntry();
 		// All of them: without Enter, Toggle-talisman takes the left click.
-		if (OBJECT_OPTIONS.contains(entry.getType()) && (altarHider.hides(entry.getIdentifier()) || otherCellTable(entry.getIdentifier())))
+		if (OBJECT_OPTIONS.contains(entry.getType()) && (altarHider.hides(entry.getIdentifier())
+			|| uselessPile(entry.getIdentifier()) || otherCellTable(entry.getIdentifier())))
 		{
 			client.getMenu().removeMenuEntry(entry);
 			return;
@@ -124,22 +123,12 @@ class MenuGuard
 	}
 
 	/**
-	 * Running to the workbench with the camera still turning, the essence pile slides under the mouse, and one click
-	 * more sends the player there. It does nothing without a charged cell, so that click is dropped and the run goes on.
-	 * The piles are not drawn then either (PileHider), but for a tick or with a renderer that draws them all the same.
+	 * The pile stands before the workbench and does nothing without a charged cell. PileHider leaves it undrawn, but the
+	 * game still finds it under the mouse; without its options a click goes through it.
 	 */
-	@Subscribe
-	public void onMenuOptionClicked(MenuOptionClicked event)
+	private boolean uselessPile(int objectId)
 	{
-		if (uselessPile(event.getMenuOption(), event.getId()))
-		{
-			event.consume();
-		}
-	}
-
-	private boolean uselessPile(String option, int objectId)
-	{
-		return ASSEMBLE.equals(option) && PileHider.PILES.contains(objectId) && config.ignoreEssencePile()
+		return PileHider.PILES.contains(objectId) && config.ignoreEssencePile()
 			&& client.getItemContainer(InventoryID.INV) != null && !carrying(CHARGED_CELLS);
 	}
 
