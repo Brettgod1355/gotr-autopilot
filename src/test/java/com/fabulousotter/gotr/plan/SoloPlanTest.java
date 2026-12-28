@@ -388,6 +388,20 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void theCellGoesOnTheBarrierOnTheWayToTheFireAltar()
+	{
+		// Recorded, 10:05: "Enter the fire portal guardian - keep your cell for the next guardian". The player placed it all the
+		// same, 8 tiles away, and came back from fire with an overcharged one for the guardian that fell.
+		Snapshot s = recorded(61).fragments(130).essence(39).freeSlots(0).unchargedCells(8).runecraftLevel(74).lastStep(Step.LEAVE_HUGE_REMAINS)
+			.chargedCell(CellTier.STRONG).guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.OVERCHARGED)).guardianHealth(30)
+			.barriers(centre(CellTier.OVERCHARGED, 40)).barrierTicks(ImmutableMap.of(CENTRE, 8)).secondsSinceStart(605).secondsToNextPortal(107)
+			.activeElemental(Altar.FIRE).activeCatalytic(Altar.BODY).altarSecondsRemaining(10).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 6, Altar.BODY, 12)).build();
+		Instruction place = planner.plan(s, SOLO);
+		assertEquals(Step.CELL_BARRIER_RECHARGE, place.getStep());
+		assertEquals("Recharge the barrier, then run to the fire altar", place.getHeadline());
+	}
+
+	@Test
 	public void theCellIsKeptForAGuardianAboutToFall()
 	{
 		// Recorded, 6:48: "Strengthen the strong barrier - A guardian was last seen at 0%", and a second later "Make an overcharged guardian".

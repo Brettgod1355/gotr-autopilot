@@ -787,12 +787,13 @@ public class GotrAutopilotPlugin extends Plugin
 		return out;
 	}
 
-	// From the player, or from the object given, while there is a cell to take to one of them.
-	private Map<WorldPoint, Integer> barrierTicks(Snapshot s, @Nullable GameObject from)
+	// From the player, or from the object given, while there is a cell to take to one of them. Solo has one barrier to go
+	// to, so the way back from it is not asked for, but it does ask how long the walk there takes.
+	Map<WorldPoint, Integer> barrierTicks(Snapshot s, @Nullable GameObject from)
 	{
 		Map<WorldPoint, Integer> out = new HashMap<>();
 		Player player = client.getLocalPlayer();
-		if (s.getChargedCell() == null || config.strategy() == Strategy.SOLO || player == null)
+		if (s.getChargedCell() == null || (from != null && config.strategy() == Strategy.SOLO) || player == null)
 		{
 			return out;
 		}
