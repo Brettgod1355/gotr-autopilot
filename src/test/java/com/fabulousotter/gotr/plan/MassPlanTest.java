@@ -774,6 +774,34 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void whatIsInHandGoesToAnAltarBeforeTheLastPortal()
+	{
+		// Recorded, 7:01 to 8:02: "Craft 10 essence, then go to fire", 4 s later "Deposit your runes, then enter the portal", and inside "Wait inside
+		// for the next game", with 57 fragments left over.
+		Snapshot s = game().fragments(38).essence(0).freeSlots(23).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).runecraftLevel(69)
+			.secondsToNextPortal(20).secondsToClose(46).power(880).depositableRunes(1).activeElemental(Altar.FIRE).activeCatalytic(Altar.LAW).altarSecondsRemaining(16)
+			.elementalEnergy(285).catalyticEnergy(255).lastStep(Step.CELL_BARRIER_RECHARGE)
+			.travelTicks(ImmutableMap.of(Target.WORKBENCH, 9, Target.GUARDIAN_REMAINS_ENTRANCE, 12, Target.DEPOSIT_POOL, 9)).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 5, Altar.LAW, 6)).build();
+		Instruction next = planner.plan(s, MASS);
+		assertEquals(Step.CRAFT_ESSENCE, next.getStep());
+		// And goes on as the seconds run down, essence by essence.
+		for (int second = 1; second <= 14; second++)
+		{
+			int made = Math.max(0, second - 4) * 2;
+			next = planner.plan(s.toBuilder().secondsToNextPortal(20 - second).secondsToClose(46 - second).altarSecondsRemaining((36 - second) % 20).fragments(38 - made).essence(made).freeSlots(23 - made)
+				.travelTicks(ImmutableMap.of(Target.WORKBENCH, Math.max(1, 9 - 3 * second), Target.GUARDIAN_REMAINS_ENTRANCE, 5, Target.DEPOSIT_POOL, 4)).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 23, Altar.LAW, 17))
+				.lastStep(next.getStep()).lastTarget(next.getTarget()).lastAltar(next.getAltar()).build(), MASS);
+			assertEquals("second " + second + ": " + next.getHeadline(), Step.CRAFT_ESSENCE, next.getStep());
+		}
+		// Simulated: the portal opens meanwhile, and "Enter the portal and wait inside" with 26 essence that are lost in there.
+		assertEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().portalOpen(true).portalSecondsRemaining(25).secondsToNextPortal(-1).secondsToClose(26).fragments(12).freeSlots(3)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).essence(20).travelTicks(ImmutableMap.of(Target.WORKBENCH, 1, Target.PORTAL, 14))
+			.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 23, Altar.LAW, 17)).lastStep(Step.CRAFT_ESSENCE).build(), MASS).getStep());
+		// Too late for ten and the way there and back: the portal, for the start of the next game.
+		assertNotEquals(Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().secondsToNextPortal(6).secondsToClose(8).build(), MASS).getStep());
+	}
+
+	@Test
 	public void aLoadInHandWaitsForNewAltarsBeforeThePortal()
 	{
 		// Recorded, 4:35: both altars too far for the seconds they had left. "Mine the guardian parts by the entrance" with 24 essence in

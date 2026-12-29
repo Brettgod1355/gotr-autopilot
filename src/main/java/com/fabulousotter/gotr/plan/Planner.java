@@ -1929,9 +1929,10 @@ public class Planner
 		{
 			return false;
 		}
-		// Sent out with part of one, that is the last load.
-		boolean sentOut = s.getLastStep() == Step.LEAVE_HUGE_REMAINS || s.getLastStep() == Step.GO_TO_ALTAR;
-		if (s.capacity() >= c.getPortalMinCapacity() && !sentOut)
+		// Sent out with part of one, or in the middle of crafting it as the portal opens, that is the last load.
+		boolean begun = s.getLastStep() == Step.LEAVE_HUGE_REMAINS || s.getLastStep() == Step.GO_TO_ALTAR
+			|| s.getLastStep() == Step.CRAFT_ESSENCE || s.getLastStep() == Step.FILL_POUCHES;
+		if (s.capacity() >= c.getPortalMinCapacity() && !begun)
 		{
 			return false;
 		}
@@ -2279,7 +2280,8 @@ public class Planner
 		{
 			return waitInCentre(s);
 		}
-		Instruction quick = tripBeforePortal(s, c, s.getSecondsToNextPortal(), close);
+		boolean lastPortal = noTripAfterPortal(s, close);
+		Instruction quick = lastPortal ? null : tripBeforePortal(s, c, s.getSecondsToNextPortal(), close);
 		if (quick != null)
 		{
 			return quick;
@@ -2307,7 +2309,7 @@ public class Planner
 				boolean going = s.getLastStep() == Step.GO_TO_ALTAR;
 				int slack = going ? 5 : 0;
 				int closeSlack = going || preppingForClose(s) || s.getLastStep() == Step.WAIT_FOR_PORTAL ? 5 : 0;
-				boolean missesPortal = s.getSecondsToNextPortal() >= 0 && s.getSecondsToNextPortal() < craftSeconds + trip + slack
+				boolean missesPortal = !lastPortal && s.getSecondsToNextPortal() >= 0 && s.getSecondsToNextPortal() < craftSeconds + trip + slack
 					&& room + craftable >= c.getPortalMinCapacity();
 				boolean missesClose = close >= 0 && close < craftSeconds + trip + 5 + closeSlack;
 				// An in-progress top-up is interrupted only by the portal or close.
@@ -2401,6 +2403,16 @@ public class Planner
 		{
 			// The last portal of the round: resupply for the next round before it opens. The
 			// close estimate drifts, so the judgement sticks once made either way.
+			if (lastPortal && fragments > 0 && room > 0)
+			{
+				// Nothing mined in there would be handed in, so what is in hand goes to an altar first.
+				int count = craftableBeforeClose(s, close);
+				// The preparation for the next game, once begun, is left only for a load worth it.
+				if (count > 0 && essence + count >= (preppingForClose(s) ? MIN_LOAD_IN_HAND : MIN_TRIP_ESSENCE))
+				{
+					return craftSome(s, c, count, "then go to an altar", "Rift closes in ~" + close + "s");
+				}
+			}
 			int trip = (int) Math.round(AltarChooser.tripSeconds(s, Altar.AIR));
 			int lastSlack = preppingForClose(s) ? 5 : s.getLastStep() == Step.WAIT_FOR_PORTAL || s.getLastStep() == Step.MINE_FRAGMENTS ? -5 : 0;
 			if (close >= 0 && close < portalEta + PORTAL_VISIT_SECONDS + trip + lastSlack)
@@ -2658,6 +2670,22 @@ public class Planner
 		return load + (int) Math.floor((available - load * perFragment) / (perFragment + (double) trip / load));
 	}
 
+	/** The next portal opens too late for what is mined in it to be handed in. Both estimates drift, so a load begun goes on. */
+	private static boolean noTripAfterPortal(Snapshot s, int close)
+	{
+		int eta = s.getSecondsToNextPortal();
+		Step last = s.getLastStep();
+		int slack = last == Step.CRAFT_ESSENCE || last == Step.FILL_POUCHES || last == Step.GO_TO_ALTAR ? 6 : 0;
+		return eta >= 0 && close >= 0 && close < eta + PORTAL_VISIT_SECONDS + (int) Math.round(AltarChooser.tripSeconds(s, Altar.AIR)) + slack;
+	}
+
+	// What can still be crafted, taken to an altar and handed in.
+	private static int craftableBeforeClose(Snapshot s, int close)
+	{
+		int time = close - (int) Math.round(AltarChooser.handInSeconds(s, Altar.AIR)) - walkSeconds(s, Target.WORKBENCH, 10) - 3;
+		return Math.min(Math.min(s.getFragments(), s.capacity()), (int) Math.floor(Math.max(0, time) / 0.6 * s.getCraftPerTick()));
+	}
+
 	/**
 	 * Neither the next portal nor the close leaves time for the whole load and its trip. A trip
 	 * with what can still be crafted and taken to an altar before the portal is worth it if
@@ -2669,9 +2697,9 @@ public class Planner
 	private Instruction lastPortalOrTrip(Snapshot s, PlannerSettings c, int essence, int craftable, int trip, int close)
 	{
 		int eta = s.getSecondsToNextPortal();
-		if (close >= 0 && close < eta)
+		if (close >= 0 && (close < eta || (noTripAfterPortal(s, close) && essence + craftableBeforeClose(s, close) >= MIN_TRIP_ESSENCE)))
 		{
-			// The rift closes before that portal comes: the close alone sets the time left.
+			// The rift closes before that portal comes, or too soon after it: the close alone sets the time left.
 			return null;
 		}
 		if (s.getLastStep() == Step.GO_TO_ALTAR && essence >= MIN_TRIP_ESSENCE)
