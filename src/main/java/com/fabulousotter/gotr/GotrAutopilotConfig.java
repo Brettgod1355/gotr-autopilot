@@ -812,8 +812,8 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "highlightWornPouch",
 		name = "Highlight worn pouches",
-		description = "In the lobby, outline a pouch in your inventory that needs<br>"
-			+ "repair, or will soon",
+		description = "Mark a pouch in your inventory that needs repair, or will<br>"
+			+ "soon: in the lobby, and while you are told to repair it",
 		section = displaySection,
 		position = 15
 	)

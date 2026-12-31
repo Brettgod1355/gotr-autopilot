@@ -87,7 +87,7 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		Instruction instruction = plugin.getInstruction();
 		boolean keep = instruction.getKeep().contains(itemId);
 		boolean lock = instruction.getLock().contains(itemId);
-		boolean repair = config.highlightWornPouch() && repairInLobby(plugin.getSnapshot(), itemId);
+		boolean repair = config.highlightWornPouch() && marksRepair(plugin.getSnapshot(), instruction.getStep(), itemId);
 		if (!keep && !lock && !repair && !instruction.getItems().contains(itemId))
 		{
 			return;
@@ -137,10 +137,10 @@ public class ItemHighlightOverlay extends WidgetItemOverlay
 		return itemId == ItemID.GOTR_GUARDIAN_ESSENCE && instruction.getStep() != Step.CRAFT_RUNES;
 	}
 
-	// Outside there is time for it, and the apprentice who sees to it is at hand.
-	static boolean repairInLobby(Snapshot s, int itemId)
+	// In the lobby there is time to see to it, and during the repair it shows which pouch is meant.
+	static boolean marksRepair(Snapshot s, Step step, int itemId)
 	{
-		if (s.getLocation() != Location.LOBBY)
+		if (s.getLocation() != Location.LOBBY && step != Step.PRE_REPAIR_POUCHES)
 		{
 			return false;
 		}
