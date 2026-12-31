@@ -41,6 +41,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import javax.annotation.Nullable;
@@ -292,6 +293,7 @@ public class Planner
 
 	public Instruction plan(Snapshot s, PlannerSettings c)
 	{
+		s = withRepairChoice(s, c);
 		if (!c.isDepositRunes() && (s.getDepositableRunes() > 0 || !s.getRunesToLock().isEmpty()))
 		{
 			// The runes stay where they are and simply take their inventory slots.
@@ -308,7 +310,7 @@ public class Planner
 		}
 		if (s.getLocation() == Location.LOBBY)
 		{
-			return withPouchWarning(s, lobby(s));
+			return withPouchWarning(s, c, lobby(s, c));
 		}
 		switch (s.getPhase())
 		{
@@ -318,8 +320,19 @@ public class Planner
 			case ENDED:
 				return ended(s, c);
 			default:
-				return leaves(s, c) ? leaveGame(s, c) : withPouchWarning(s, preGame(s, c));
+				return leaves(s, c) ? leaveGame(s, c) : withPouchWarning(s, c, preGame(s, c));
 		}
+	}
+
+	// The way of repairing that the player does not want is not there for the plan.
+	private static Snapshot withRepairChoice(Snapshot s, PlannerSettings c)
+	{
+		if (c.getPouchRepair() == PouchRepair.PEARLS && s.isContactRunes())
+		{
+			return s.toBuilder().contactRunes(false).build();
+		}
+		return c.getPouchRepair() == PouchRepair.ASTRAL_CONTACT
+			? s.toBuilder().abyssalPearl(false).abyssalPearls(0).pearlSpent(false).noPearlToFetch(true).build() : s;
 	}
 
 	/**
@@ -380,15 +393,26 @@ public class Planner
 	}
 
 	// A pouch that holds less from the middle of a game on costs more than a repair before it.
-	private static Instruction withPouchWarning(Snapshot s, Instruction next)
+	private static Instruction withPouchWarning(Snapshot s, PlannerSettings c, Instruction next)
 	{
-		if (s.getPouchesWearing().isEmpty() || next.getStep() == Step.PRE_REPAIR_POUCHES)
+		// With the spell alone wanted, nothing else is said of a pouch already worn while it cannot be cast.
+		boolean contactOnly = c.getPouchRepair() == PouchRepair.ASTRAL_CONTACT;
+		List<String> worn = new ArrayList<>();
+		for (PouchState pouch : s.getPouches())
+		{
+			if (contactOnly && pouch.isDegraded())
+			{
+				worn.add(pouch.getType().name().toLowerCase(Locale.ROOT));
+			}
+		}
+		List<String> pouches = worn.isEmpty() ? s.getPouchesWearing() : worn;
+		if (pouches.isEmpty() || next.getStep() == Step.PRE_REPAIR_POUCHES || next.getStep() == Step.PRE_FETCH_PEARL)
 		{
 			return next;
 		}
-		boolean one = s.getPouchesWearing().size() == 1;
-		String warning = "Your " + names(s.getPouchesWearing()) + (one ? " pouch is" : " pouches are") + " nearly worn: repair " + (one ? "it" : "them") + " before the game if you can"
-			+ (s.canCastAstralContact() ? ", with Astral Contact" : s.isAbyssalPearl() ? ", at Apprentice Cordelia" : ". Apprentice Cordelia takes an abyssal pearl for it");
+		boolean one = pouches.size() == 1;
+		String warning = "Your " + names(pouches) + (one ? " pouch is" : " pouches are") + (worn.isEmpty() ? " nearly" : "") + " worn: repair " + (one ? "it" : "them") + " before the game if you can"
+			+ (s.canCastAstralContact() ? ", with Astral Contact" : contactOnly ? ". Astral Contact needs " + String.join(" and ", s.missingForAstralContact()) : s.isAbyssalPearl() ? ", at Apprentice Cordelia" : ". Apprentice Cordelia takes an abyssal pearl for it");
 		return next.toBuilder().detail(next.getDetail().isEmpty() ? warning : next.getDetail() + " - " + warning).build();
 	}
 
@@ -412,6 +436,12 @@ public class Planner
 	private static boolean pouchesWantRepair(Snapshot s)
 	{
 		return s.anyPouchDegraded() || !s.getPouchesWearing().isEmpty();
+	}
+
+	// Out for a pearl before the pouch is worn only for whoever wants pearls: else the trip can wait until it is needed.
+	private static boolean wantsPearl(Snapshot s, PlannerSettings c)
+	{
+		return s.anyPouchDegraded() || (c.getPouchRepair() == PouchRepair.PEARLS && pouchesWantRepair(s));
 	}
 
 	private static boolean besideCordelia(Snapshot s)
@@ -457,13 +487,13 @@ public class Planner
 		return null;
 	}
 
-	private Instruction lobby(Snapshot s)
+	private Instruction lobby(Snapshot s, PlannerSettings c)
 	{
 		if (pouchesWantRepair(s) && s.canCastAstralContact())
 		{
 			return repairPouches(s);
 		}
-		if (s.anyPouchDegraded() && !s.isAbyssalPearl() && !s.isNoPearlToFetch())
+		if (wantsPearl(s, c) && !s.isAbyssalPearl() && !s.isNoPearlToFetch())
 		{
 			return Instruction.builder().step(Step.PRE_FETCH_PEARL).headline("Get an abyssal pearl for your pouches")
 				.detail("Search the Rewards Guardian, or look in your bank - Apprentice Cordelia, inside, takes one for a repair (25 the first time)")
@@ -559,7 +589,7 @@ public class Planner
 				return pearl;
 			}
 		}
-		if (s.anyPouchDegraded() && !s.isNoPearlToFetch() && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
+		if (wantsPearl(s, c) && !s.isNoPearlToFetch() && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
 		{
 			return Instruction.builder().step(Step.PRE_FETCH_PEARL).headline("Go out for an abyssal pearl")
 				.detail("Apprentice Cordelia repairs your pouches for one - It comes from the Rewards Guardian, or your bank")
@@ -682,7 +712,7 @@ public class Planner
 		if (s.isGameLost())
 		{
 			// Neither stones nor a cell are worth anything now.
-			return leaves(s, c) ? leaveGame(s, c) : withPouchWarning(s, preGame(s, c));
+			return leaves(s, c) ? leaveGame(s, c) : withPouchWarning(s, c, preGame(s, c));
 		}
 		// Fully charged, but the rift is still open: a load in an altar is crafted and handed in if there is time.
 		if (s.getLocation() == Location.ALTAR_ROOM && s.getAltarRoom() != null && s.essenceTotal() > 0
@@ -725,7 +755,7 @@ public class Planner
 		{
 			return leaveGame(s, c);
 		}
-		return last != null ? last : withPouchWarning(s, preGame(s, c));
+		return last != null ? last : withPouchWarning(s, c, preGame(s, c));
 	}
 
 	private static boolean backBeforeClose(Snapshot s, AltarChoice choice)

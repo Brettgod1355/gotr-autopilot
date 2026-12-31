@@ -23,7 +23,7 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 - Goes for reward points, keeping your two types even, or for XP per hour, in the Mass and General strategies.
 - Optionally sends you to the deposit pool when runes take up space. Runes in locked slots are left alone, and you are shown how to lock the ones you want to keep.
 - Highlights Magic Imbue for combination runes.
-- Knows how you can repair a worn pouch: Astral Contact and the Dark Mage with the runes for it, Apprentice Cordelia with an abyssal pearl, and with neither it sends you out for a pearl once your points are safe. In Solo it then has you go out once more to reset the countdown, if there is time.
+- Knows how you can repair a worn pouch: Astral Contact and the Dark Mage with the runes for it, Apprentice Cordelia with an abyssal pearl, and with neither it sends you out for a pearl once your points are safe. In Solo it then has you go out once more to reset the countdown, if there is time. Or choose pearls or Astral Contact yourself in the settings.
 - Has you repair a pouch that is nearly worn before the next game, if you have Astral Contact or a pearl for it, and warns you otherwise. It is marked in your inventory in the lobby and during the repair.
 - Guards against mis-clicks: Power-up without guardian stones, the essence piles without a charged cell, the dead trees in the fire altar, and optionally the portal guardians that are closed, the cell table you are not sent to, and Craft-rune when you mean to make combination runes.
 

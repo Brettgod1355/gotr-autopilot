@@ -1108,6 +1108,7 @@ public class GotrAutopilotPlugin extends Plugin
 			.combinationRunes(combo)
 			.baseRune(s.getBaseRune())
 			.altarGoal(config.altarGoal())
+			.pouchRepair(config.pouchRepair())
 			.maxImbalance(config.maxImbalance())
 			.protectRightBarrier(config.protectRightBarrier())
 			.secondWeakCell(config.secondWeakCell())

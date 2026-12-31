@@ -1,6 +1,8 @@
 package com.fabulousotter.gotr.state;
 
 import com.fabulousotter.gotr.GotrAutopilotConfig;
+import com.fabulousotter.gotr.plan.PouchRepair;
+import com.google.common.collect.ImmutableList;
 import net.runelite.api.Client;
 import net.runelite.api.EnumComposition;
 import net.runelite.api.EnumID;
@@ -36,7 +38,8 @@ public class PouchRunesTest
 	private final Client client = mock(Client.class);
 	private final Player player = mock(Player.class);
 	private final ItemManager names = mock(ItemManager.class);
-	private final StateTracker tracker = new StateTracker(client, mock(ClientThread.class), names, mock(ConfigManager.class), mock(GotrAutopilotConfig.class));
+	private final GotrAutopilotConfig config = mock(GotrAutopilotConfig.class);
+	private final StateTracker tracker = new StateTracker(client, mock(ClientThread.class), names, mock(ConfigManager.class), config);
 
 	@Before
 	public void inTheTemple()
@@ -121,6 +124,22 @@ public class PouchRunesTest
 		assertFalse(pearl.isNoPearlToFetch());
 		at(TEMPLE, ItemID.RCU_POUCH_COLOSSAL, 1);
 		assertFalse(at(TEMPLE, broken, 1).isNoPearlToFetch());
+	}
+
+	@Test
+	public void beingOutWithAPouchOnlyNearlyWornCountsWithPearlsAlone()
+	{
+		int pouch = ItemID.RCU_POUCH_COLOSSAL;
+		when(client.getVarbitValue(VarbitID.RCU_POUCH_DEGRADATION_COLOSSAL)).thenReturn(300);
+		assertEquals(ImmutableList.of("colossal"), at(TEMPLE, pouch, 1).getPouchesWearing());
+		for (PouchRepair chosen : PouchRepair.values())
+		{
+			when(config.pouchRepair()).thenReturn(chosen);
+			at(LOBBY, pouch, 1);
+			// Else nobody was sent out for one, and once it is worn the trip is still to be made.
+			assertEquals(chosen.toString(), chosen == PouchRepair.PEARLS, at(TEMPLE, pouch, 1).isNoPearlToFetch());
+			assertFalse(at(TEMPLE, pouch, 1, ItemID.ABYSSAL_PEARL, 1).isNoPearlToFetch());
+		}
 	}
 
 	@Test

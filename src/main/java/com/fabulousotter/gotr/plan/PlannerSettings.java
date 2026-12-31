@@ -63,6 +63,8 @@ public class PlannerSettings
 	int maxImbalance = 200;
 	@Builder.Default
 	AltarGoal altarGoal = AltarGoal.REWARD_POINTS;
+	@Builder.Default
+	PouchRepair pouchRepair = PouchRepair.AUTOMATIC;
 
 	public boolean goesForExperience()
 	{

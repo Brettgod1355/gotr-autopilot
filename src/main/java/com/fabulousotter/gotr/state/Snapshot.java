@@ -320,6 +320,25 @@ public class Snapshot
 		return lunarSpellbook && contactRunes && magicLevel >= ASTRAL_CONTACT_LEVEL;
 	}
 
+	/** What the player lacks for Astral Contact, named for the panel. */
+	public List<String> missingForAstralContact()
+	{
+		if (magicLevel < ASTRAL_CONTACT_LEVEL)
+		{
+			return ImmutableList.of(ASTRAL_CONTACT_LEVEL + " Magic");
+		}
+		ImmutableList.Builder<String> missing = ImmutableList.builder();
+		if (!lunarSpellbook)
+		{
+			missing.add("the Lunar spellbook");
+		}
+		if (!contactRunes)
+		{
+			missing.add("an astral, a cosmic and two air runes");
+		}
+		return missing.build();
+	}
+
 	public boolean energyCapped()
 	{
 		return (elementalEnergy >= 1000 && catalyticEnergy >= 1000) || elementalEnergy + catalyticEnergy >= 1200;

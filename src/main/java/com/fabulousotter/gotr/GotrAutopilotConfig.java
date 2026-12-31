@@ -25,6 +25,7 @@
 package com.fabulousotter.gotr;
 
 import com.fabulousotter.gotr.plan.AltarGoal;
+import com.fabulousotter.gotr.plan.PouchRepair;
 import com.fabulousotter.gotr.plan.AltarPreference;
 import com.fabulousotter.gotr.plan.BarrierPriority;
 import com.fabulousotter.gotr.plan.LeaveAfterGame;
@@ -200,6 +201,23 @@ public interface GotrAutopilotConfig extends Config
 	default AltarGoal altarGoal()
 	{
 		return AltarGoal.REWARD_POINTS;
+	}
+
+	@ConfigItem(
+		keyName = "pouchRepair",
+		name = "Repair pouches",
+		description = "Automatic: Astral Contact (once NPC Contact) if you can cast it,<br>"
+			+ "else an abyssal pearl.<br>"
+			+ "Pearls: always at Apprentice Cordelia, and it sends you out for a<br>"
+			+ "pearl when a pouch is nearly worn, not only once it is.<br>"
+			+ "Astral Contact: never sends you for pearls, and tells you what the<br>"
+			+ "spell still needs",
+		section = strategySection,
+		position = 7
+	)
+	default PouchRepair pouchRepair()
+	{
+		return PouchRepair.AUTOMATIC;
 	}
 
 	@ConfigItem(

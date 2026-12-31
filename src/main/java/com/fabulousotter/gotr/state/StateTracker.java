@@ -30,6 +30,7 @@ import com.fabulousotter.gotr.model.Altar;
 import com.fabulousotter.gotr.model.CellTier;
 import com.fabulousotter.gotr.model.CombinationRune;
 import com.fabulousotter.gotr.model.PouchType;
+import com.fabulousotter.gotr.plan.PouchRepair;
 import com.fabulousotter.gotr.plan.Strategy;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
@@ -1841,7 +1842,7 @@ public class StateTracker
 			.lunarSpellbook(client.getVarbitValue(VarbitID.SPELLBOOK) == 2)
 			.contactRunes(contactRunes())
 			.abyssalPearl(abyssalPearl)
-			.noPearlToFetch(noPearlToFetch(location, pouches))
+			.noPearlToFetch(noPearlToFetch(location, pouches, wearing))
 			.abyssalPearls(abyssalPearls)
 			.pearlSpent(pearlSpent(location))
 			.runecraftLevel(rc)
@@ -1897,9 +1898,11 @@ public class StateTracker
 	}
 
 	// Whoever comes back without a pearl has none to fetch, and is not sent again until the pouches are repaired.
-	private boolean noPearlToFetch(Location location, List<PouchState> pouches)
+	private boolean noPearlToFetch(Location location, List<PouchState> pouches, List<String> wearing)
 	{
-		if (abyssalPearl || pouches.stream().noneMatch(PouchState::isDegraded))
+		// For one only nearly worn the player is sent with this setting alone.
+		boolean early = config.pouchRepair() == PouchRepair.PEARLS && !wearing.isEmpty();
+		if (abyssalPearl || (!early && pouches.stream().noneMatch(PouchState::isDegraded)))
 		{
 			outWithBrokenPouch = noPearlToFetch = false;
 		}

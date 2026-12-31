@@ -36,6 +36,7 @@ final class WhatsNew
 	static final String[] NOTES = {
 		"Tells you to repair nearly worn pouches before the next game.",
 		"Astral Contact counts for it too, also inside the last portal.",
+		"New setting: repair pouches with pearls or with Astral Contact.",
 	};
 
 	/**

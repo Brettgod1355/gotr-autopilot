@@ -4,6 +4,7 @@ import com.fabulousotter.gotr.model.PouchType;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Planner;
 import com.fabulousotter.gotr.plan.PlannerSettings;
+import com.fabulousotter.gotr.plan.PouchRepair;
 import com.fabulousotter.gotr.plan.Spell;
 import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Strategy;
@@ -88,6 +89,45 @@ public class PouchRepairTest
 		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().abyssalPearl(false).build(), c).getStep());
 		// Solo has its defences to set up.
 		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().lastStep(null).build(), c.toBuilder().strategy(Strategy.SOLO).build()).getStep());
+	}
+
+	@Test
+	public void theWayOfRepairingCanBeChosen()
+	{
+		PlannerSettings any = PlannerSettings.builder().strategy(Strategy.MASS).build();
+		PlannerSettings pearls = any.toBuilder().pouchRepair(PouchRepair.PEARLS).build(), spell = any.toBuilder().pouchRepair(PouchRepair.ASTRAL_CONTACT).build();
+		Planner planner = new Planner();
+		Snapshot nearly = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.ENDED).pointsCredited(true).unchargedCells(10)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).pouchesWearing(ImmutableList.of("colossal")).build();
+		Snapshot worn = nearly.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 35, true))).pouchesWearing(ImmutableList.of()).build();
+		for (Snapshot s : new Snapshot[]{nearly, worn})
+		{
+			// Both at hand: each gets the one chosen, and nobody who can cast it needs a pearl.
+			Snapshot both = s.toBuilder().lunarSpellbook(true).contactRunes(true).magicLevel(67).abyssalPearl(true).abyssalPearls(3).build();
+			assertEquals(Spell.ASTRAL_CONTACT, planner.plan(both, any).getSpell());
+			assertEquals(Spell.ASTRAL_CONTACT, planner.plan(both, spell).getSpell());
+			assertEquals(Target.APPRENTICE_CORDELIA, planner.plan(both, pearls).getTarget());
+			// Neither.
+			for (Location at : new Location[]{Location.TEMPLE, Location.LOBBY})
+			{
+				Snapshot none = s.toBuilder().location(at).build();
+				assertEquals(Step.PRE_FETCH_PEARL, planner.plan(none, pearls).getStep());
+				assertEquals(s == worn, planner.plan(none, any).getStep() == Step.PRE_FETCH_PEARL);
+				assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(none, spell).getStep());
+				// Out once already, or a pearl in hand that is not wanted.
+				assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(none.toBuilder().noPearlToFetch(true).build(), pearls).getStep());
+				assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(none.toBuilder().abyssalPearl(true).abyssalPearls(3).build(), spell).getStep());
+			}
+			// What the spell still needs is said.
+			String pouch = "Your colossal pouch is " + (s == worn ? "" : "nearly ") + "worn: repair it before the game if you can. Astral Contact needs ";
+			assertTrue(planner.plan(s.toBuilder().magicLevel(66).build(), spell).getDetail().endsWith(pouch + "67 Magic"));
+			assertTrue(planner.plan(s.toBuilder().magicLevel(67).contactRunes(true).build(), spell).getDetail().endsWith(pouch + "the Lunar spellbook"));
+			assertTrue(planner.plan(s.toBuilder().magicLevel(67).lunarSpellbook(true).build(), spell).getDetail().endsWith(pouch + "an astral, a cosmic and two air runes"));
+			assertTrue(planner.plan(s.toBuilder().magicLevel(99).build(), spell).getDetail().endsWith(pouch + "the Lunar spellbook and an astral, a cosmic and two air runes"));
+		}
+		// Nor before the points are in.
+		assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(nearly.toBuilder().phase(GamePhase.CLOSING).pointsCredited(false).secondsToRiftClose(15).build(), pearls).getStep());
+		assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(nearly.toBuilder().phase(GamePhase.COUNTDOWN).secondsToStart(20).build(), pearls).getStep());
 	}
 
 	@Test
