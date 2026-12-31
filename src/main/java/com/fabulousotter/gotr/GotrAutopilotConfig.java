@@ -56,61 +56,61 @@ public interface GotrAutopilotConfig extends Config
 	String strategySection = "strategy";
 
 	@ConfigSection(
-		name = "Mass only",
-		description = "Used only with the Mass strategy",
+		name = "Notifications",
+		description = "Notifications, and what is said in the chat",
 		position = 1
 	)
-	String massSection = "mass";
-
-	@ConfigSection(
-		name = "General / team only",
-		description = "Used only with the General / team strategy",
-		position = 2
-	)
-	String generalSection = "general";
-
-	@ConfigSection(
-		name = "Solo only",
-		description = "Used only with the Solo strategy",
-		position = 3
-	)
-	String soloSection = "solo";
-
-	@ConfigSection(
-		name = "Altar preferences",
-		description = "Altars to prefer or avoid",
-		position = 4,
-		closedByDefault = true
-	)
-	String altarsSection = "altars";
+	String notificationSection = "notifications";
 
 	@ConfigSection(
 		name = "Overlay",
 		description = "The panel with the step to take, and what it shows",
-		position = 5
+		position = 2
 	)
 	String overlaySection = "overlay";
 
 	@ConfigSection(
 		name = "Display",
 		description = "Highlights in the game",
-		position = 6
+		position = 3
 	)
 	String displaySection = "display";
 
 	@ConfigSection(
-		name = "Notifications",
-		description = "Notifications, and what is said in the chat",
-		position = 7
-	)
-	String notificationSection = "notifications";
-
-	@ConfigSection(
 		name = "Prevent misclicks",
 		description = "Takes away clicks that would only stop you or waste something",
-		position = 8
+		position = 4
 	)
 	String misclickSection = "misclicks";
+
+	@ConfigSection(
+		name = "Mass only",
+		description = "Used only with the Mass strategy",
+		position = 5
+	)
+	String massSection = "mass";
+
+	@ConfigSection(
+		name = "General / team only",
+		description = "Used only with the General / team strategy",
+		position = 6
+	)
+	String generalSection = "general";
+
+	@ConfigSection(
+		name = "Solo only",
+		description = "Used only with the Solo strategy",
+		position = 7
+	)
+	String soloSection = "solo";
+
+	@ConfigSection(
+		name = "Altar preferences",
+		description = "Altars to prefer or avoid",
+		position = 8,
+		closedByDefault = true
+	)
+	String altarsSection = "altars";
 
 	@ConfigItem(
 		keyName = "strategy",
