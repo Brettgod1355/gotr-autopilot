@@ -2,6 +2,8 @@
 
 GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for people who just want to get their needle, lantern and Raiments of the Eye set without having to track timings or figure out where they need to be or what they need to be doing.
 
+**Never done a solo game? You do not need to know how.** Pick the Solo strategy and it tells you every step as you go: what to build before the game, which altar to run to, when to use a cell, and when to power up The Great Guardian. No guide to read first, just follow along.
+
 [![Join the Discord](https://img.shields.io/badge/Discord-Join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/c85DK83jWx)
 
 **Questions, ideas, a bug, or advice that looked wrong? [Come and tell me on Discord](https://discord.gg/c85DK83jWx).** It is the easiest way to reach me, and you do not need a GitHub account.
@@ -37,7 +39,7 @@ Selectable in the Strategy settings. The panel tells you when you use Solo or Ge
 
 - **Mass** (default): Perfect for mass worlds, best for adapting to larger groups of players. It works out how long to mine before the first altars and has you back in time for them (or choose the time yourself), or has you mine until the first portal if you joined late. It takes the better cell while your points are even and the type you are short of otherwise, and passes up an altar when you have plenty of its type and the next pair is close.
 - **General / team**: Uses the Wiki strategy as a base for what you should be doing and when.
-- **Solo**: Single-barrier strat that leaves the right-most barrier weak. It sets up the barrier with two weak cells (one if you prefer, in the Solo settings) and a guardian before the game, has you back from the rocks as the first altars open, fetches good cells first, keeps a spare one while a guardian is weak and heals the barrier with it otherwise, and only powers up The Great Guardian as far as your guardians and barrier can take. The panel shows the health of your barrier and of each guardian, and the next step when that is all but certain. It takes a chisel to make guardians: without one it sends you to the weak cell table, which has one.
+- **Solo**: Made to be followed without knowing how solo games work. A single-barrier strat that leaves the right-most barrier weak. It sets up the barrier with two weak cells (one if you prefer, in the Solo settings) and a guardian before the game, has you back from the rocks as the first altars open, fetches good cells first, keeps a spare one while a guardian is weak and heals the barrier with it otherwise, and only powers up The Great Guardian as far as your guardians and barrier can take. The panel shows the health of your barrier and of each guardian, and the next step when that is all but certain. It takes a chisel to make guardians: without one it sends you to the weak cell table, which has one.
 
 ## Installing
 
