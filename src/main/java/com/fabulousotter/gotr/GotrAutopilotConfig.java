@@ -781,13 +781,27 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "altarRunes",
+		name = "Altar runes",
+		description = "The rune of each open altar over its portal guardian, or the<br>"
+			+ "talisman you have for one. Left to Guardians of the Rift<br>"
+			+ "Helper while that shows its own",
+		section = displaySection,
+		position = 11
+	)
+	default boolean altarRunes()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "altarCountdown",
 		name = "Altar countdown",
 		description = "The seconds an open altar has left, above its rune. In the<br>"
 			+ "urgent colour once it closes before you can be there.<br>"
 			+ "Left to Guardians of the Rift Helper if you have that on",
 		section = displaySection,
-		position = 11
+		position = 12
 	)
 	default boolean altarCountdown()
 	{
@@ -800,7 +814,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Draw the current step's text above the object,<br>"
 			+ "NPC or tile it points at",
 		section = displaySection,
-		position = 12
+		position = 13
 	)
 	default boolean showTargetLabel()
 	{
@@ -813,7 +827,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Say so at the entrance barrier while leaving would lose<br>"
 			+ "you the points of the game. 'Safe to exit' shows either way",
 		section = displaySection,
-		position = 13
+		position = 14
 	)
 	default boolean warnNotSafeToExit()
 	{
@@ -825,7 +839,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Steps in chat",
 		description = "Also print each new step as a game message",
 		section = displaySection,
-		position = 14
+		position = 15
 	)
 	default boolean chatSteps()
 	{
@@ -838,7 +852,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Outline Magic Imbue, or the magic tab while your spellbook<br>"
 			+ "is closed, when you are about to craft combination runes",
 		section = displaySection,
-		position = 15
+		position = 16
 	)
 	default boolean highlightMagicImbue()
 	{
@@ -851,7 +865,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "When your pouches need repair, outline Astral Contact, the<br>"
 			+ "Dark Mage in its list and what to say to him",
 		section = displaySection,
-		position = 16
+		position = 17
 	)
 	default boolean highlightPouchRepair()
 	{
@@ -864,7 +878,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Mark a pouch in your inventory that needs repair, or will<br>"
 			+ "soon: in the lobby, and while you are told to repair it",
 		section = displaySection,
-		position = 17
+		position = 18
 	)
 	default boolean highlightWornPouch()
 	{
@@ -877,7 +891,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "A message in chat the first time you log in after an<br>"
 			+ "update, saying what is new",
 		section = displaySection,
-		position = 18
+		position = 19
 	)
 	default boolean updateMessage()
 	{

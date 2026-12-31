@@ -249,7 +249,7 @@ public class SceneOverlay extends Overlay
 			return;
 		}
 		// What Guardians of the Rift Helper draws there already is left to it.
-		if (!riftHelper.showsRunes())
+		if (drawsIcon(config, riftHelper, true))
 		{
 			drawRuneOver(graphics, s.getActiveElemental(), s.getTalismans());
 			drawRuneOver(graphics, s.getActiveCatalytic(), s.getTalismans());
@@ -258,7 +258,7 @@ public class SceneOverlay extends Overlay
 		for (Altar altar : s.getTalismans())
 		{
 			boolean open = altar == s.getActiveElemental() || altar == s.getActiveCatalytic();
-			if (open ? riftHelper.showsRunes() : riftHelper.isActive())
+			if (!drawsIcon(config, riftHelper, open))
 			{
 				continue;
 			}
@@ -270,6 +270,12 @@ public class SceneOverlay extends Overlay
 			drawCountdown(graphics, s, s.getActiveElemental(), left);
 			drawCountdown(graphics, s, s.getActiveCatalytic(), left);
 		}
+	}
+
+	// It draws the talisman of an altar that is not open whatever its setting for the runes says.
+	static boolean drawsIcon(GotrAutopilotConfig config, RiftHelper riftHelper, boolean open)
+	{
+		return config.altarRunes() && !(open ? riftHelper.showsRunes() : riftHelper.isActive());
 	}
 
 	// How long the altar stays open, above its rune; in the urgent colour once it closes before the player is there.
@@ -284,7 +290,7 @@ public class SceneOverlay extends Overlay
 		Point p = Perspective.getCanvasTextLocation(client, graphics, guardian.getLocalLocation(), text, RUNE_ICON_HEIGHT);
 		if (p != null)
 		{
-			int up = image == null ? 0 : image.getHeight() / 2;
+			int up = image == null || !config.altarRunes() ? 0 : image.getHeight() / 2;
 			OverlayUtil.renderTextLocation(graphics, new Point(p.getX(), p.getY() - up), text, outOfReach(s, altar) ? config.urgentColor() : Color.WHITE);
 		}
 	}
