@@ -35,8 +35,9 @@ final class WhatsNew
 	static final String VERSION = "1.1.1";
 	static final String[] NOTES = {
 		"Tells you to repair nearly worn pouches before the next game.",
-		"Astral Contact counts for it too, also inside the last portal.",
-		"New setting: repair pouches with pearls or with Astral Contact.",
+		"Choose pearls or Astral Contact for it in the settings.",
+		"New: a notification before a game starts, off until you turn it on.",
+		"No more double runes next to Guardians of the Rift Helper.",
 	};
 
 	/**

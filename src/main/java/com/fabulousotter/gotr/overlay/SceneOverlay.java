@@ -26,6 +26,7 @@ package com.fabulousotter.gotr.overlay;
 
 import com.fabulousotter.gotr.GotrAutopilotConfig;
 import com.fabulousotter.gotr.GotrAutopilotPlugin;
+import com.fabulousotter.gotr.RiftHelper;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Target;
@@ -88,14 +89,16 @@ public class SceneOverlay extends Overlay
 	private final GotrAutopilotConfig config;
 	private final ModelOutlineRenderer modelOutlineRenderer;
 	private final ItemManager itemManager;
+	private final RiftHelper riftHelper;
 	// Rune sprites by altar, fetched once and drawn over the active portal guardians.
 	private final Map<Altar, BufferedImage> runeImages = new EnumMap<>(Altar.class);
 	private final Map<Altar, BufferedImage> talismanImages = new EnumMap<>(Altar.class);
 
 	@Inject
 	SceneOverlay(Client client, GotrAutopilotPlugin plugin, GotrAutopilotConfig config, ModelOutlineRenderer modelOutlineRenderer,
-		ItemManager itemManager)
+		ItemManager itemManager, RiftHelper riftHelper)
 	{
+		this.riftHelper = riftHelper;
 		this.itemManager = itemManager;
 		this.client = client;
 		this.plugin = plugin;
@@ -245,14 +248,23 @@ public class SceneOverlay extends Overlay
 		{
 			return;
 		}
-		drawRuneOver(graphics, s.getActiveElemental(), s.getTalismans());
-		drawRuneOver(graphics, s.getActiveCatalytic(), s.getTalismans());
+		// What Guardians of the Rift Helper draws there already is left to it.
+		if (!riftHelper.showsRunes())
+		{
+			drawRuneOver(graphics, s.getActiveElemental(), s.getTalismans());
+			drawRuneOver(graphics, s.getActiveCatalytic(), s.getTalismans());
+		}
 		// A talisman in the bag opens its altar regardless of the rotation: it takes the rune's place.
 		for (Altar altar : s.getTalismans())
 		{
+			boolean open = altar == s.getActiveElemental() || altar == s.getActiveCatalytic();
+			if (open ? riftHelper.showsRunes() : riftHelper.isActive())
+			{
+				continue;
+			}
 			drawOverGuardian(graphics, altar, talismanImages.computeIfAbsent(altar, a -> itemManager.getImage(a.getTalismanItemId())));
 		}
-		if (config.altarCountdown() && s.getAltarSecondsRemaining() >= 0)
+		if (config.altarCountdown() && !riftHelper.isActive() && s.getAltarSecondsRemaining() >= 0)
 		{
 			String left = plugin.getTracker().altarCountdown();
 			drawCountdown(graphics, s, s.getActiveElemental(), left);

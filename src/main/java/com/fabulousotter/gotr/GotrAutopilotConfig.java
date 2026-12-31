@@ -700,11 +700,41 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "gameStartNotification",
+		name = "Notify before a game",
+		description = "Notification shortly before the next game starts, in the lobby<br>"
+			+ "and inside",
+		section = displaySection,
+		position = 2
+	)
+	default Notification gameStartNotification()
+	{
+		return Notification.OFF;
+	}
+
+	@Range(
+		min = 1,
+		max = 60
+	)
+	@ConfigItem(
+		keyName = "gameStartSeconds",
+		name = "Before a game (s)",
+		description = "How many seconds before the start that notification comes. The<br>"
+			+ "game announces the last 30: more than that is an estimate",
+		section = displaySection,
+		position = 3
+	)
+	default int gameStartSeconds()
+	{
+		return 5;
+	}
+
+	@ConfigItem(
 		keyName = "showPath",
 		name = "Path line",
 		description = "Draw the walking route from you to the current target",
 		section = displaySection,
-		position = 2
+		position = 4
 	)
 	default boolean showPath()
 	{
@@ -716,7 +746,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Hint arrow",
 		description = "Point the game's hint arrow at the current target",
 		section = displaySection,
-		position = 3
+		position = 5
 	)
 	default boolean hintArrow()
 	{
@@ -729,7 +759,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Highlight colour",
 		description = "Outline colour for the current target and items",
 		section = displaySection,
-		position = 4
+		position = 6
 	)
 	default Color highlightColor()
 	{
@@ -743,7 +773,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Outline colour when the step is urgent<br>"
 			+ "(broken tile, open portal)",
 		section = displaySection,
-		position = 5
+		position = 7
 	)
 	default Color urgentColor()
 	{
@@ -754,9 +784,10 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "altarCountdown",
 		name = "Altar countdown",
 		description = "The seconds an open altar has left, above its rune. In the<br>"
-			+ "urgent colour once it closes before you can be there",
+			+ "urgent colour once it closes before you can be there.<br>"
+			+ "Left to Guardians of the Rift Helper if you have that on",
 		section = displaySection,
-		position = 9
+		position = 11
 	)
 	default boolean altarCountdown()
 	{
@@ -769,7 +800,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Draw the current step's text above the object,<br>"
 			+ "NPC or tile it points at",
 		section = displaySection,
-		position = 10
+		position = 12
 	)
 	default boolean showTargetLabel()
 	{
@@ -782,7 +813,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Say so at the entrance barrier while leaving would lose<br>"
 			+ "you the points of the game. 'Safe to exit' shows either way",
 		section = displaySection,
-		position = 11
+		position = 13
 	)
 	default boolean warnNotSafeToExit()
 	{
@@ -794,7 +825,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Steps in chat",
 		description = "Also print each new step as a game message",
 		section = displaySection,
-		position = 12
+		position = 14
 	)
 	default boolean chatSteps()
 	{
@@ -807,7 +838,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Outline Magic Imbue, or the magic tab while your spellbook<br>"
 			+ "is closed, when you are about to craft combination runes",
 		section = displaySection,
-		position = 13
+		position = 15
 	)
 	default boolean highlightMagicImbue()
 	{
@@ -820,7 +851,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "When your pouches need repair, outline Astral Contact, the<br>"
 			+ "Dark Mage in its list and what to say to him",
 		section = displaySection,
-		position = 14
+		position = 16
 	)
 	default boolean highlightPouchRepair()
 	{
@@ -833,7 +864,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "Mark a pouch in your inventory that needs repair, or will<br>"
 			+ "soon: in the lobby, and while you are told to repair it",
 		section = displaySection,
-		position = 15
+		position = 17
 	)
 	default boolean highlightWornPouch()
 	{
@@ -846,7 +877,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "A message in chat the first time you log in after an<br>"
 			+ "update, saying what is new",
 		section = displaySection,
-		position = 16
+		position = 18
 	)
 	default boolean updateMessage()
 	{

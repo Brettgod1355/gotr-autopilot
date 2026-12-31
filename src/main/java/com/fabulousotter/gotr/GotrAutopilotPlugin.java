@@ -196,6 +196,9 @@ public class GotrAutopilotPlugin extends Plugin
 	private StrategyCheck strategyCheck;
 
 	@Inject
+	private RiftHelper riftHelper;
+
+	@Inject
 	private TreeHider treeHider;
 
 	@Inject
@@ -212,6 +215,7 @@ public class GotrAutopilotPlugin extends Plugin
 
 	private final Planner planner = new Planner();
 	private final AltarWait altarWait = new AltarWait();
+	private final StartAlert startAlert = new StartAlert();
 
 	@Getter
 	private Snapshot snapshot = Snapshot.OUTSIDE;
@@ -272,6 +276,8 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.register(tracker);
 		eventBus.register(menuGuard);
 		eventBus.register(chatLines);
+		eventBus.register(riftHelper);
+		riftHelper.look();
 		renderCallbackManager.register(drawListener);
 		clientThread.invokeLater(tracker::primeFromClient);
 	}
@@ -282,6 +288,7 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.unregister(tracker);
 		eventBus.unregister(menuGuard);
 		eventBus.unregister(chatLines);
+		eventBus.unregister(riftHelper);
 		chatLines.clear();
 		renderCallbackManager.unregister(drawListener);
 		overlayManager.remove(instructionOverlay);
@@ -323,6 +330,7 @@ public class GotrAutopilotPlugin extends Plugin
 		transports = Collections.emptyList();
 		lastStep = Step.NOT_IN_GAME;
 		altarWait.reset();
+		startAlert.reset();
 		lastAltar = null;
 		lastTile = null;
 		sceneVersion = -1;
@@ -387,6 +395,11 @@ public class GotrAutopilotPlugin extends Plugin
 			strategyCheck.reset();
 			pathfinder.clear();
 			return;
+		}
+		int toStart = startAlert.due(s, config.gameStartSeconds());
+		if (toStart > 0)
+		{
+			notifier.notify(config.gameStartNotification(), "Guardians of the Rift starts in " + toStart + "s");
 		}
 		String misfit = strategyCheck.tick(s, config.strategy());
 		strategyWarning = config.strategyWarning() ? misfit : null;
