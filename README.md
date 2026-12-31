@@ -1,10 +1,10 @@
 # GOTR Autopilot
 
+GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for people who just want to get their needle, lantern and Raiments of the Eye set without having to track timings or figure out where they need to be or what they need to be doing.
+
 [![Join the Discord](https://img.shields.io/badge/Discord-Join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/c85DK83jWx)
 
 **Questions, ideas, a bug, or advice that looked wrong? [Come and tell me on Discord](https://discord.gg/c85DK83jWx).** It is the easiest way to reach me, and you do not need a GitHub account.
-
-GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for people who just want to get their needle, lantern and Raiments of the Eye set without having to track timings or figure out where they need to be or what they need to be doing.
 
 [![Click to watch: a Solo game from start to finish with GOTR Autopilot](.github/images/header.jpg)](https://youtu.be/SUw522Xx_Kc)
 
