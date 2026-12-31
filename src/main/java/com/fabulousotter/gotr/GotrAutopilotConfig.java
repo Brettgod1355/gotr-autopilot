@@ -922,7 +922,8 @@ public interface GotrAutopilotConfig extends Config
 		name = "Hide piles without a cell",
 		description = "Hide the essence piles while you carry no charged cell. They<br>"
 			+ "do nothing then, and one stands in the way of the workbench.<br>"
-			+ "A click there goes to what is behind",
+			+ "A click there goes to what is behind.<br>"
+			+ "Hiding the model needs the GPU plugin or 117 HD",
 		section = misclickSection,
 		position = 2
 	)
