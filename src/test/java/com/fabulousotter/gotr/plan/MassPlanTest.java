@@ -897,7 +897,11 @@ public class MassPlanTest
 				{
 					assertEquals(now.getLocation() + " " + now.getPhase(), Spell.ASTRAL_CONTACT, planner.plan(now, c).getSpell());
 				}
-				assertEquals(Step.ENTER_PORTAL, planner.plan(contact.toBuilder().portalOpen(true).portalSecondsRemaining(20).build(), c).getStep());
+				Instruction in = planner.plan(contact.toBuilder().portalOpen(true).portalSecondsRemaining(20).build(), c);
+				assertEquals(Step.ENTER_PORTAL, in.getStep());
+				assertEquals("Wait inside for the next game - Repair your pouches in there, with Astral Contact", in.getDetail());
+				assertEquals("Stay inside for the next game - Cast Astral Contact and choose the Dark Mage",
+					planner.plan(contact.toBuilder().location(Location.HUGE_REMAINS).build(), c).getDetail());
 				Snapshot soon = contact.toBuilder().location(Location.HUGE_REMAINS).phase(GamePhase.COUNTDOWN).secondsToStart(4).power(0).build();
 				assertEquals(Step.WAIT_FOR_PORTAL, planner.plan(soon, c).getStep());
 				assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(soon.toBuilder().lastStep(Step.PRE_REPAIR_POUCHES).build(), c).getStep());

@@ -406,7 +406,8 @@ public class Planner
 			}
 		}
 		List<String> pouches = worn.isEmpty() ? s.getPouchesWearing() : worn;
-		if (pouches.isEmpty() || next.getStep() == Step.PRE_REPAIR_POUCHES || next.getStep() == Step.PRE_FETCH_PEARL)
+		if (pouches.isEmpty() || next.getStep() == Step.PRE_REPAIR_POUCHES || next.getStep() == Step.PRE_FETCH_PEARL
+			|| (next.getStep() == Step.ENTER_PORTAL && s.canCastAstralContact()))
 		{
 			return next;
 		}
@@ -442,6 +443,12 @@ public class Planner
 	private static boolean wantsPearl(Snapshot s, PlannerSettings c)
 	{
 		return s.anyPouchDegraded() || (c.getPouchRepair() == PouchRepair.PEARLS && pouchesWantRepair(s));
+	}
+
+	// Said before going in, so that nobody stays out for it.
+	private static String waitInside(Snapshot s)
+	{
+		return "Wait inside for the next game" + (pouchesWantRepair(s) && s.canCastAstralContact() ? " - Repair your pouches in there, with Astral Contact" : "");
 	}
 
 	private static boolean besideCordelia(Snapshot s)
@@ -565,7 +572,7 @@ public class Planner
 				return prep;
 			}
 			return Instruction.builder().step(Step.ENTER_PORTAL).headline("Enter the portal and wait inside" + direction(s))
-				.detail("Wait inside for the next game").target(Target.PORTAL).urgency(Urgency.HIGH).build();
+				.detail(waitInside(s)).target(Target.PORTAL).urgency(Urgency.HIGH).build();
 		}
 		// With nothing to deposit yet, runes to keep are locked while there is time, for the deposits to come.
 		boolean timeToLock = t < 0 || t >= (s.getLastStep() == Step.DEPOSIT_RUNES ? LOCK_RUNES_SECONDS / 2 : LOCK_RUNES_SECONDS);
@@ -896,7 +903,7 @@ public class Planner
 					return cell;
 				}
 				return Instruction.builder().step(Step.ENTER_PORTAL).headline("Enter the portal and wait inside" + direction(s))
-					.detail("Wait inside for the next game")
+					.detail(waitInside(s))
 					.target(Target.PORTAL).urgency(Urgency.HIGH).build();
 			}
 			if (s.capacity() >= c.getPortalMinCapacity() && !energyDone(s, c) && !(graceTime(s, c) && lastLoadFits(s, c)))
@@ -3081,7 +3088,8 @@ public class Planner
 			int start = s.getSecondsToStart();
 			if (pouchesWantRepair(s) && s.canCastAstralContact() && (start < 0 || start >= REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES))
 			{
-				return repairPouches(s);
+				Instruction cast = repairPouches(s);
+				return cast.toBuilder().detail("Stay inside for the next game - " + cast.getDetail()).build();
 			}
 			// From the moment the rift has closed until the next game the remains cannot be mined.
 			return betweenRounds && (s.getMaxPower() <= 0 || s.getPower() < s.getMaxPower())
