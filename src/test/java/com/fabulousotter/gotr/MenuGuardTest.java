@@ -206,6 +206,24 @@ public class MenuGuardTest
 	}
 
 	@Test
+	public void theChiselOfTheOtherTableStaysOnTheRightClick()
+	{
+		int weak = ObjectID.GOTR_WEAK_CELLS;
+		when(config.guardCellTables()).thenReturn(true);
+		carry(ItemID.ABYSSAL_PEARL);
+		sentTo(Target.UNCHARGED_CELL_TABLE);
+		assertTrue(taken(weak, MenuAction.GAME_OBJECT_FIRST_OPTION));
+		MenuEntry chisel = add("Take-chisel", -1, weak, MenuAction.GAME_OBJECT_SECOND_OPTION);
+		verify(chisel).setDeprioritized(true);
+		verify(menu, never()).removeMenuEntry(chisel);
+		// Sent to that table, it is as the game has it.
+		sentTo(Target.WEAK_CELL_TABLE);
+		MenuEntry there = add("Take-chisel", -1, weak, MenuAction.GAME_OBJECT_SECOND_OPTION);
+		verify(there, never()).setDeprioritized(anyBoolean());
+		verify(menu, never()).removeMenuEntry(there);
+	}
+
+	@Test
 	public void theCellTableOfTheNextStepCounts()
 	{
 		int weak = ObjectID.GOTR_WEAK_CELLS, uncharged = ObjectID.GOTR_UNCHARGED_CELLS;

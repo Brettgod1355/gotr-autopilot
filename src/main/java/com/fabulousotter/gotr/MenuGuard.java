@@ -58,6 +58,7 @@ class MenuGuard
 	private static final String POWER_UP = "Power-up";
 	private static final String CRAFT_RUNE = "Craft-rune";
 	private static final String CHOP_DOWN = "Chop down";
+	private static final String TAKE_CHISEL = "Take-chisel";
 	private static final Set<Integer> STONES = ImmutableSet.of(
 		ItemID.GOTR_GUARDIAN_STONE_ELEMENTAL,
 		ItemID.GOTR_GUARDIAN_STONE_CATALYTIC,
@@ -95,6 +96,12 @@ class MenuGuard
 	public void onMenuEntryAdded(MenuEntryAdded event)
 	{
 		MenuEntry entry = event.getMenuEntry();
+		if (TAKE_CHISEL.equals(entry.getOption()) && otherCellTable(entry.getIdentifier()))
+		{
+			// The weak cell table's second option, wanted whichever cells are: it stays, but off the left click.
+			entry.setDeprioritized(true);
+			return;
+		}
 		// All of them: without Enter, Toggle-talisman takes the left click.
 		if (OBJECT_OPTIONS.contains(entry.getType()) && (altarHider.hides(entry.getIdentifier())
 			|| uselessPile(entry.getIdentifier()) || otherCellTable(entry.getIdentifier())))
