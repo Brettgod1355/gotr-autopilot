@@ -101,6 +101,7 @@ public class GotrAutopilotPlugin extends Plugin
 	private static final Instruction NOT_IN_GAME = Instruction.builder().step(Step.NOT_IN_GAME).headline("").build();
 	private static final int SHORTCUT_AGILITY_LEVEL = 56;
 	private static final int CENTRE_WAIT_SEARCH_TILES = 8;
+	static final int GUARDIANS = 2;
 	// Where to wait for the altars, by the average run from there once they open: the best cells are to the north and
 	// east, and south of the Great Guardian most of them are round the other side.
 	private static final WorldPoint SOLO_ALTAR_WAIT = new WorldPoint(3620, 9508, 0);
@@ -1113,6 +1114,12 @@ public class GotrAutopilotPlugin extends Plugin
 		}
 	}
 
+	/** Solo falls apart with fewer than two, and on a busy world there are always more. A lower number may be stored from before. */
+	static int guardiansWanted(GotrAutopilotConfig config)
+	{
+		return config.strategy() == Strategy.GENERAL ? Math.max(GUARDIANS, config.desiredGuardians()) : GUARDIANS;
+	}
+
 	private PlannerSettings settingsFor(Snapshot s)
 	{
 		boolean combo = config.combinationRunes() && s.isBindingNecklaceWorn() && s.getBaseRuneCount() > 0;
@@ -1120,8 +1127,7 @@ public class GotrAutopilotPlugin extends Plugin
 			.strategy(config.strategy())
 
 			.craftWindowSeconds(config.craftWindow())
-			.minFragmentsToCraft(config.minFragmentsToCraft())
-			.desiredGuardians(config.desiredGuardians())
+			.desiredGuardians(guardiansWanted(config))
 			.combinationRunes(combo)
 			.baseRune(s.getBaseRune())
 			.altarGoal(config.altarGoal())

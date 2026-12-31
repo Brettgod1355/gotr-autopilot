@@ -137,35 +137,21 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@Range(
-		min = 1,
-		max = 100
-	)
-	@ConfigItem(
-		keyName = "minFragmentsToCraft",
-		name = "Min fragments",
-		description = "Do not start a crafting run with fewer fragments than this",
-		section = strategySection,
-		position = 3
-	)
-	default int minFragmentsToCraft()
-	{
-		return 30;
-	}
-
-	@Range(
+		min = GotrAutopilotPlugin.GUARDIANS,
 		max = 10
 	)
 	@ConfigItem(
 		keyName = "desiredGuardians",
 		name = "Guardians wanted",
 		description = "Build guardians with strong/overcharged cells<br>"
-			+ "until this many are active",
-		section = strategySection,
-		position = 4
+			+ "until this many are active. The other strategies<br>"
+			+ "always want two",
+		section = generalSection,
+		position = 1
 	)
 	default int desiredGuardians()
 	{
-		return 2;
+		return GotrAutopilotPlugin.GUARDIANS;
 	}
 
 	@Range(

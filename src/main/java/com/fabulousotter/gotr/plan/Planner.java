@@ -2563,7 +2563,7 @@ public class Planner
 			if (massOpeningRun(s, c))
 			{
 				// The opening run mines to its target, or until it is time to be back for the first altars.
-				if (openingSecondsLeft(s, c) == 0 && (fragments >= c.getMinFragmentsToCraft() || staysForPortal(s, c)))
+				if (openingSecondsLeft(s, c) == 0 && (fragments >= PlannerSettings.MIN_FRAGMENTS_TO_CRAFT || staysForPortal(s, c)))
 				{
 					return craftEssence(s, c);
 				}
@@ -2574,7 +2574,7 @@ public class Planner
 				// no earlier than the load needs: with the pouches already full, a short craft can wait.
 				int rot = s.getAltarSecondsRemaining();
 				boolean windowOpen = rot >= 0 && rot <= c.getCraftWindowSeconds() && rot <= craftSeconds + 8;
-				if (fragments >= c.getOpeningFragmentTarget() || (windowOpen && fragments >= c.getMinFragmentsToCraft()))
+				if (fragments >= c.getOpeningFragmentTarget() || (windowOpen && fragments >= PlannerSettings.MIN_FRAGMENTS_TO_CRAFT))
 				{
 					return craftEssence(s, c);
 				}
@@ -2595,7 +2595,7 @@ public class Planner
 					&& !((miningByEntrance(s) || miningParts(s)) && fragments < MIN_LOAD_IN_HAND);
 				boolean enoughInHand = fragments >= MIN_LOAD_IN_HAND && s.getLastStep() != Step.MINE_FRAGMENTS;
 				if (fragments >= room || enoughInHand || beforePortal
-					|| (fragments >= c.getMinFragmentsToCraft() && portalTooSoon))
+					|| (fragments >= PlannerSettings.MIN_FRAGMENTS_TO_CRAFT && portalTooSoon))
 				{
 					return beforePortal ? beforeThePortal(craftEssence(s, c), s.getSecondsToNextPortal()) : craftEssence(s, c);
 				}
@@ -2607,7 +2607,7 @@ public class Planner
 		// few times as possible.
 		boolean opening = massOpeningRun(s, c)
 			|| (!s.isAnyPortalThisGame() && s.getActiveElemental() == null && s.getActiveCatalytic() == null);
-		int target = opening ? c.getOpeningFragmentTarget() : Math.max(room, c.getMinFragmentsToCraft());
+		int target = opening ? c.getOpeningFragmentTarget() : Math.max(room, PlannerSettings.MIN_FRAGMENTS_TO_CRAFT);
 		if (close >= 0)
 		{
 			int affordable = fragmentsUntilClose(s, c, target - fragments, close);
@@ -3264,7 +3264,7 @@ public class Planner
 		int craftSeconds = (int) Math.round(Math.min(s.getFragments(), s.capacity()) / s.getCraftPerTick() * 0.6)
 			+ walkSeconds(s, Target.WORKBENCH, 10);
 		boolean windowOpen = rot >= 0 && rot <= c.getCraftWindowSeconds() && rot <= craftSeconds + 8
-			&& s.getFragments() >= c.getMinFragmentsToCraft();
+			&& s.getFragments() >= PlannerSettings.MIN_FRAGMENTS_TO_CRAFT;
 		if (windowOpen)
 		{
 			return null;
@@ -3359,7 +3359,7 @@ public class Planner
 		int slack = s.getLastStep() == Step.MINE_FRAGMENTS ? 5 : 0;
 		boolean portalTooSoon = s.getSecondsToNextPortal() >= 0
 			&& legSeconds(s, remaining) + craftSeconds + trip > s.getSecondsToNextPortal() + slack;
-		if (portalTooSoon && fragments >= c.getMinFragmentsToCraft())
+		if (portalTooSoon && fragments >= PlannerSettings.MIN_FRAGMENTS_TO_CRAFT)
 		{
 			return null;
 		}
@@ -3484,8 +3484,8 @@ public class Planner
 		{
 			return waitInCentre(s);
 		}
-		int target = s.isAnyPortalThisGame() || altarsOpen(s) ? s.getFragments() + c.getMinFragmentsToCraft()
-			: Math.max(s.getFragments() + c.getMinFragmentsToCraft(), c.getOpeningFragmentTarget());
+		int target = s.isAnyPortalThisGame() || altarsOpen(s) ? s.getFragments() + PlannerSettings.MIN_FRAGMENTS_TO_CRAFT
+			: Math.max(s.getFragments() + PlannerSettings.MIN_FRAGMENTS_TO_CRAFT, c.getOpeningFragmentTarget());
 		Target remains = miningTarget(s, target - s.getFragments());
 		if (remains == Target.LARGE_REMAINS && changesOnTheTrip(s))
 		{

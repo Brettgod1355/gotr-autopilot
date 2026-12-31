@@ -38,6 +38,8 @@ public class PlannerSettings
 	Strategy strategy = Strategy.GENERAL;
 	/** What an automatic opening run counts as its target: the time to be back for the first altars ends it first. */
 	public static final int AUTOMATIC_OPENING = 300;
+	/** The smallest run worth crafting. */
+	static final int MIN_FRAGMENTS_TO_CRAFT = 30;
 
 	// 0: automatic, the run ends when it is time to be back for the first altars; otherwise also at this many fragments.
 	@Builder.Default
@@ -49,10 +51,8 @@ public class PlannerSettings
 	// A number below the smallest run worth crafting counts as that run: one fragment would be crafted and mined for again.
 	public int getOpeningFragmentTarget()
 	{
-		return openingFragmentTarget > 0 ? Math.max(openingFragmentTarget, minFragmentsToCraft) : AUTOMATIC_OPENING;
+		return openingFragmentTarget > 0 ? Math.max(openingFragmentTarget, MIN_FRAGMENTS_TO_CRAFT) : AUTOMATIC_OPENING;
 	}
-	@Builder.Default
-	int minFragmentsToCraft = 30;
 	@Builder.Default
 	int desiredGuardians = 2;
 	@Builder.Default
