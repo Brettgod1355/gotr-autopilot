@@ -517,6 +517,17 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void aPouchNearlyWornIsRepairedWithAstralContactIfThereIsTime()
+	{
+		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsSinceStart(-1).secondsToStart(50).unchargedCells(0).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false)))
+			.pouchesWearing(ImmutableList.of("colossal")).lunarSpellbook(true).magicLevel(67).contactRunes(true).build();
+		assertEquals(Spell.ASTRAL_CONTACT, planner.plan(s, SOLO).getSpell());
+		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(s.toBuilder().secondsToStart(10).build(), SOLO).getStep());
+		assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(s.toBuilder().secondsToStart(10).lastStep(Step.PRE_REPAIR_POUCHES).build(), SOLO).getStep());
+		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(s.toBuilder().pouchesWearing(ImmutableList.of()).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void twoGoodGuardiansAllowForThePortal()
 	{
 		// Recorded, 5:19: 30%, two overcharged guardians, the weaker at 53%, a medium barrier at 44%, and told to strengthen it. The portal was taken,

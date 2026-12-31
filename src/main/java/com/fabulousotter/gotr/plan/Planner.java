@@ -408,6 +408,12 @@ public class Planner
 			.target(contact ? Target.NONE : Target.APPRENTICE_CORDELIA).items(degradedPouches(s)).spell(contact ? Spell.ASTRAL_CONTACT : null).build();
 	}
 
+	/** Worn, or about to be: both ways of repairing also take a pouch that does not show it yet, which else holds less from the middle of the game on. */
+	private static boolean pouchesWantRepair(Snapshot s)
+	{
+		return s.anyPouchDegraded() || !s.getPouchesWearing().isEmpty();
+	}
+
 	private static boolean besideCordelia(Snapshot s)
 	{
 		return walkSeconds(s, Target.APPRENTICE_CORDELIA, 99) <= (s.getLastStep() == Step.PRE_REPAIR_POUCHES ? 8 : 5);
@@ -425,7 +431,6 @@ public class Planner
 			&& (s.getSecondsToClose() < 0 || s.getSecondsToClose() >= REPAIR_BEFORE_CLOSE_SECONDS);
 	}
 
-	// Apprentice Cordelia also repairs a pouch that is only nearly worn, which else holds less from the middle of the game on.
 	private static boolean pearlForWornPouch(Snapshot s)
 	{
 		return s.isAbyssalPearl() && !s.getPouchesWearing().isEmpty();
@@ -454,7 +459,7 @@ public class Planner
 
 	private Instruction lobby(Snapshot s)
 	{
-		if (s.anyPouchDegraded() && s.canCastAstralContact())
+		if (pouchesWantRepair(s) && s.canCastAstralContact())
 		{
 			return repairPouches(s);
 		}
@@ -539,6 +544,13 @@ public class Planner
 		{
 			return repairPouches(s);
 		}
+		// Nor is one only nearly worn left for the middle of the next game. Solo needs the last seconds before it for the setup.
+		if (s.getPhase() != GamePhase.ACTIVE && pouchesWantRepair(s) && (solo
+			? s.canCastAstralContact() && s.getPhase() != GamePhase.CLOSING && (t < 0 || t >= PEARL_REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES)
+			: s.canRepairPouches()))
+		{
+			return repairPouches(s);
+		}
 		if (solo && s.getPhase() != GamePhase.ACTIVE && s.getPhase() != GamePhase.CLOSING)
 		{
 			Instruction pearl = soloPearl(s, t);
@@ -546,10 +558,6 @@ public class Planner
 			{
 				return pearl;
 			}
-		}
-		if (!solo && pearlForWornPouch(s) && s.getPhase() != GamePhase.ACTIVE && s.getPhase() != GamePhase.CLOSING)
-		{
-			return repairPouches(s);
 		}
 		if (s.anyPouchDegraded() && !s.isNoPearlToFetch() && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
 		{
@@ -808,7 +816,8 @@ public class Planner
 			return won;
 		}
 		// A game that starts during the repair, or just before it: the altars are two minutes off, and the pouches are for the whole game.
-		if (s.anyPouchDegraded() && s.canRepairPouches() && s.getSecondsSinceStart() >= 0 && s.getSecondsSinceStart() < REPAIR_AFTER_START_SECONDS
+		boolean contactBegun = s.getLastStep() == Step.PRE_REPAIR_POUCHES && s.canCastAstralContact() && pouchesWantRepair(s);
+		if ((contactBegun || (s.anyPouchDegraded() && s.canRepairPouches())) && s.getSecondsSinceStart() >= 0 && s.getSecondsSinceStart() < REPAIR_AFTER_START_SECONDS
 			&& (c.getStrategy() != Strategy.SOLO || s.getLastStep() == Step.PRE_REPAIR_POUCHES))
 		{
 			return repairPouches(s);
@@ -2017,7 +2026,9 @@ public class Planner
 			return Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("Collect uncharged cells, then enter the portal")
 				.detail("").target(Target.UNCHARGED_CELL_TABLE).urgency(Urgency.HIGH).build();
 		}
-		if (s.anyPouchDegraded() && s.canRepairPouches() && errandFits(s, Target.APPRENTICE_CORDELIA, 15, REPAIR_SECONDS, left))
+		// Astral Contact is as good inside: with the portal open it does not keep the player out here.
+		if (pouchesWantRepair(s) && (s.canCastAstralContact() ? !s.isPortalOpen()
+			: s.isAbyssalPearl() && errandFits(s, Target.APPRENTICE_CORDELIA, 15, REPAIR_SECONDS, left)))
 		{
 			return repairPouches(s).toBuilder().headline("Repair your pouches, then enter the portal").urgency(Urgency.HIGH).build();
 		}
@@ -3037,6 +3048,11 @@ public class Planner
 		boolean noAltarYet = s.getActiveElemental() == null && s.getActiveCatalytic() == null;
 		if (stay && (betweenRounds || s.energyCapped() || tooLateForLoad(s, toClose)))
 		{
+			int start = s.getSecondsToStart();
+			if (pouchesWantRepair(s) && s.canCastAstralContact() && (start < 0 || start >= REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES))
+			{
+				return repairPouches(s);
+			}
 			// From the moment the rift has closed until the next game the remains cannot be mined.
 			return betweenRounds && (s.getMaxPower() <= 0 || s.getPower() < s.getMaxPower())
 				? Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait here, then mine as the game starts")

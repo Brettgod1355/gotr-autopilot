@@ -32,12 +32,10 @@ package com.fabulousotter.gotr;
 final class WhatsNew
 {
 	/** The same as the version in runelite-plugin.properties. */
-	static final String VERSION = "1.1";
+	static final String VERSION = "1.1.1";
 	static final String[] NOTES = {
-		"Solo strategy now works properly.",
-		"You can easily win solo games by following the plugin.",
-		"Mass: better at when to mine, craft and take the portal.",
-		"New: altar countdowns, points this game, guards against mis-clicks.",
+		"Tells you to repair nearly worn pouches before the next game.",
+		"Astral Contact counts for it too, also inside the last portal.",
 	};
 
 	/**

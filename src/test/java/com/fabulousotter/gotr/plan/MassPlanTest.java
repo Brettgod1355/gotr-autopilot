@@ -870,6 +870,49 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void aNearlyWornPouchIsRepairedBetweenGames()
+	{
+		PouchState intact = new PouchState(PouchType.COLOSSAL, 0, 35, false), worn = new PouchState(PouchType.COLOSSAL, 0, 30, true);
+		Snapshot inside = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.ENDED).maxPower(1000).power(1000).freeSlots(20).unchargedCells(10).chisel(true).pickaxe(true)
+			.runecraftLevel(85).pouches(ImmutableList.of(intact)).pouchesWearing(ImmutableList.of("colossal")).noPearlToFetch(true)
+			.travelTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 6, Target.PORTAL, 12)).portalTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 10)).build();
+		for (Strategy strategy : new Strategy[]{Strategy.MASS, Strategy.GENERAL})
+		{
+			PlannerSettings c = PlannerSettings.builder().strategy(strategy).build();
+			for (Snapshot s : new Snapshot[]{inside, inside.toBuilder().pouches(ImmutableList.of(worn)).pouchesWearing(ImmutableList.of()).build()})
+			{
+				Snapshot pearl = s.toBuilder().abyssalPearl(true).abyssalPearls(15).build();
+				Snapshot contact = s.toBuilder().lunarSpellbook(true).magicLevel(67).contactRunes(true).build();
+				for (Snapshot now : new Snapshot[]{pearl, pearl.toBuilder().phase(GamePhase.CLOSING).secondsToRiftClose(10).build()})
+				{
+					assertEquals(Target.APPRENTICE_CORDELIA, planner.plan(now, c).getTarget());
+				}
+				// The last portal is open: first the repair if there is time for both.
+				Snapshot open = pearl.toBuilder().portalOpen(true).portalSecondsRemaining(20).build();
+				assertEquals("Repair your pouches, then enter the portal", planner.plan(open, c).getHeadline());
+				assertEquals(Step.ENTER_PORTAL, planner.plan(open.toBuilder().portalSecondsRemaining(9).build(), c).getStep());
+				// The Dark Mage is asked from anywhere, so also in there, but not while the game is about to start.
+				for (Snapshot now : new Snapshot[]{contact, contact.toBuilder().phase(GamePhase.COUNTDOWN).secondsToStart(25).build(), contact.toBuilder().location(Location.LOBBY).build(),
+					contact.toBuilder().location(Location.HUGE_REMAINS).build(), contact.toBuilder().location(Location.HUGE_REMAINS).phase(GamePhase.COUNTDOWN).secondsToStart(20).build()})
+				{
+					assertEquals(now.getLocation() + " " + now.getPhase(), Spell.ASTRAL_CONTACT, planner.plan(now, c).getSpell());
+				}
+				assertEquals(Step.ENTER_PORTAL, planner.plan(contact.toBuilder().portalOpen(true).portalSecondsRemaining(20).build(), c).getStep());
+				Snapshot soon = contact.toBuilder().location(Location.HUGE_REMAINS).phase(GamePhase.COUNTDOWN).secondsToStart(4).power(0).build();
+				assertEquals(Step.WAIT_FOR_PORTAL, planner.plan(soon, c).getStep());
+				assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(soon.toBuilder().lastStep(Step.PRE_REPAIR_POUCHES).build(), c).getStep());
+				// In there without the spell, or with nothing to repair, it waits.
+				assertEquals(Step.WAIT_FOR_PORTAL, planner.plan(pearl.toBuilder().location(Location.HUGE_REMAINS).build(), c).getStep());
+				Snapshot fine = contact.toBuilder().pouches(ImmutableList.of(intact)).pouchesWearing(ImmutableList.of()).build();
+				for (Location at : new Location[]{Location.TEMPLE, Location.LOBBY, Location.HUGE_REMAINS})
+				{
+					assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(fine.toBuilder().location(at).build(), c).getStep());
+				}
+			}
+		}
+	}
+
+	@Test
 	public void aNearlyWornPouchIsRepairedWithThePearlInHand()
 	{
 		// Recorded: in with 16 pearls and three fills left in the pouch, and "Collect uncharged cells".
