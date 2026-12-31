@@ -1150,6 +1150,7 @@ public class GotrAutopilotPlugin extends Plugin
 			.depositRunes(config.depositRunes())
 			.leaveAfterGame(config.leaveAfterGame().appliesTo(config.strategy()))
 			.massBuildsBefore(config.massBuildsBefore())
+			.leaveMineSeconds(config.leaveMineSeconds())
 			.mineAfterOpening(config.mineAfterOpening())
 			.build();
 	}

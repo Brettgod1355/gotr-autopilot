@@ -93,6 +93,9 @@ public class PlannerSettings
 	// Mass: what is built between games gives no energy, and on a busy world the others see to it.
 	@Builder.Default
 	boolean massBuildsBefore = false;
+	// Mass: the seconds before the first altars at which the opening run ends; 0: worked out.
+	@Builder.Default
+	int leaveMineSeconds = 0;
 
 	public boolean buildsBeforeGame()
 	{

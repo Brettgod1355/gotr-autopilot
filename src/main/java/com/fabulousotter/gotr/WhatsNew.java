@@ -38,6 +38,7 @@ final class WhatsNew
 		"Choose pearls or Astral Contact for it in the settings.",
 		"Solo tells you to take a chisel: without one you cannot win.",
 		"New notifications: before a game, and when to act at once. Off at first.",
+		"Mass: choose when to leave the mine, or leave it to the plugin.",
 		"No more double runes next to Guardians of the Rift Helper.",
 	};
 

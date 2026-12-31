@@ -2671,6 +2671,10 @@ public class Planner
 		{
 			return -1;
 		}
+		if (c.getStrategy() == Strategy.MASS && c.getLeaveMineSeconds() > 0)
+		{
+			return Math.max(0, rot - c.getLeaveMineSeconds());
+		}
 		return Math.max(0, rot - openingReturnSeconds(s, c) - openingCraftSeconds(s));
 	}
 

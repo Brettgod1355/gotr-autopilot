@@ -255,6 +255,25 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@Range(
+		max = 60
+	)
+	@ConfigItem(
+		keyName = "leaveMineSeconds",
+		name = "Leave mine at (s)",
+		description = "How long before the first altars open you stop mining and go<br>"
+			+ "to craft. 0 is automatic, the best for most: it works out your<br>"
+			+ "way back and how fast you craft, for a first load as the altars<br>"
+			+ "open. Take your time and have a large pouch? Try 30 to 40, for<br>"
+			+ "a larger first load",
+		section = massSection,
+		position = 1
+	)
+	default int leaveMineSeconds()
+	{
+		return 0;
+	}
+
+	@Range(
 		min = 1,
 		max = 68
 	)

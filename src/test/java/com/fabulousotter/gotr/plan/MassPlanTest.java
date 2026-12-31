@@ -93,6 +93,17 @@ public class MassPlanTest
 		assertEquals(Step.MINE_FRAGMENTS, early.getStep());
 		assertEquals("70 fragments", early.getDetail());
 		assertEquals("70 fragments - Leave in 12s", planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getDetail());
+		// Or at the seconds chosen, by this strategy alone.
+		PlannerSettings chosen = MASS.toBuilder().leaveMineSeconds(35).build();
+		assertEquals("70 fragments - Leave in 5s", planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), chosen).getDetail());
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().altarSecondsRemaining(36).build(), chosen).getStep());
+		for (int left = 35; left >= 25; left--)
+		{
+			assertEquals("" + left, Step.CRAFT_ESSENCE, planner.plan(s.toBuilder().altarSecondsRemaining(left).build(), chosen).getStep());
+		}
+		assertEquals(Step.MINE_FRAGMENTS, planner.plan(s.toBuilder().altarSecondsRemaining(24).build(), MASS.toBuilder().leaveMineSeconds(20).build()).getStep());
+		PlannerSettings general = PlannerSettings.builder().strategy(Strategy.GENERAL).build();
+		assertEquals(planner.plan(s.toBuilder().altarSecondsRemaining(60).build(), general), planner.plan(s.toBuilder().altarSecondsRemaining(60).build(), general.toBuilder().leaveMineSeconds(60).build()));
 		// Shown on the remains as well.
 		assertEquals(12, planner.plan(s.toBuilder().altarSecondsRemaining(40).build(), MASS).getLeaveInSeconds());
 		assertEquals(-1, planner.plan(s.toBuilder().altarSecondsRemaining(80).build(), MASS).getLeaveInSeconds());
