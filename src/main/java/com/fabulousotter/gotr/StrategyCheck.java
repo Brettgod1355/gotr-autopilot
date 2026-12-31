@@ -39,7 +39,7 @@ import net.runelite.http.api.worlds.World;
 import net.runelite.http.api.worlds.WorldResult;
 
 /**
- * Whether the chosen strategy fits the company: Solo among many others, or Mass with nobody else there,
+ * Whether the chosen strategy fits the company: Solo among many others, General on a mass world, or either of the others with nobody else there,
  * gives advice for a game that is not being played.
  */
 @Singleton
@@ -122,7 +122,12 @@ class StrategyCheck
 		{
 			return "You're on Solo, but " + (labelled ? "this is a mass world" : most + " other players are here") + ". Switch Strategy to Mass in the settings.";
 		}
-		return strategy == Strategy.MASS && !labelled && alone ? "You're alone here. Switch Strategy to Solo in the settings." : null;
+		// A crowd elsewhere may be the team that General is for.
+		if (strategy == Strategy.GENERAL && labelled)
+		{
+			return "You're on " + strategy + ", but this is a mass world. Switch Strategy to Mass in the settings.";
+		}
+		return strategy != Strategy.SOLO && !labelled && alone ? "You're alone here. Switch Strategy to Solo in the settings." : null;
 	}
 
 	// Null while the list of worlds is not there yet.

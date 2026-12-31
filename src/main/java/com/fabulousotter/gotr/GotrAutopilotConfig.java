@@ -351,8 +351,9 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "strategyWarning",
 		name = "Warn if it does not fit",
-		description = "A line in the overlay when you use Solo on a mass world or<br>"
-			+ "with many others around, or Mass with nobody else there",
+		description = "A line in the overlay when you use Solo or General / team on a<br>"
+			+ "mass world, Solo with many others around, or Mass or<br>"
+			+ "General / team with nobody else there",
 		section = strategySection,
 		position = 1
 	)

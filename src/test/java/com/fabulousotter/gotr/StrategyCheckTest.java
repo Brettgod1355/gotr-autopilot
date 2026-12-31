@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 public class StrategyCheckTest
 {
 	private static final String MASS_WORLD = "You're on Solo, but this is a mass world. Switch Strategy to Mass in the settings.";
+	private static final String GENERAL_THERE = "You're on General / team, but this is a mass world. Switch Strategy to Mass in the settings.";
 	private static final String SIX_OTHERS = "You're on Solo, but 6 other players are here. Switch Strategy to Mass in the settings.";
 	private static final String ALONE = "You're alone here. Switch Strategy to Solo in the settings.";
 
@@ -58,7 +59,7 @@ public class StrategyCheckTest
 	}
 
 	@Test
-	public void soloOnAMassWorldIsWarnedAboutFromTheLobbyOn()
+	public void soloAndGeneralOnAMassWorldAreWarnedAboutFromTheLobbyOn()
 	{
 		for (int world : new int[]{409, 635})
 		{
@@ -66,7 +67,8 @@ public class StrategyCheckTest
 			assertEquals(MASS_WORLD, check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), Strategy.SOLO));
 			assertEquals(MASS_WORLD, check.tick(at(Location.ALTAR_ROOM, GamePhase.ACTIVE, -1), Strategy.SOLO));
 			assertNull(check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), Strategy.MASS));
-			assertNull(check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), Strategy.GENERAL));
+			assertEquals(GENERAL_THERE, check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), Strategy.GENERAL));
+			assertEquals(GENERAL_THERE, check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.GENERAL));
 		}
 		when(client.getWorld()).thenReturn(353);
 		assertNull(check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), Strategy.SOLO));
@@ -85,23 +87,25 @@ public class StrategyCheckTest
 		others(0);
 		assertEquals(SIX_OTHERS, check.tick(at(Location.ALTAR_ROOM, GamePhase.ACTIVE, -1), Strategy.SOLO));
 		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.MASS));
+		assertNull("a team", check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.GENERAL));
 		check.tick(at(Location.TEMPLE, GamePhase.ENDED, -1), Strategy.SOLO);
 		assertNull(check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 50), Strategy.SOLO));
 	}
 
 	@Test
-	public void massAloneIsToldOfSoloShortlyBeforeTheStart()
+	public void massAndGeneralAloneAreToldOfSoloShortlyBeforeTheStart()
 	{
 		for (int left = 45; left > StrategyCheck.ALONE_SECONDS; left--)
 		{
-			assertNull(check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, left), Strategy.MASS));
+			assertNull(check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, left), left % 2 == 0 ? Strategy.MASS : Strategy.GENERAL));
 		}
 		assertEquals(ALONE, check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, StrategyCheck.ALONE_SECONDS), Strategy.MASS));
 		assertEquals(ALONE, check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.MASS));
 		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.SOLO));
-		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.GENERAL));
+		assertEquals(ALONE, check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.GENERAL));
 		// Someone after all.
 		others(1);
+		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.GENERAL));
 		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.MASS));
 		others(0);
 		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.MASS));
