@@ -26,7 +26,7 @@ package com.fabulousotter.gotr.overlay;
 
 import com.fabulousotter.gotr.GotrAutopilotConfig;
 import com.fabulousotter.gotr.GotrAutopilotPlugin;
-import com.fabulousotter.gotr.RiftHelper;
+import com.fabulousotter.gotr.OtherPlugins;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Target;
@@ -89,16 +89,16 @@ public class SceneOverlay extends Overlay
 	private final GotrAutopilotConfig config;
 	private final ModelOutlineRenderer modelOutlineRenderer;
 	private final ItemManager itemManager;
-	private final RiftHelper riftHelper;
+	private final OtherPlugins otherPlugins;
 	// Rune sprites by altar, fetched once and drawn over the active portal guardians.
 	private final Map<Altar, BufferedImage> runeImages = new EnumMap<>(Altar.class);
 	private final Map<Altar, BufferedImage> talismanImages = new EnumMap<>(Altar.class);
 
 	@Inject
 	SceneOverlay(Client client, GotrAutopilotPlugin plugin, GotrAutopilotConfig config, ModelOutlineRenderer modelOutlineRenderer,
-		ItemManager itemManager, RiftHelper riftHelper)
+		ItemManager itemManager, OtherPlugins otherPlugins)
 	{
-		this.riftHelper = riftHelper;
+		this.otherPlugins = otherPlugins;
 		this.itemManager = itemManager;
 		this.client = client;
 		this.plugin = plugin;
@@ -248,23 +248,21 @@ public class SceneOverlay extends Overlay
 		{
 			return;
 		}
-		// What Guardians of the Rift Helper draws there already is left to it.
-		if (drawsIcon(config, riftHelper, true))
+		// What another plugin draws there already is left to it.
+		if (config.altarRunes())
 		{
-			drawRuneOver(graphics, s.getActiveElemental(), s.getTalismans());
-			drawRuneOver(graphics, s.getActiveCatalytic(), s.getTalismans());
-		}
-		// A talisman in the bag opens its altar regardless of the rotation: it takes the rune's place.
-		for (Altar altar : s.getTalismans())
-		{
-			boolean open = altar == s.getActiveElemental() || altar == s.getActiveCatalytic();
-			if (!drawsIcon(config, riftHelper, open))
+			drawRuneOver(graphics, s, s.getActiveElemental());
+			drawRuneOver(graphics, s, s.getActiveCatalytic());
+			// A talisman in the bag opens its altar regardless of the rotation: it takes the rune's place.
+			for (Altar altar : s.getTalismans())
 			{
-				continue;
+				if (!otherPlugins.drawsIcon(s, altar))
+				{
+					drawOverGuardian(graphics, altar, talismanImages.computeIfAbsent(altar, a -> itemManager.getImage(a.getTalismanItemId())));
+				}
 			}
-			drawOverGuardian(graphics, altar, talismanImages.computeIfAbsent(altar, a -> itemManager.getImage(a.getTalismanItemId())));
 		}
-		if (config.altarCountdown() && !riftHelper.isActive() && s.getAltarSecondsRemaining() >= 0)
+		if (config.altarCountdown() && s.getAltarSecondsRemaining() >= 0)
 		{
 			String left = plugin.getTracker().altarCountdown();
 			drawCountdown(graphics, s, s.getActiveElemental(), left);
@@ -272,18 +270,12 @@ public class SceneOverlay extends Overlay
 		}
 	}
 
-	// It draws the talisman of an altar that is not open whatever its setting for the runes says.
-	static boolean drawsIcon(GotrAutopilotConfig config, RiftHelper riftHelper, boolean open)
-	{
-		return config.altarRunes() && !(open ? riftHelper.showsRunes() : riftHelper.isActive());
-	}
-
 	// How long the altar stays open, above its rune; in the urgent colour once it closes before the player is there.
 	private void drawCountdown(Graphics2D graphics, Snapshot s, @Nullable Altar altar, String text)
 	{
 		GameObject guardian = altar == null ? null : plugin.getTracker().getPortalGuardians().get(altar);
 		BufferedImage image = runeImages.get(altar);
-		if (guardian == null)
+		if (guardian == null || otherPlugins.drawsSeconds(s, altar))
 		{
 			return;
 		}
@@ -302,9 +294,9 @@ public class SceneOverlay extends Overlay
 		return tiles != null && Math.round(tiles / 2.0 * 0.6) > s.getAltarSecondsRemaining();
 	}
 
-	private void drawRuneOver(Graphics2D graphics, @Nullable Altar altar, Set<Altar> talismans)
+	private void drawRuneOver(Graphics2D graphics, Snapshot s, @Nullable Altar altar)
 	{
-		if (altar == null || talismans.contains(altar))
+		if (altar == null || s.getTalismans().contains(altar) || otherPlugins.drawsIcon(s, altar))
 		{
 			return;
 		}

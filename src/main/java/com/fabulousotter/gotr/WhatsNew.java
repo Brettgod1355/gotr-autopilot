@@ -37,7 +37,7 @@ final class WhatsNew
 		"Tells you to repair nearly worn pouches before the next game.",
 		"Solo tells you to take a chisel: without one you cannot win.",
 		"New in the settings: notifications before a game and when urgent.",
-		"No more double runes next to Guardians of the Rift Helper.",
+		"No more double runes next to the GOTR Helper or Optimizer.",
 	};
 
 	/**

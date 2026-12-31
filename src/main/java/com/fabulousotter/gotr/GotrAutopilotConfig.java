@@ -811,8 +811,8 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "altarRunes",
 		name = "Altar runes",
 		description = "The rune of each open altar over its portal guardian, or the<br>"
-			+ "talisman you have for one. Left to Guardians of the Rift<br>"
-			+ "Helper while that shows its own",
+			+ "talisman you have for one. Not drawn where Guardians of the<br>"
+			+ "Rift Helper or Optimizer already draws it",
 		section = displaySection,
 		position = 4
 	)
@@ -826,7 +826,8 @@ public interface GotrAutopilotConfig extends Config
 		name = "Altar countdown",
 		description = "The seconds an open altar has left, above its rune. In the<br>"
 			+ "urgent colour once it closes before you can be there.<br>"
-			+ "Left to Guardians of the Rift Helper if you have that on",
+			+ "Not drawn where Guardians of the Rift Helper or Optimizer<br>"
+			+ "already draws it",
 		section = displaySection,
 		position = 5
 	)

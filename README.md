@@ -10,7 +10,7 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 
 - Automatically adjusts the 'route' based on the current minigame state, your stats, your position, and what you have equipped and in your inventory.
 - Simple instruction panel with the current step, and timers the game does not show: game clock, next portal, projected rift close, saved reward points, the points of this game so far, Binding necklace charges. Make it larger or smaller, choose what it shows, or turn it off and play by the highlights alone.
-- The rune of each open altar over its portal guardian, with the seconds it has left. Each can be turned off. If you also use Guardians of the Rift Helper, what it already draws there is not drawn twice.
+- The rune of each open altar over its portal guardian, with the seconds it has left. Each can be turned off. If you also use Guardians of the Rift Helper or Optimizer, what they already draw there is not drawn twice.
 - The current objective outlined, with a path drawn taking you there.
 - Item highlights for what the current step uses (essence, cells, pouches, runes).
 - A hint arrow and an optional notification when the step changes after a longer AFK stint, another before a game starts, as many seconds ahead as you like, and one for when you have to act at once.

@@ -197,7 +197,7 @@ public class GotrAutopilotPlugin extends Plugin
 	private StrategyCheck strategyCheck;
 
 	@Inject
-	private RiftHelper riftHelper;
+	private OtherPlugins otherPlugins;
 
 	@Inject
 	private TreeHider treeHider;
@@ -278,8 +278,8 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.register(tracker);
 		eventBus.register(menuGuard);
 		eventBus.register(chatLines);
-		eventBus.register(riftHelper);
-		riftHelper.look();
+		eventBus.register(otherPlugins);
+		otherPlugins.look();
 		renderCallbackManager.register(drawListener);
 		clientThread.invokeLater(tracker::primeFromClient);
 	}
@@ -290,7 +290,7 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.unregister(tracker);
 		eventBus.unregister(menuGuard);
 		eventBus.unregister(chatLines);
-		eventBus.unregister(riftHelper);
+		eventBus.unregister(otherPlugins);
 		chatLines.clear();
 		renderCallbackManager.unregister(drawListener);
 		overlayManager.remove(instructionOverlay);
