@@ -32,13 +32,11 @@ package com.fabulousotter.gotr;
 final class WhatsNew
 {
 	/** The same as the version in runelite-plugin.properties. */
-	static final String VERSION = "1.1.1";
+	static final String VERSION = "1.2";
 	static final String[] NOTES = {
 		"Tells you to repair nearly worn pouches before the next game.",
-		"Choose pearls or Astral Contact for it in the settings.",
 		"Solo tells you to take a chisel: without one you cannot win.",
-		"New notifications: before a game, and when to act at once. Off at first.",
-		"Mass: choose when to leave the mine, or leave it to the plugin.",
+		"New in the settings: notifications before a game and when urgent.",
 		"No more double runes next to Guardians of the Rift Helper.",
 	};
 
