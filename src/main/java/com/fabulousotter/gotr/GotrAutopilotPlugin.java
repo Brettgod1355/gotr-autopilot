@@ -460,6 +460,10 @@ public class GotrAutopilotPlugin extends Plugin
 		lastTile = next.getTarget() == Target.CELL_TILE || next.getTarget() == Target.BARRIER ? next.getLocation() : null;
 		snapshot = s;
 		instruction = next;
+		if (strategyWarning == null && next.getStep() != Step.TAKE_CHISEL && s.getLocation() != Location.LOBBY && Planner.lacksChisel(s, settings))
+		{
+			strategyWarning = "You have no chisel to make guardians. The weak cell table has one: right-click, Take-chisel.";
+		}
 
 		boolean altarSwitched = next.getStep() == Step.GO_TO_ALTAR && lastStep == Step.GO_TO_ALTAR
 			&& next.getAltar() != null && next.getAltar() != lastAltar;

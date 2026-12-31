@@ -283,6 +283,8 @@ public class Planner
 	private static final int REPAIR_BEFORE_CLOSE_SECONDS = 90;
 	/** Seconds before the game starts under which runes are no longer locked just for later. */
 	private static final int LOCK_RUNES_SECONDS = 40;
+	// Solo: this close to the start the barrier comes before a chisel, which can still be fetched after it.
+	private static final int CHISEL_BEFORE_START_SECONDS = 12;
 	// Solo: the steps that follow from the one before in at least 95 of 100 simulated games.
 	private static final Set<Step> CERTAIN_ENOUGH = ImmutableSet.of(Step.CELL_GUARDIAN, Step.CELL_BARRIER_BUILD, Step.CELL_BARRIER_UPGRADE,
 		Step.CELL_BARRIER_RECHARGE, Step.PRE_TAKE_WEAK_CELL, Step.PRE_BUILD_GUARDIAN, Step.PRE_BUILD_BARRIER);
@@ -494,6 +496,19 @@ public class Planner
 		return null;
 	}
 
+	/** Solo is won behind its guardians, and none is made without a chisel. */
+	public static boolean lacksChisel(Snapshot s, PlannerSettings c)
+	{
+		return c.getStrategy() == Strategy.SOLO && !s.isChisel() && c.getDesiredGuardians() > 0;
+	}
+
+	private static Instruction takeChisel(Snapshot s)
+	{
+		return Instruction.builder().step(Step.TAKE_CHISEL).headline("Take a chisel from the weak cell table")
+			.detail((s.getFreeSlots() > 0 ? "" : "Make room for it - ") + "Right-click the weak cells and choose Take-chisel - Without one you cannot make guardians, and solo is lost without them")
+			.how("Right-click: Take-chisel").target(Target.WEAK_CELL_TABLE).urgency(Urgency.HIGH).build();
+	}
+
 	private Instruction lobby(Snapshot s, PlannerSettings c)
 	{
 		if (pouchesWantRepair(s) && s.canCastAstralContact())
@@ -538,6 +553,11 @@ public class Planner
 			String repair = "Once inside, have Apprentice Cordelia repair your pouches first";
 			detail = detail.isEmpty() ? repair : detail + " - " + repair;
 		}
+		if (lacksChisel(s, c))
+		{
+			String chisel = "Solo needs a chisel, to make guardians: bring one, or take one from the weak cell table inside";
+			detail = detail.isEmpty() ? chisel : detail + " - " + chisel;
+		}
 		return Instruction.builder().step(Step.IDLE_LOBBY).headline("Waiting for the next game")
 			.detail(detail).urgency(Urgency.INFO).build();
 	}
@@ -576,6 +596,11 @@ public class Planner
 		}
 		// With nothing to deposit yet, runes to keep are locked while there is time, for the deposits to come.
 		boolean timeToLock = t < 0 || t >= (s.getLastStep() == Step.DEPOSIT_RUNES ? LOCK_RUNES_SECONDS / 2 : LOCK_RUNES_SECONDS);
+		if (lacksChisel(s, c) && s.getPhase() != GamePhase.ACTIVE && s.isWeakCellTablePresent()
+			&& (t < 0 || t >= CHISEL_BEFORE_START_SECONDS || s.getLastStep() == Step.TAKE_CHISEL))
+		{
+			return takeChisel(s);
+		}
 		// The pouches first: the runes can go in the pool at any time, and a pouch that holds less costs essence on every trip.
 		if (s.anyPouchDegraded() && s.canRepairPouches())
 		{
@@ -1251,7 +1276,16 @@ public class Planner
 	{
 		int rot = s.getAltarSecondsRemaining();
 		boolean early = rot >= 0 ? rot > SOLO_SETUP_UNTIL_SECONDS : s.getSecondsSinceStart() >= 0 && s.getSecondsSinceStart() < 60;
-		if (!early || altarsOpen(s) || pastOpening(s) || !soloSetupLeft(s, c))
+		if (!early || altarsOpen(s) || pastOpening(s))
+		{
+			return null;
+		}
+		// The barrier in hand first, then the chisel for the guardian.
+		if (lacksChisel(s, c) && s.isWeakCellTablePresent() && s.getFreeSlots() > 0 && (s.getChargedCell() == null || soloTile(s) == null))
+		{
+			return takeChisel(s);
+		}
+		if (!soloSetupLeft(s, c))
 		{
 			return null;
 		}
@@ -3637,6 +3671,11 @@ public class Planner
 				.headline(makeGuardian(tier, alignment))
 				.detail("Use the cell on the essence pile")
 				.target(pileFor(alignment)).items(cell).build();
+		}
+		// The table is by the essence piles, so the guardian is only a few seconds later.
+		if (wantGuardian && lacksChisel(s, c) && s.isWeakCellTablePresent() && s.getFreeSlots() > 0 && !soloBarrierFirst(s, c, tier))
+		{
+			return takeChisel(s);
 		}
 		// Without a chisel the cell goes to a barrier instead; say why, as the guardian was wanted.
 		String note = wantGuardian && !s.isChisel() ? NO_CHISEL : "";

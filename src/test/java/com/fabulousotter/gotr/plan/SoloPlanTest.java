@@ -517,6 +517,41 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void aChiselIsFetchedFirst()
+	{
+		// Reported: a first solo game with hardly any essence made, one cell after the other for the barrier, and lost. No chisel in the bag.
+		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsSinceStart(-1).secondsToStart(40).chisel(false).guardiansActive(0).unchargedCells(0).freeSlots(20).weakCellTablePresent(true).build();
+		Instruction take = planner.plan(s, SOLO);
+		assertEquals(Step.TAKE_CHISEL, take.getStep());
+		assertEquals(Target.WEAK_CELL_TABLE, take.getTarget());
+		assertTrue(take.getDetail(), take.getDetail().contains("choose Take-chisel"));
+		assertEquals(Step.TAKE_CHISEL, planner.plan(s.toBuilder().secondsToStart(-1).phase(GamePhase.WAITING).build(), SOLO).getStep());
+		assertTrue(planner.plan(s.toBuilder().freeSlots(0).build(), SOLO).getDetail().startsWith("Make room for it"));
+		// The barrier first with the game about to start, then the chisel.
+		assertNotEquals(Step.TAKE_CHISEL, planner.plan(s.toBuilder().secondsToStart(8).build(), SOLO).getStep());
+		Snapshot begun = s.toBuilder().phase(GamePhase.ACTIVE).secondsToStart(-1).secondsSinceStart(5).altarSecondsRemaining(115).anyPortalThisGame(false).altarVisitedThisGame(false).build();
+		assertEquals(Step.TAKE_CHISEL, planner.plan(begun, SOLO).getStep());
+		// In the middle of a game once there is a cell for a guardian, but not before a barrier about to fall with a guardian standing.
+		Snapshot cell = game().chisel(false).guardiansActive(0).chargedCell(CellTier.STRONG).freeSlots(20).weakCellTablePresent(true).barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 90))).build();
+		assertEquals(Step.TAKE_CHISEL, planner.plan(cell, SOLO).getStep());
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(cell.toBuilder().chisel(true).build(), SOLO).getStep());
+		assertNotEquals(Step.TAKE_CHISEL, planner.plan(cell.toBuilder().guardiansActive(1).barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.STRONG, 8))).build(), SOLO).getStep());
+		// Outside it is said. Nobody else needs one, nor who wants no guardians.
+		Snapshot lobby = s.toBuilder().location(Location.LOBBY).build();
+		assertTrue(planner.plan(lobby, SOLO).getDetail().contains("Solo needs a chisel"));
+		assertFalse(planner.plan(lobby.toBuilder().chisel(true).build(), SOLO).getDetail().contains("chisel"));
+		for (PlannerSettings c : new PlannerSettings[]{PlannerSettings.builder().strategy(Strategy.MASS).build(), PlannerSettings.builder().strategy(Strategy.GENERAL).build(),
+			SOLO.toBuilder().desiredGuardians(0).build()})
+		{
+			for (Snapshot now : new Snapshot[]{s, begun, cell})
+			{
+				assertNotEquals(Step.TAKE_CHISEL, planner.plan(now, c).getStep());
+			}
+			assertFalse(planner.plan(lobby, c).getDetail().contains("chisel"));
+		}
+	}
+
+	@Test
 	public void aPouchNearlyWornIsRepairedWithAstralContactIfThereIsTime()
 	{
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsSinceStart(-1).secondsToStart(50).unchargedCells(0).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false)))

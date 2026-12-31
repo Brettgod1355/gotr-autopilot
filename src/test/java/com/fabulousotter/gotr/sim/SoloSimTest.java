@@ -43,4 +43,23 @@ public class SoloSimTest
 		// Once in some 600 games the seconds fall so that it does, and not evenly. A rule that swaps does it far more often.
 		assertTrue(count.toString(), count.values().stream().mapToInt(n -> n).sum() <= 10);
 	}
+
+	@Test
+	public void whoeverComesWithoutAChiselWinsWithTheOneInside()
+	{
+		int with = 0, without = 0;
+		for (int seed = 0; seed < 400; seed++)
+		{
+			SoloGame game = new SoloGame(seed, 69, 16);
+			game.play();
+			with += game.result.startsWith("won") ? 1 : 0;
+			SoloGame bare = new SoloGame(seed, 69, 16);
+			bare.chisel = false;
+			bare.play();
+			without += bare.result.startsWith("won") ? 1 : 0;
+		}
+		System.out.println("ROW of 400 won: " + with + " with a chisel, " + without + " without one at first");
+		// Without any it is none in a hundred.
+		assertTrue(with + " with, " + without + " without", without >= with - 30);
+	}
 }

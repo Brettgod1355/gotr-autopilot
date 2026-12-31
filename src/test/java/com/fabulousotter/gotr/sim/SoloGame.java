@@ -53,6 +53,7 @@ class SoloGame
 	int tick = -50, power = 26, frags, ess, pouched, stones, catalytic, elE, catE, cells, portalEnd = -1000, stonesUsed;
 	CellTier cell;
 	boolean setupDone;
+	boolean chisel = true;
 	WorldPoint me = p(3615, 9480);
 	Location loc = Location.TEMPLE;
 	Altar room, el, cat;
@@ -195,7 +196,7 @@ class SoloGame
 			.portalSecondsRemaining(portal ? (int) ((portalEnd - tick) * 0.6) : -1).secondsToNextPortal(tick >= 0 && !portal ? next : -1)
 			.secondsSinceLastPortal(sec >= 160 ? (sec - 160) % 140 : -1).anyPortalThisGame(sec >= 160).altarVisitedThisGame(setupDone)
 			.guardiansActive(guards.size()).guardiansMax(2).guardianTiers(tiers).guardianHealth(low).fragments(frags).essence(ess).elementalStones(stones - catalytic).catalyticStones(catalytic).elementalEnergy(elE).catalyticEnergy(catE)
-			.chargedCell(cell).unchargedCells(cells).chisel(true).pickaxe(true).freeSlots(Math.max(0, free())).pouches(po).runecraftLevel(rc).agilityLevel(59)
+			.chargedCell(cell).unchargedCells(cells).chisel(chisel).pickaxe(true).freeSlots(Math.max(0, free())).pouches(po).runecraftLevel(rc).agilityLevel(59)
 			.magicLevel(50).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).talismans(ImmutableSet.copyOf(talismans))
 			.portalGuardians(ImmutableMap.of(Altar.FIRE, ALTARS.get(Altar.FIRE), Altar.BLOOD, ALTARS.get(Altar.BLOOD))).barriers(b).barrierTicks(ImmutableMap.of(CENTRE, d(me, CENTRE))).emptyTiles(e).brokenTiles(k)
 			.weakCellTablePresent(loc == Location.TEMPLE).travelTicks(tr).returnTicks(ret).guardianTravelTicks(ga).chosenTile(lastTile)
@@ -413,6 +414,10 @@ class SoloGame
 		{
 			case PRE_TAKE_CELLS :
 				cells = 10;
+				change++;
+				break;
+			case TAKE_CHISEL :
+				chisel = true;
 				change++;
 				break;
 			case PRE_TAKE_WEAK_CELL :
