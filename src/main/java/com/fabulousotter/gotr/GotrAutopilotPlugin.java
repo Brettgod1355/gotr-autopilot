@@ -217,6 +217,7 @@ public class GotrAutopilotPlugin extends Plugin
 	private final Planner planner = new Planner();
 	private final AltarWait altarWait = new AltarWait();
 	private final StartAlert startAlert = new StartAlert();
+	private final UrgentAlert urgentAlert = new UrgentAlert();
 
 	@Getter
 	private Snapshot snapshot = Snapshot.OUTSIDE;
@@ -332,6 +333,7 @@ public class GotrAutopilotPlugin extends Plugin
 		lastStep = Step.NOT_IN_GAME;
 		altarWait.reset();
 		startAlert.reset();
+		urgentAlert.reset();
 		lastAltar = null;
 		lastTile = null;
 		sceneVersion = -1;
@@ -466,6 +468,12 @@ public class GotrAutopilotPlugin extends Plugin
 			strategyWarning = "You have no chisel to make guardians. The weak cell table has one: right-click, Take-chisel.";
 		}
 
+		// Its own notification, so the one for a new step is not sent as well.
+		boolean urgent = urgentAlert.due(next) && config.urgentNotification().isEnabled();
+		if (urgent)
+		{
+			notifier.notify(config.urgentNotification(), next.getHeadline());
+		}
 		boolean altarSwitched = next.getStep() == Step.GO_TO_ALTAR && lastStep == Step.GO_TO_ALTAR
 			&& next.getAltar() != null && next.getAltar() != lastAltar;
 		if (next.getStep() != lastStep || altarSwitched)
@@ -475,7 +483,7 @@ public class GotrAutopilotPlugin extends Plugin
 			boolean afterLongStint = altarSwitched || (tick - stepStartTick) * 0.6 >= config.notifyAfterSeconds();
 			lastStep = next.getStep();
 			stepStartTick = tick;
-			announce(next, afterLongStint);
+			announce(next, afterLongStint && !urgent);
 		}
 		lastAltar = next.getAltar();
 

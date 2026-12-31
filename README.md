@@ -13,7 +13,7 @@ GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for 
 - The rune of each open altar over its portal guardian, with the seconds it has left. Each can be turned off. If you also use Guardians of the Rift Helper, what it already draws there is not drawn twice.
 - The current objective outlined, with a path drawn taking you there.
 - Item highlights for what the current step uses (essence, cells, pouches, runes).
-- A hint arrow and an optional notification when the step changes after a longer AFK stint, and another before a game starts, as many seconds ahead as you like.
+- A hint arrow and an optional notification when the step changes after a longer AFK stint, another before a game starts, as many seconds ahead as you like, and one for when you have to act at once.
 - Tells you when it's safe to exit after a game, and when it's not, to avoid losing points. Optionally has you wait by the barrier and leave after each game.
 - Hides The Great Guardian when a cell is to be placed on a tile to avoid mis-clicks.
 - Leaves out portals and altars you cannot reach in time.

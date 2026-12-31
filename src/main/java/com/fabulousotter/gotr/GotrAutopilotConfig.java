@@ -694,12 +694,26 @@ public interface GotrAutopilotConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "urgentNotification",
+		name = "Notify when urgent",
+		description = "Notification when you have to act at once, as for a portal that<br>"
+			+ "will not stay open: when the path and the label turn to the<br>"
+			+ "urgent colour. About 4 times in a mass game and 8 in a solo one",
+		section = notificationSection,
+		position = 2
+	)
+	default Notification urgentNotification()
+	{
+		return Notification.OFF;
+	}
+
+	@ConfigItem(
 		keyName = "gameStartNotification",
 		name = "Notify before a game",
 		description = "Notification shortly before the next game starts, in the lobby<br>"
 			+ "and inside",
 		section = notificationSection,
-		position = 2
+		position = 3
 	)
 	default Notification gameStartNotification()
 	{
@@ -716,7 +730,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "How many seconds before the start that notification comes. The<br>"
 			+ "game announces the last 30: more than that is an estimate",
 		section = notificationSection,
-		position = 3
+		position = 4
 	)
 	default int gameStartSeconds()
 	{
@@ -833,7 +847,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Steps in chat",
 		description = "Also print each new step as a game message",
 		section = notificationSection,
-		position = 4
+		position = 5
 	)
 	default boolean chatSteps()
 	{
@@ -885,7 +899,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "A message in chat the first time you log in after an<br>"
 			+ "update, saying what is new",
 		section = notificationSection,
-		position = 5
+		position = 6
 	)
 	default boolean updateMessage()
 	{

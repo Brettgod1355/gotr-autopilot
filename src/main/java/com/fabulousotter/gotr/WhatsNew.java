@@ -37,7 +37,7 @@ final class WhatsNew
 		"Tells you to repair nearly worn pouches before the next game.",
 		"Choose pearls or Astral Contact for it in the settings.",
 		"Solo tells you to take a chisel: without one you cannot win.",
-		"New: a notification before a game starts, off until you turn it on.",
+		"New notifications: before a game, and when to act at once. Off at first.",
 		"No more double runes next to Guardians of the Rift Helper.",
 	};
 
