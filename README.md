@@ -1,5 +1,9 @@
 # GOTR Autopilot
 
+[![Join the Discord](https://img.shields.io/badge/Discord-Join%20the%20chat-5865F2?logo=discord&logoColor=white)](https://discord.gg/c85DK83jWx)
+
+**Questions, ideas, a bug, or advice that looked wrong? [Come and tell me on Discord](https://discord.gg/c85DK83jWx).** It is the easiest way to reach me, and you do not need a GitHub account.
+
 GOTR Autopilot aims to make Guardians of the Rift as brain-off as possible, for people who just want to get their needle, lantern and Raiments of the Eye set without having to track timings or figure out where they need to be or what they need to be doing.
 
 [![Click to watch: a Solo game from start to finish with GOTR Autopilot](.github/images/header.jpg)](https://youtu.be/SUw522Xx_Kc)
@@ -39,17 +43,17 @@ Selectable in the Strategy settings. The panel tells you when you use Solo or Ge
 
 In RuneLite, open the Plugin Hub from the configuration panel, search for "GOTR Autopilot" and press Install.
 
-## Feedback
+## Feedback and bugs
 
-Feedback from real games is one of the best ways to help improve the plugin. Please [open an issue](https://github.com/Brettgod1355/gotr-autopilot/issues) if the advice looks wrong, and include:
+**[Join the Discord](https://discord.gg/c85DK83jWx)** for anything about the plugin: questions, suggestions, bugs, or just how your games are going. If you prefer GitHub, [open an issue](https://github.com/Brettgod1355/gotr-autopilot/issues) instead.
+
+Feedback from real games is one of the best ways to help improve the plugin. If the advice looks wrong, it helps to include what you have of this:
 
 - **A video of the full game, if you can (preferred).** It shows what the plugin said, when, and what led up to it. An unlisted YouTube link works well. Keep the instruction panel and your inventory in view, and hide your chat if you do not want it seen.
 - Without a video: a screenshot, and roughly when in the game it was.
 - The strategy you use (Mass, General or Solo), your Runecraft level, and which pouches you have.
 
 Lost games help the most, but videos of games that went well are useful too.
-
-To ask a question, make a suggestion or talk about a game, join the [Discord](https://discord.gg/c85DK83jWx).
 
 ## Credits
 
