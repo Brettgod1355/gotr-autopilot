@@ -282,7 +282,8 @@ public interface GotrAutopilotConfig extends Config
 		keyName = "portalMinCapacity",
 		name = "Portal min room",
 		description = "Only chase a portal when you have room<br>"
-			+ "for at least this much essence",
+			+ "for at least this much essence. With more<br>"
+			+ "than your inventory and pouches hold, never",
 		section = strategySection,
 		position = 8
 	)

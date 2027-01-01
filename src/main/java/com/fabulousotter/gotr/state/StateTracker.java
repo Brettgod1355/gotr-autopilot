@@ -645,6 +645,12 @@ public class StateTracker
 	// Joined during the opening, "The rift becomes active!" comes on entering. The countdown to the first altars gives the start.
 	private void correctStartFromHud()
 	{
+		// Turned on during the opening it has not heard the start: no pair of altars is open for longer than this.
+		if (!openingUnderway && phase == GamePhase.ACTIVE && hudGuardianTicks > ALTAR_TICKS + 2 && hudGuardianTicks <= FIRST_ALTARS_TICKS)
+		{
+			openingUnderway = true;
+			gameStartTick = hudTick + hudGuardianTicks - FIRST_ALTARS_TICKS;
+		}
 		if (!openingUnderway || phase != GamePhase.ACTIVE || hudGuardianTicks <= 0 || hudGuardianTicks > FIRST_ALTARS_TICKS)
 		{
 			return;

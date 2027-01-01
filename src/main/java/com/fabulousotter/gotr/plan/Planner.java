@@ -726,10 +726,11 @@ public class Planner
 		boolean roundOn = s.getPhase() == GamePhase.ACTIVE;
 		// With a load in hand there may be no slot for a cell.
 		boolean slot = !roundOn || s.getFreeSlots() > 0;
+		String cellDetail = s.getFreeSlots() > 0 ? when : "Make room for it first" + (s.getEssence() > 0 ? ": essence you have now is gone when the game starts" : "");
 		if (s.getUnchargedCells() < 10 && !weakFirst && (slot || s.getUnchargedCells() > 0))
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("Collect uncharged cells")
-				.detail(when).target(Target.UNCHARGED_CELL_TABLE).build();
+				.detail(s.getUnchargedCells() > 0 ? when : cellDetail).target(Target.UNCHARGED_CELL_TABLE).build();
 		}
 		// In the final seconds stop collecting or spending a cell and head to the remains.
 		// Solo finishes its barriers and guardian first, into the round if need be.
@@ -739,7 +740,7 @@ public class Planner
 		if ((c.buildsBeforeGame() || roundOn) && slot && !positioning && s.getChargedCell() == null && s.isWeakCellTablePresent() && cellReachable)
 		{
 			return Instruction.builder().step(Step.PRE_TAKE_WEAK_CELL).headline("Collect a weak cell")
-				.detail(when).target(Target.WEAK_CELL_TABLE).build();
+				.detail(cellDetail).target(Target.WEAK_CELL_TABLE).build();
 		}
 		if (!positioning && s.getChargedCell() != null && (c.buildsBeforeGame() || roundOn))
 		{

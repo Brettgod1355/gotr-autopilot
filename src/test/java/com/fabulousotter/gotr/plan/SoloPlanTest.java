@@ -519,7 +519,7 @@ public class SoloPlanTest
 		// After any game, then, but not after a repair.
 		assertTrue(PouchType.COLOSSAL.wearsOutSoon(40, 40));
 		assertFalse(PouchType.COLOSSAL.wearsOutSoon(0, 40));
-		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(50).unchargedCells(0).pouchesWearing(ImmutableList.of("medium")).build();
+		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(50).unchargedCells(0).freeSlots(20).pouchesWearing(ImmutableList.of("medium")).build();
 		// Out for what repairs it, and once back without it is only said.
 		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(s, SOLO).getStep());
 		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(s.toBuilder().secondsToStart(20).build(), SOLO).getStep());
@@ -1579,6 +1579,20 @@ public class SoloPlanTest
 		Snapshot out = lost.toBuilder().location(Location.LOBBY).phase(GamePhase.COUNTDOWN).secondsToStart(28).build();
 		assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(out, SOLO).getStep());
 		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(out.toBuilder().lastStep(Step.PRE_FETCH_PEARL).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void aFullBagIsToldToMakeRoomForACell()
+	{
+		Snapshot s = game().phase(GamePhase.WAITING).power(0).guardiansActive(0).anyPortalThisGame(false).altarVisitedThisGame(false).weakCellTablePresent(true)
+			.freeSlots(0).essence(20).unchargedCells(10).build();
+		Instruction weak = planner.plan(s, SOLO);
+		assertEquals(Step.PRE_TAKE_WEAK_CELL, weak.getStep());
+		assertEquals("Make room for it first: essence you have now is gone when the game starts", weak.getDetail());
+		Instruction cells = planner.plan(s.toBuilder().essence(0).unchargedCells(0).build(), SOLO);
+		assertEquals(Step.PRE_TAKE_CELLS, cells.getStep());
+		assertEquals("Make room for it first", cells.getDetail());
+		assertEquals("", planner.plan(s.toBuilder().freeSlots(3).build(), SOLO).getDetail());
 	}
 
 	@Test

@@ -276,6 +276,29 @@ public class StateTrackerTest
 	}
 
 	@Test
+	public void turnedOnDuringTheOpeningTheAltarsAreStillShut()
+	{
+		// The start was not heard: with 89 s to go the greyed out pair was taken to be open.
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		DynamicObject still = mock(DynamicObject.class);
+		GameObject water = mock(GameObject.class);
+		when(water.getId()).thenReturn(ObjectID.GOTR_PORTAL_WATER);
+		when(water.getRenderable()).thenReturn(still);
+		when(water.getWorldLocation()).thenReturn(new WorldPoint(3618, 9500, 0));
+		GameObjectSpawned spawn = new GameObjectSpawned();
+		spawn.setGameObject(water);
+		tracker.onGameObjectSpawned(spawn);
+		hud(150, 150);
+		Snapshot s = hud(151, 149);
+		assertEquals(GamePhase.ACTIVE, s.getPhase());
+		assertNull(s.getActiveElemental());
+		assertEquals(31, s.getSecondsSinceStart(), 1);
+		assertNull("the last seconds before", hud(280, 20).getActiveElemental());
+		chat(301, "Creatures from the Abyss begin their attack!");
+		assertNotNull(hud(310, 24).getActiveElemental());
+	}
+
+	@Test
 	public void theOpenAltarsAreKnownBeforeTheirStatuesMove()
 	{
 		when(player.getWorldLocation()).thenReturn(new WorldPoint(3615, 9490, 0));
