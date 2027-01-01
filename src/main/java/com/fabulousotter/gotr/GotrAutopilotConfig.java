@@ -729,8 +729,8 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "gameStartNotification",
 		name = "Notify before a game",
-		description = "Notification shortly before the next game starts, in the lobby<br>"
-			+ "and inside",
+		description = "Notification shortly before the next game starts. The game<br>"
+			+ "announces it inside only, so do not count on it in the lobby",
 		section = notificationSection,
 		position = 3
 	)

@@ -1037,6 +1037,30 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void repairingInsideTheLastPortalIsStaying()
+	{
+		Snapshot inside = game().location(Location.HUGE_REMAINS).runecraftLevel(70).magicLevel(76).power(930).portalOpen(true).portalSecondsRemaining(8)
+			.pouchesWearing(ImmutableList.of("colossal")).lunarSpellbook(true).contactRunes(true).lastStep(Step.ENTER_PORTAL).build();
+		// In with a full load, as no altar was near enough: "Repair your pouches", and two ticks later "Leave now, there is time for one more altar".
+		Snapshot full = inside.toBuilder().essence(24).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).build();
+		// In with nothing, 7:39: "Repair your pouches" for a moment, then "Mine the huge remains".
+		Snapshot empty = inside.toBuilder().essence(0).freeSlots(24).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).build();
+		for (Snapshot s : new Snapshot[]{full, empty})
+		{
+			Instruction last = null;
+			boolean repairing = false;
+			for (int close : new int[]{11, 8, 9, 7, 9, 6, 8, 5, 7, 4, 3})
+			{
+				Instruction next = planner.plan(fed(s, last).toBuilder().secondsToClose(close).build(), MASS);
+				assertTrue(close + ": " + next.getHeadline(), !repairing || next.getStep() == Step.PRE_REPAIR_POUCHES);
+				repairing = next.getStep() == Step.PRE_REPAIR_POUCHES;
+				last = next;
+			}
+			assertTrue(repairing);
+		}
+	}
+
+	@Test
 	public void stonesAreHandedInBeforeAPortalAsTheRiftCloses()
 	{
 		// "Enter the portal and wait inside" with 18 stones, all lost in there.

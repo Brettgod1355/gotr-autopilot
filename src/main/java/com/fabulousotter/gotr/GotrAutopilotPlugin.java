@@ -399,7 +399,7 @@ public class GotrAutopilotPlugin extends Plugin
 			pathfinder.clear();
 			return;
 		}
-		int toStart = startAlert.due(s, config.gameStartSeconds());
+		int toStart = startAlert.due(s, config.gameStartSeconds(), config.strategy() == Strategy.SOLO);
 		if (toStart > 0)
 		{
 			notifier.notify(config.gameStartNotification(), "Guardians of the Rift starts in " + toStart + "s");

@@ -1,6 +1,7 @@
 package com.fabulousotter.gotr;
 
 import com.fabulousotter.gotr.state.GamePhase;
+import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
 import org.junit.Test;
 
@@ -12,7 +13,7 @@ public class StartAlertTest
 
 	private int at(GamePhase phase, int toStart, int estimate, int before)
 	{
-		return alert.due(Snapshot.builder().phase(phase).secondsToStart(toStart).secondsToNextGame(estimate).build(), before);
+		return alert.due(Snapshot.builder().phase(phase).secondsToStart(toStart).secondsToNextGame(estimate).build(), before, false);
 	}
 
 	// How often it is said while the seconds run down, and with how many left.
@@ -53,6 +54,17 @@ public class StartAlertTest
 		assertEquals(-1, at(GamePhase.COUNTDOWN, 9, 9, 10));
 		assertEquals(-1, at(GamePhase.COUNTDOWN, 30, 30, 10));
 		assertEquals(10, at(GamePhase.COUNTDOWN, 10, 10, 10));
+	}
+
+	@Test
+	public void outOnAnEmptyWorldTheCountdownHasStopped()
+	{
+		Snapshot out = Snapshot.builder().phase(GamePhase.COUNTDOWN).location(Location.LOBBY).secondsToStart(5).build();
+		assertEquals(-1, alert.due(out, 5, true));
+		// With others inside it goes on.
+		assertEquals(5, alert.due(out, 5, false));
+		alert.reset();
+		assertEquals(5, alert.due(out.toBuilder().location(Location.TEMPLE).build(), 5, true));
 	}
 
 	@Test

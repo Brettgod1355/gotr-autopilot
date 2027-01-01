@@ -430,6 +430,7 @@ public class StateTracker
 	/** What is true of one game only. Another one may be under way when it is next heard of. */
 	private void forgetGame()
 	{
+		mostGuardians = hudGuardians;
 		gameStartTick = UNKNOWN_TICK;
 		openingUnderway = false;
 		pointsCredited = false;

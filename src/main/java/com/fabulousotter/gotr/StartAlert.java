@@ -25,6 +25,7 @@
 package com.fabulousotter.gotr;
 
 import com.fabulousotter.gotr.state.GamePhase;
+import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
 
 /** Says once per game that it is about to start. */
@@ -44,11 +45,16 @@ class StartAlert
 	}
 
 	/** Once a tick: the seconds left, if this is the moment to say so, else -1. */
-	int due(Snapshot s, int before)
+	int due(Snapshot s, int before, boolean alone)
 	{
 		if (s.getPhase() == GamePhase.ACTIVE || s.getPhase() == GamePhase.CLOSING)
 		{
 			said = false;
+			return -1;
+		}
+		if (s.getLocation() == Location.LOBBY && alone)
+		{
+			// With nobody left inside the countdown has stopped.
 			return -1;
 		}
 		int left = s.getSecondsToStart();

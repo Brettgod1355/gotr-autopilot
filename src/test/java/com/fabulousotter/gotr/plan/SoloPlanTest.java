@@ -1552,6 +1552,18 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void roomIsMadeForTheChiselFirst()
+	{
+		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(25).power(0).guardiansActive(0).anyPortalThisGame(false).altarVisitedThisGame(false)
+			.weakCellTablePresent(true).chisel(false).freeSlots(0).unchargedCells(10).build();
+		assertEquals(Step.TAKE_CHISEL, planner.plan(s, SOLO).getStep());
+		PlannerSettings deposits = SOLO.toBuilder().depositRunes(true).build();
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(s.toBuilder().depositableRunes(2).build(), deposits).getStep());
+		assertNotEquals(Step.TAKE_CHISEL, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).lastStep(Step.TAKE_CHISEL).build(), SOLO).getStep());
+		assertEquals(Step.TAKE_CHISEL, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).freeSlots(1).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void anOverchargedAltarAndAFallenGuardianAreUrgent()
 	{
 		Snapshot run = loaded().altarSecondsRemaining(15).build();

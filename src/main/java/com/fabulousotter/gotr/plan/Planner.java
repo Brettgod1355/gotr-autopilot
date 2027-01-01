@@ -620,7 +620,9 @@ public class Planner
 		}
 		// With nothing to deposit yet, runes to keep are locked while there is time, for the deposits to come.
 		boolean timeToLock = t < 0 || t >= (s.getLastStep() == Step.DEPOSIT_RUNES ? LOCK_RUNES_SECONDS / 2 : LOCK_RUNES_SECONDS);
-		if (lacksChisel(s, c) && s.getPhase() != GamePhase.ACTIVE && s.isWeakCellTablePresent()
+		// Without a slot for it, the runes and the cell in hand go first.
+		boolean room = s.getFreeSlots() > 0 || (s.getDepositableRunes() == 0 && s.getChargedCell() == null);
+		if (lacksChisel(s, c) && room && s.getPhase() != GamePhase.ACTIVE && s.isWeakCellTablePresent()
 			&& (t < 0 || t >= CHISEL_BEFORE_START_SECONDS || s.getLastStep() == Step.TAKE_CHISEL))
 		{
 			return takeChisel(s);
@@ -3133,7 +3135,7 @@ public class Planner
 		int toClose = s.getSecondsToClose() < 0 ? -1 : s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
 		boolean load = c.getStrategy() != Strategy.SOLO && !c.isLeaveAfterGame() && s.essenceTotal() >= MIN_TRIP_ESSENCE && !s.energyCapped() && toClose >= 0;
 		// Back in with a load: no altar was near enough for it.
-		boolean backIn = s.getLastStep() == Step.ENTER_PORTAL || s.getLastStep() == Step.WAIT_FOR_PORTAL;
+		boolean backIn = s.getLastStep() == Step.ENTER_PORTAL || toldToStay(s);
 		boolean stay = betweenRounds
 			|| (load ? toClose < LAST_LOAD_SECONDS + (s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? -5 : backIn ? 12 : 0)
 			: graceTime(s, c) || (c.getStrategy() != Strategy.SOLO && !c.isLeaveAfterGame() && tooLateForLoad(s, toClose)));
@@ -3195,7 +3197,13 @@ public class Planner
 	private static boolean tooLateForLoad(Snapshot s, int toClose)
 	{
 		double mining = Math.max(0, MIN_TRIP_ESSENCE - s.essenceTotal()) / s.getHugePerTick() * 0.6;
-		return toClose >= 0 && toClose < LAST_LOAD_SECONDS + mining + (s.getLastStep() == Step.WAIT_FOR_PORTAL ? 15 : 0);
+		return toClose >= 0 && toClose < LAST_LOAD_SECONDS + mining + (toldToStay(s) ? 15 : 0);
+	}
+
+	// Inside the last portal the pouches are repaired while waiting, which is staying all the same.
+	private static boolean toldToStay(Snapshot s)
+	{
+		return s.getLastStep() == Step.WAIT_FOR_PORTAL || s.getLastStep() == Step.PRE_REPAIR_POUCHES;
 	}
 
 	// Solo: an overcharged altar opened that the player can still make from the huge remains.

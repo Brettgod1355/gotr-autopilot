@@ -153,9 +153,14 @@ public class StateTrackerTest
 
 	private Snapshot hud(int tick, int ticksToAltars, int power)
 	{
+		return hud(tick, ticksToAltars, power, 10);
+	}
+
+	private Snapshot hud(int tick, int ticksToAltars, int power, int guardians)
+	{
 		when(client.getTickCount()).thenReturn(tick);
 		ScriptEvent script = mock(ScriptEvent.class);
-		when(script.getArguments()).thenReturn(new Object[]{5980, 0, 0, power, 1000, 0, 4, 2, 10, 10, ticksToAltars, -1});
+		when(script.getArguments()).thenReturn(new Object[]{5980, 0, 0, power, 1000, 0, 4, 2, guardians, 10, ticksToAltars, -1});
 		ScriptPreFired event = new ScriptPreFired(5980);
 		event.setScriptEvent(script);
 		tracker.onScriptPreFired(event);
@@ -472,6 +477,21 @@ public class StateTrackerTest
 		assertEquals(-1, other.getSecondsSinceStart());
 		assertEquals(-1, other.getSecondsToNextPortal());
 		assertFalse(other.isCellEnergyCapped());
+	}
+
+	@Test
+	public void aGuardianFallenIsOfThisGame()
+	{
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		chat(100, "The rift becomes active!");
+		assertFalse(hud(101, 20, 100, 1).isGuardianFallen());
+		assertFalse(hud(102, 20, 100, 2).isGuardianFallen());
+		assertTrue(hud(103, 20, 100, 1).isGuardianFallen());
+		assertFalse("replaced", hud(104, 20, 100, 2).isGuardianFallen());
+		// Into another game under way, with one guardian that never had another beside it.
+		away(105, 1500);
+		assertFalse(hud(1501, 20, 100, 1).isGuardianFallen());
+		assertFalse(hud(1502, 20, 100, 1).isGuardianFallen());
 	}
 
 	@Test
