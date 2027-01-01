@@ -71,6 +71,7 @@ class GameCard extends Card
 		{
 			paint(ColorScheme.DARKER_GRAY_HOVER_COLOR);
 			add(row("Points", ColorScheme.TEXT_COLOR, game.getElemental() + " elemental, " + game.getCatalytic() + " catalytic", Color.WHITE));
+			add(row("Energy", ColorScheme.TEXT_COLOR, "E " + game.getElementalEnergy() + " / C " + game.getCatalyticEnergy(), Color.WHITE));
 			JButton[] button = new JButton[1];
 			button[0] = Buttons.button("Copy game report", ColorScheme.BRAND_ORANGE, () ->
 				copier.copy(game, there -> button[0].setText(there ? "Copied! Now paste it" : "Report no longer saved")));

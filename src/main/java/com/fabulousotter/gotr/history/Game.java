@@ -48,8 +48,12 @@ public class Game
 	int seconds;
 	/** Joined when it was under way: no record for the fastest. */
 	boolean late;
+	/** Reward points. */
 	int elemental;
 	int catalytic;
+	/** What they came of: a hundred is a point. */
+	int elementalEnergy;
+	int catalyticEnergy;
 	int xp;
 
 	public int points()

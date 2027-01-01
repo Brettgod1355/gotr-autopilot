@@ -103,7 +103,7 @@ public class GameRecorderTest
 		ticks(1000, playing);
 		xp += 8450;
 		assertTrue(recorder.isRecording());
-		ticks(200, playing.toBuilder().phase(GamePhase.CLOSING).secondsSinceStart(-1).build());
+		ticks(200, playing.toBuilder().phase(GamePhase.CLOSING).secondsSinceStart(-1).elementalEnergy(437).catalyticEnergy(459).build());
 		assertEquals(8450, recorder.xpThisGame());
 		Snapshot credited = playing.toBuilder().phase(GamePhase.CLOSING).pointsCredited(true).savedElementalPoints(14).savedCatalyticPoints(25).build();
 		ticks(20, credited);
@@ -112,6 +112,8 @@ public class GameRecorderTest
 		verify(store, never()).add(any(), any());
 		ticks(1, credited.toBuilder().phase(GamePhase.ENDED).build());
 		Game game = saved();
+		assertEquals(437, game.getElementalEnergy());
+		assertEquals(459, game.getCatalyticEnergy());
 		assertEquals(Game.Result.WON, game.getResult());
 		assertEquals(720, game.getSeconds());
 		assertFalse(game.isLate());

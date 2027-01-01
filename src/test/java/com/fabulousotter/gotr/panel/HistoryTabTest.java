@@ -95,7 +95,7 @@ public class HistoryTabTest
 		int closed = cards().get(1).getComponentCount();
 		press(cards().get(1));
 		GameCard open = cards().get(1);
-		assertEquals(closed + 2, open.getComponentCount());
+		assertEquals(closed + 3, open.getComponentCount());
 		JButton copy = (JButton) open.getComponent(open.getComponentCount() - 1);
 		copy.doClick();
 		assertEquals(3, copied.get(0).getAt());

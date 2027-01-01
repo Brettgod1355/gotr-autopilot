@@ -93,6 +93,8 @@ public class GameRecorder
 	private int catalyticBefore;
 	private int elemental;
 	private int catalytic;
+	private int elementalEnergy;
+	private int catalyticEnergy;
 	private Snapshot last = Snapshot.OUTSIDE;
 
 	@Inject
@@ -164,6 +166,8 @@ public class GameRecorder
 		result = null;
 		elemental = 0;
 		catalytic = 0;
+		elementalEnergy = 0;
+		catalyticEnergy = 0;
 		last = s;
 	}
 
@@ -182,6 +186,9 @@ public class GameRecorder
 		{
 			closing = phase == GamePhase.CLOSING;
 			strategy = config.strategy();
+			// The most there was, as it is gone once the rift has closed.
+			elementalEnergy = Math.max(elementalEnergy, s.getElementalEnergy());
+			catalyticEnergy = Math.max(catalyticEnergy, s.getCatalyticEnergy());
 			note(s);
 		}
 		if (result == null && s.getLocation() != Location.OUTSIDE)
@@ -246,8 +253,8 @@ public class GameRecorder
 		if (result == Game.Result.WON && credited)
 		{
 			// With none known before the game, by the energy: a hundred is a point.
-			elemental = elementalBefore < 0 ? last.getElementalEnergy() / 100 : Math.max(0, s.getSavedElementalPoints() - elementalBefore);
-			catalytic = catalyticBefore < 0 ? last.getCatalyticEnergy() / 100 : Math.max(0, s.getSavedCatalyticPoints() - catalyticBefore);
+			elemental = elementalBefore < 0 ? elementalEnergy / 100 : Math.max(0, s.getSavedElementalPoints() - elementalBefore);
+			catalytic = catalyticBefore < 0 ? catalyticEnergy / 100 : Math.max(0, s.getSavedCatalyticPoints() - catalyticBefore);
 		}
 	}
 
@@ -266,7 +273,8 @@ public class GameRecorder
 		if (xp > startXp)
 		{
 			Game game = Game.builder().account(account).name(name).at(Instant.now().toEpochMilli()).strategy(strategy == null ? config.strategy() : strategy).result(result)
-				.seconds(seconds).late(late).elemental(elemental).catalytic(catalytic).xp(xp - startXp).build();
+				.seconds(seconds).late(late).elemental(elemental).catalytic(catalytic)
+				.elementalEnergy(elementalEnergy).catalyticEnergy(catalyticEnergy).xp(xp - startXp).build();
 			store.add(game, top(game) + report);
 		}
 		report = null;
@@ -277,7 +285,7 @@ public class GameRecorder
 	{
 		StringBuilder top = new StringBuilder("GOTR Autopilot " + WhatsNew.VERSION + " game report\n");
 		top.append(game.getStrategy()).append(", ").append(game.getResult().name().toLowerCase(Locale.ROOT)).append(", ").append(GameReport.clock(game.getSeconds()))
-			.append(late ? " (joined late)" : "").append(", points ").append(elemental).append('+').append(catalytic).append(", ").append(game.getXp()).append(" XP\n");
+			.append(late ? " (joined late)" : "").append(", points ").append(elemental).append('+').append(catalytic).append(", energy E").append(elementalEnergy).append(" C").append(catalyticEnergy).append(", ").append(game.getXp()).append(" XP\n");
 		top.append("Runecraft ").append(last.getRunecraftLevel()).append(", Agility ").append(last.getAgilityLevel()).append(", Magic ").append(last.getMagicLevel()).append(", pouches");
 		for (PouchState pouch : last.getPouches())
 		{
