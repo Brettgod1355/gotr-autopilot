@@ -510,11 +510,14 @@ public class SoloPlanTest
 		assertFalse(PouchType.GIANT.wearsOutSoon(50, PouchType.GIANT.capacity(85, 0)));
 		assertTrue(PouchType.GIANT.wearsOutSoon(120, PouchType.GIANT.capacity(85, 0)));
 		assertFalse(PouchType.SMALL.wearsOutSoon(0, PouchType.SMALL.capacity(85, 0)));
-		// The colossal pouch by what it holds: 16 at 50 Runecraft, 20 fills in all, and 8 of 40 at 85.
+		// The colossal pouch by what it holds: 16 at 50 Runecraft, 20 fills in all, 11 of 27 at 75, and 8 of 40 at 85.
 		assertFalse(PouchType.COLOSSAL.wearsOutSoon(160, 16));
 		assertTrue(PouchType.COLOSSAL.wearsOutSoon(192, 16));
-		assertTrue(PouchType.COLOSSAL.wearsOutSoon(160, 40));
-		assertFalse(PouchType.COLOSSAL.wearsOutSoon(120, 40));
+		assertFalse(PouchType.COLOSSAL.wearsOutSoon(81, 27));
+		assertTrue(PouchType.COLOSSAL.wearsOutSoon(108, 27));
+		// After any game, then, but not after a repair.
+		assertTrue(PouchType.COLOSSAL.wearsOutSoon(40, 40));
+		assertFalse(PouchType.COLOSSAL.wearsOutSoon(0, 40));
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(50).unchargedCells(0).pouchesWearing(ImmutableList.of("medium")).build();
 		Instruction next = planner.plan(s, SOLO);
 		assertEquals(Step.PRE_TAKE_CELLS, next.getStep());

@@ -73,17 +73,17 @@ public enum PouchType
 	private final int[] stageThresholds;
 
 	/**
-	 * Whether an intact pouch may start to hold less within the next game, but never in the first half of its life. A
-	 * game takes 4 to 7 fills, as recorded. Each essence put in adds 1.5 to the counter on average, and 1 to that of the
-	 * colossal pouch, which holds less at lower levels and lasts for more fills there.
+	 * Whether an intact pouch may start to hold less within the next game. A game takes 4 to 7 fills, as recorded. Each
+	 * essence put in adds 1.5 to the counter on average, and 1 to that of the colossal pouch, which holds less at lower
+	 * levels and lasts for more fills there. From 85 Runecraft it lasts for 8, so that any wear at all counts.
 	 */
 	public boolean wearsOutSoon(int counter, int capacity)
 	{
-		if (stageThresholds.length == 0 || stage(counter) > 0)
+		if (stageThresholds.length == 0 || counter <= 0 || stage(counter) > 0)
 		{
 			return false;
 		}
-		return stageThresholds[0] - counter <= Math.min(stageThresholds[0] / 2, capacity * FILLS_A_GAME * (this == COLOSSAL ? 2 : 3) / 2);
+		return stageThresholds[0] - counter <= capacity * FILLS_A_GAME * (this == COLOSSAL ? 2 : 3) / 2;
 	}
 
 	/** The degradation step for a counter value, 0 being intact. */

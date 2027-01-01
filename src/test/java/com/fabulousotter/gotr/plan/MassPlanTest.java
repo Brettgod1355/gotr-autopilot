@@ -881,6 +881,18 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void betweenTwoLoadsOnlyAPouchThatHoldsLessIsRepaired()
+	{
+		// At 85 Runecraft every load makes the pouch nearly worn.
+		Snapshot s = game().runecraftLevel(85).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 40, false))).pouchesWearing(ImmutableList.of("colossal"))
+			.abyssalPearl(true).abyssalPearls(15).travelTicks(ImmutableMap.of(Target.APPRENTICE_CORDELIA, 4)).secondsSinceStart(300).build();
+		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(s, MASS).getStep());
+		Snapshot worn = s.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 35, true))).pouchesWearing(ImmutableList.of()).build();
+		assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(worn, MASS).getStep());
+		assertEquals("joined just now", Step.PRE_REPAIR_POUCHES, planner.plan(s.toBuilder().altarVisitedThisGame(false).build(), MASS).getStep());
+	}
+
+	@Test
 	public void aNearlyWornPouchIsRepairedBetweenGames()
 	{
 		PouchState intact = new PouchState(PouchType.COLOSSAL, 0, 35, false), worn = new PouchState(PouchType.COLOSSAL, 0, 30, true);

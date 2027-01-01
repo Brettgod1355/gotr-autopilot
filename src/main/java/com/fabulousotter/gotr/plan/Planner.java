@@ -504,13 +504,16 @@ public class Planner
 		return walkSeconds(s, Target.APPRENTICE_CORDELIA, 99) <= (s.getLastStep() == Step.PRE_REPAIR_POUCHES ? 8 : 5);
 	}
 
-	/** In a game under way, joined just now or between two loads: with nothing in hand the repair costs only its few seconds. */
+	/**
+	 * In a game under way with nothing in hand the repair costs only its few seconds: between two loads for a pouch that holds
+	 * less already, and for one nearly worn only before the first, as at high levels every load makes it that.
+	 */
 	private static boolean repairsEmptyHanded(Snapshot s)
 	{
 		// A portal about to open is still open after it; one already open has to be reached in time.
 		boolean repairing = s.getLastStep() == Step.PRE_REPAIR_POUCHES;
 		int left = (s.getPortalSecondsRemaining() < 0 && repairing ? PORTAL_OPEN_SECONDS : s.getPortalSecondsRemaining()) + (repairing ? 4 : 0);
-		return (pearlForWornPouch(s) || (s.anyPouchDegraded() && s.isAbyssalPearl())) && besideCordelia(s)
+		return ((pearlForWornPouch(s) && !s.isAltarVisitedThisGame()) || (s.anyPouchDegraded() && s.isAbyssalPearl())) && besideCordelia(s)
 			&& (!s.isPortalOpen() || errandFits(s, Target.APPRENTICE_CORDELIA, 15, REPAIR_SECONDS, left))
 			&& s.getFragments() == 0 && s.essenceTotal() == 0 && !s.hasStones() && s.getChargedCell() == null
 			&& (s.getSecondsToClose() < 0 || s.getSecondsToClose() >= REPAIR_BEFORE_CLOSE_SECONDS);
