@@ -600,7 +600,7 @@ public class Planner
 			return repairPouches(s);
 		}
 		// The bank chest is at hand, so a pouch only nearly worn is reason enough, unless the game is about to start.
-		boolean time = s.anyPouchDegraded() || s.getSecondsToStart() < 0 || s.getSecondsToStart() >= PEARL_TRIP_SECONDS;
+		boolean time = s.anyPouchDegraded() || s.getSecondsToStart() < 0 || s.getSecondsToStart() >= PEARL_TRIP_SECONDS || s.getLastStep() == Step.PRE_FETCH_PEARL;
 		if (wantsPearl(s, c) && time && !s.isAbyssalPearl())
 		{
 			return fetchRepair(s, c, Target.BANK_CHEST, "Get an abyssal pearl for your pouches",
@@ -683,7 +683,7 @@ public class Planner
 		// With nothing to deposit yet, runes to keep are locked while there is time, for the deposits to come.
 		boolean timeToLock = t < 0 || t >= (s.getLastStep() == Step.DEPOSIT_RUNES ? LOCK_RUNES_SECONDS / 2 : LOCK_RUNES_SECONDS);
 		// Without a slot for it, the runes and the cell in hand go first.
-		boolean room = s.getFreeSlots() > 0 || (s.getDepositableRunes() == 0 && s.getChargedCell() == null);
+		boolean room = s.getFreeSlots() > 0 || (s.getDepositableRunes() == 0 && (s.getChargedCell() == null || spendCellBeforeGame(s, c, when) == null));
 		if (lacksChisel(s, c) && room && s.getPhase() != GamePhase.ACTIVE && s.isWeakCellTablePresent()
 			&& (t < 0 || t >= CHISEL_BEFORE_START_SECONDS || s.getLastStep() == Step.TAKE_CHISEL))
 		{
@@ -696,7 +696,7 @@ public class Planner
 		}
 		// Nor is one only nearly worn left for the middle of the next game. Solo needs the last seconds before it for the setup.
 		if (s.getPhase() != GamePhase.ACTIVE && pouchesWantRepair(s) && (solo
-			? s.canCastAstralContact() && (s.getPhase() != GamePhase.CLOSING || s.isPointsCredited()) && (t < 0 || t >= PEARL_REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES)
+			? s.canCastAstralContact() && (s.getPhase() != GamePhase.CLOSING || safeToLeave(s)) && (t < 0 || t >= PEARL_REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES)
 			: s.canRepairPouches()))
 		{
 			return repairPouches(s);
@@ -709,7 +709,8 @@ public class Planner
 				return pearl;
 			}
 		}
-		if (wantsPearl(s, c) && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
+		// With what it takes in hand the repair only waits for the setup, or for the rifts to shut.
+		if (wantsPearl(s, c) && !s.canRepairPouches() && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
 		{
 			return fetchRepair(s, c, Target.ENTRANCE_BARRIER, "Go out for an abyssal pearl",
 				"Apprentice Cordelia repairs your pouches for one - It comes from the Rewards Guardian, or your bank", "Go out for Astral Contact runes");
@@ -1073,7 +1074,7 @@ public class Planner
 			// Without the altar it looks like something that can wait, and that one closes meanwhile.
 			return onTheRun(powerUp((soloWinsWithEssence(s, c) ? "Your load wins the game" : after.getAltar().getCellTier().getLabel() + CELL_THERE)
 				+ (talisman ? keepTalisman(after.getAltar()) : "")).toBuilder()
-				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").then(runTo(altar, !soloWinsWithEssence(s, c))).build(), altar, talisman);
+				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").then(runTo(altar, !soloWinsWithEssence(s, c) && s.getChargedCell() == null && s.getUnchargedCells() > 0)).build(), altar, talisman);
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
 		if (soloTopsUpBarrier(s, c, next))

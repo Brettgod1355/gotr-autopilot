@@ -1567,6 +1567,21 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void nobodyIsSentOutForWhatIsInTheBag()
+	{
+		// A lost game, with the rifts still open: no repair yet, and "Go out for an abyssal pearl" with one in hand.
+		Snapshot lost = game().phase(GamePhase.CLOSING).gameLost(true).power(0).guardiansActive(0).pouchesWearing(ImmutableList.of("colossal"))
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).build();
+		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(lost, SOLO).getStep());
+		assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(lost.toBuilder().abyssalPearl(true).abyssalPearls(3).build(), SOLO).getStep());
+		assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(lost.toBuilder().lunarSpellbook(true).contactRunes(true).build(), SOLO).getStep());
+		// Out just as the start is announced, the trip is still made.
+		Snapshot out = lost.toBuilder().location(Location.LOBBY).phase(GamePhase.COUNTDOWN).secondsToStart(28).build();
+		assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(out, SOLO).getStep());
+		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(out.toBuilder().lastStep(Step.PRE_FETCH_PEARL).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void roomIsMadeForTheChiselFirst()
 	{
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(25).power(0).guardiansActive(0).anyPortalThisGame(false).altarVisitedThisGame(false)
@@ -1576,6 +1591,9 @@ public class SoloPlanTest
 		assertEquals(Step.DEPOSIT_RUNES, planner.plan(s.toBuilder().depositableRunes(2).build(), deposits).getStep());
 		assertNotEquals(Step.TAKE_CHISEL, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).lastStep(Step.TAKE_CHISEL).build(), SOLO).getStep());
 		assertEquals(Step.TAKE_CHISEL, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).freeSlots(1).build(), SOLO).getStep());
+		// A cell with nowhere to go makes no room.
+		assertEquals(Step.TAKE_CHISEL, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.WEAK, 60)))
+			.emptyTiles(ImmutableList.of()).build(), SOLO).getStep());
 	}
 
 	@Test

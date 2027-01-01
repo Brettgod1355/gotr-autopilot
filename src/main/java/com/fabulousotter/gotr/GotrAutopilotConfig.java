@@ -201,10 +201,11 @@ public interface GotrAutopilotConfig extends Config
 		name = "Repair pouches",
 		description = "Automatic: Astral Contact (once NPC Contact) if you can cast it,<br>"
 			+ "else an abyssal pearl.<br>"
-			+ "Pearls: always at Apprentice Cordelia, and it sends you out for a<br>"
-			+ "pearl when a pouch is nearly worn, not only once it is.<br>"
+			+ "Pearls: always at Apprentice Cordelia.<br>"
 			+ "Astral Contact: never sends you for pearls, and tells you what the<br>"
-			+ "spell still needs",
+			+ "spell still needs.<br>"
+			+ "With nothing for it on you, each sends you out between games for the<br>"
+			+ "runes or a pearl",
 		section = strategySection,
 		position = 7
 	)

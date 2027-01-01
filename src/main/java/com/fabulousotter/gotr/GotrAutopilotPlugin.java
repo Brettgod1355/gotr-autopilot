@@ -813,6 +813,12 @@ public class GotrAutopilotPlugin extends Plugin
 		putDistance(out, Target.GUARDIAN_REMAINS, nearest(tracker.getPartsRemains()));
 		putDistance(out, Target.GUARDIAN_REMAINS_ENTRANCE, southmost(tracker.getPartsRemains()));
 		putDistance(out, Target.PORTAL, tracker.getPortal());
+		LocalPoint her = tracker.getCordelia() == null ? null : tracker.getCordelia().getLocalLocation();
+		int walk = her == null ? -1 : pathfinder.distanceTo(her.getSceneX(), her.getSceneY(), her.getSceneX(), her.getSceneY(), transports);
+		if (walk >= 0)
+		{
+			out.put(Target.APPRENTICE_CORDELIA, walk);
+		}
 		int[] box = guardianFootprint();
 		if (box != null)
 		{
@@ -885,6 +891,15 @@ public class GotrAutopilotPlugin extends Plugin
 		}
 		putReturn(out, Target.DEPOSIT_POOL, tracker.getLandmarks().get(ObjectID.GOTR_DEPOSITCHEST), portal);
 		putReturn(out, Target.UNCHARGED_CELL_TABLE, tracker.getLandmarks().get(ObjectID.GOTR_UNCHARGED_CELLS), portal);
+		LocalPoint her = tracker.getCordelia() == null ? null : tracker.getCordelia().getLocalLocation();
+		int walk = her == null ? -1 : pathfinder.distanceBetween(
+			portal.getSceneMinLocation().getX(), portal.getSceneMinLocation().getY(),
+			portal.getSceneMaxLocation().getX(), portal.getSceneMaxLocation().getY(),
+			her.getSceneX(), her.getSceneY(), her.getSceneX(), her.getSceneY(), transports);
+		if (walk >= 0)
+		{
+			out.put(Target.APPRENTICE_CORDELIA, walk);
+		}
 		int[] box = guardianFootprint();
 		if (box != null)
 		{

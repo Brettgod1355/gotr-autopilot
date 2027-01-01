@@ -406,6 +406,7 @@ public class StateTracker
 		startAtTick = -1;
 		ticksAway = 0;
 		awayTooLong = false;
+		outWithBrokenPouch = noPearlToFetch = pouchWorn = false;
 		forgetGame();
 		loadBreak();
 		pointsProfile = null;
@@ -1914,7 +1915,9 @@ public class StateTracker
 		// Asked once while it is nearly worn, and once more when it is.
 		boolean justWorn = worn && !pouchWorn;
 		pouchWorn = worn;
-		if (abyssalPearl || justWorn || (!worn && wearing.isEmpty()))
+		// A pearl is no help to whoever wants the spell alone, and goes on lacking its runes.
+		boolean pearl = abyssalPearl && config.pouchRepair() != PouchRepair.ASTRAL_CONTACT;
+		if (pearl || justWorn || (!worn && wearing.isEmpty()))
 		{
 			outWithBrokenPouch = noPearlToFetch = false;
 		}

@@ -141,7 +141,10 @@ public class PouchRunesTest
 			assertFalse(at(TEMPLE, ItemID.RCU_POUCH_COLOSSAL_DEGRADE, 1).isNoPearlToFetch());
 			at(LOBBY, ItemID.RCU_POUCH_COLOSSAL_DEGRADE, 1);
 			assertTrue(at(TEMPLE, ItemID.RCU_POUCH_COLOSSAL_DEGRADE, 1).isNoPearlToFetch());
-			assertFalse(at(TEMPLE, pouch, 1, ItemID.ABYSSAL_PEARL, 1).isNoPearlToFetch());
+			// A pearl ends it, but not for whoever wants the spell alone: that went out and in again without end.
+			at(LOBBY, pouch, 1);
+			at(TEMPLE, pouch, 1);
+			assertEquals(chosen.toString(), chosen == PouchRepair.ASTRAL_CONTACT, at(TEMPLE, pouch, 1, ItemID.ABYSSAL_PEARL, 1).isNoPearlToFetch());
 		}
 	}
 
