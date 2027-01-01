@@ -1213,6 +1213,7 @@ public class StateTracker
 					abyssalPearls += qty;
 					continue;
 				case ItemID.CHISEL:
+				case ItemID.JEWELLERS_CHISEL:
 					chisel = true;
 					continue;
 				case ItemID.AIR_TALISMAN:
