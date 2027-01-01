@@ -69,6 +69,21 @@ public class GameStoreTest
 	}
 
 	@Test
+	public void theFolderIsMadeForTheFirstGame()
+	{
+		Filepath none = Filepath.Unchecked.getRooted(folder.getRoot().toPath().resolve("plugin-data").resolve("gotr-autopilot"));
+		GameStore store = new GameStore(new Gson(), executor);
+		store.open(none, () -> changes++);
+		assertEquals(Collections.emptyList(), store.games());
+		store.add(game("a", 1), "first");
+		GameStore again = new GameStore(new Gson(), executor);
+		again.open(none, () -> changes++);
+		assertEquals(Collections.singletonList(game("a", 1)), again.games());
+		again.report(game("a", 1), reports::add);
+		assertEquals(Collections.singletonList("first"), reports);
+	}
+
+	@Test
 	public void aSpoiltLineCostsThatGameAlone() throws Exception
 	{
 		GameStore store = open();

@@ -140,7 +140,7 @@ public class GameStore
 
 	private List<Filepath> files()
 	{
-		if (folder == null)
+		if (folder == null || !folder.exists())
 		{
 			return new ArrayList<>();
 		}
@@ -169,6 +169,8 @@ public class GameStore
 			{
 				if (folder != null)
 				{
+					// RuneLite only says where it goes.
+					folder.createDirectories();
 					append(folder.joinSegment(game.getAccount() + GAMES), gson.toJson(game));
 					reportFile(game).write(report);
 					if (same.size() > REPORTS)
