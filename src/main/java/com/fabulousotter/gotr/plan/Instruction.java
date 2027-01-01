@@ -37,6 +37,8 @@ import net.runelite.api.coords.WorldPoint;
 @Builder(toBuilder = true)
 public class Instruction
 {
+	public static final Instruction NOT_IN_GAME = builder().step(Step.NOT_IN_GAME).headline("").build();
+
 	Step step;
 	String headline;
 	@Builder.Default

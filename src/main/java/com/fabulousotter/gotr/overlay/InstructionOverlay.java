@@ -58,17 +58,15 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 
 public class InstructionOverlay extends OverlayPanel
 {
-	private static final Color INFO = new Color(200, 200, 200);
+	public static final Color INFO = new Color(200, 200, 200);
 	/** Mass games last some ten minutes: an estimate far beyond is noise. */
 	private static final int MAX_CLOSE_SHOWN_SECONDS = 15 * 60;
 	// The step to come, apart from the one to do now and its details.
-	private static final Color NEXT = new Color(110, 200, 255);
+	public static final Color NEXT = new Color(110, 200, 255);
 	private static final Color NORMAL = new Color(120, 255, 200);
-	private static final Color HIGH = new Color(255, 120, 120);
+	public static final Color HIGH = new Color(255, 120, 120);
 	private static final int FULL_WIDTH = 200;
 	private static final int FULL_BORDER = 5;
-	private static final int LOW_BARRIER_PERCENT = 35;
-	private static final int LOW_GUARDIAN_PERCENT = 25;
 
 	private final GotrAutopilotPlugin plugin;
 	private final GotrAutopilotConfig config;
@@ -88,7 +86,7 @@ public class InstructionOverlay extends OverlayPanel
 	public Dimension render(Graphics2D graphics)
 	{
 		Instruction instruction = plugin.getInstruction();
-		if (!config.showOverlay() || instruction.getStep() == Step.NOT_IN_GAME)
+		if (!config.showOverlay() || instruction.getStep() == Step.NOT_IN_GAME || plugin.isAdviceInPanel())
 		{
 			return null;
 		}
@@ -97,7 +95,7 @@ public class InstructionOverlay extends OverlayPanel
 		panelComponent.setPreferredSize(new Dimension(compact ? 180 : FULL_WIDTH, 0));
 		panelComponent.setBorder(compact ? new Rectangle(4, 3, 4, 3) : new Rectangle(FULL_BORDER, FULL_BORDER, FULL_BORDER, FULL_BORDER));
 		panelComponent.setGap(new Point(0, compact ? 1 : 0));
-		Color color = instruction.getUrgency() == Urgency.HIGH ? HIGH : instruction.getUrgency() == Urgency.INFO ? INFO : NORMAL;
+		Color color = colour(instruction);
 		if (compact)
 		{
 			// A line rather than a title so a long headline wraps instead of running off the panel.
@@ -122,27 +120,29 @@ public class InstructionOverlay extends OverlayPanel
 		Instruction then = plugin.getFollowUp();
 		if (then != null && config.showNextStep())
 		{
-			String headline = then.getHeadline();
-			panelComponent.getChildren().add(LineComponent.builder()
-				.left("Next: " + headline.substring(0, 1).toLowerCase() + headline.substring(1)).leftColor(NEXT).leftFont(small).build());
+			panelComponent.getChildren().add(LineComponent.builder().left(next(then)).leftColor(NEXT).leftFont(small).build());
 		}
 		if (plugin.getStrategyWarning() != null)
 		{
-			panelComponent.getChildren().add(LineComponent.builder().left(plugin.getStrategyWarning()).leftColor(HIGH).leftFont(small).build());
+			String fix = plugin.getStrategyFit() == null ? "" : " Switch to " + plugin.getStrategyFit() + " in the side panel or settings.";
+			panelComponent.getChildren().add(LineComponent.builder().left(plugin.getStrategyWarning() + fix).leftColor(HIGH).leftFont(small).build());
 		}
 		Snapshot s = plugin.getSnapshot();
 		if (compact)
 		{
 			compactFigures(s);
-			soloHealth(s, true);
+			defence(s, small);
 		}
 		else
 		{
 			List<LayoutableRenderableEntity> children = panelComponent.getChildren();
 			int text = children.size();
-			timers(s);
-			figures(s);
-			soloHealth(s, false);
+			if (config.showTimers())
+			{
+				lines(Figures.timers(s), null);
+			}
+			lines(Figures.points(s, config.overlayRewardPoints(), config.gamePoints(), config.overlayCell(), config.overlayNecklace()), null);
+			defence(s, null);
 			if (children.size() > text)
 			{
 				// A gap between the step's text and the figures below it.
@@ -150,6 +150,34 @@ public class InstructionOverlay extends OverlayPanel
 			}
 		}
 		return renderScaled(graphics, config.overlaySize());
+	}
+
+	public static Color colour(Instruction instruction)
+	{
+		return instruction.getUrgency() == Urgency.HIGH ? HIGH : instruction.getUrgency() == Urgency.INFO ? INFO : NORMAL;
+	}
+
+	public static String next(Instruction then)
+	{
+		String headline = then.getHeadline();
+		return "Next: " + headline.substring(0, 1).toLowerCase() + headline.substring(1);
+	}
+
+	private void defence(Snapshot s, @Nullable Font font)
+	{
+		if (config.overlayHealth() && config.strategy() == Strategy.SOLO)
+		{
+			lines(Figures.defence(s, plugin.getSoloBarrier()), font);
+		}
+	}
+
+	private void lines(List<Figures.Line> lines, @Nullable Font font)
+	{
+		for (Figures.Line line : lines)
+		{
+			LineComponent.LineComponentBuilder builder = LineComponent.builder().left(line.getName()).right(line.getValue()).leftFont(font).rightFont(font);
+			panelComponent.getChildren().add((line.isUrgent() ? builder.rightColor(HIGH) : builder).build());
+		}
 	}
 
 	// A title does not wrap by itself: one wider than the panel is put on more lines.
@@ -208,45 +236,10 @@ public class InstructionOverlay extends OverlayPanel
 		}
 	}
 
-	/**
-	 * Solo: the health of the barrier and of each guardian, always in sight. With ~ the barrier
-	 * is out of view, and this is what may be left of it.
-	 */
-	private void soloHealth(Snapshot s, boolean compact)
-	{
-		BarrierState barrier = plugin.getSoloBarrier();
-		if (!config.overlayHealth() || s.getPhase() != GamePhase.ACTIVE || config.strategy() != Strategy.SOLO)
-		{
-			return;
-		}
-		int left = barrier == null ? -1 : barrier.getEstimatedPercent();
-		if (left >= 0)
-		{
-			healthLine("Barrier", (left < barrier.getHealthPercent() ? "~" : "") + left + "%", left < LOW_BARRIER_PERCENT, compact);
-		}
-		for (GuardianState guardian : s.getGuardians())
-		{
-			int health = guardian.getHealthPercent();
-			healthLine(guardian.getTier().getLabel() + " guardian", guardianHealth(guardian), health >= 0 && health <= LOW_GUARDIAN_PERCENT, compact);
-		}
-	}
-
 	// Its bar shows once it is hit: until then it is as good as new, as far as anyone can tell.
 	static String guardianHealth(GuardianState guardian)
 	{
 		return guardian.getHealthPercent() < 0 ? "~100%" : guardian.getHealthPercent() + "%";
-	}
-
-	private void healthLine(String name, String value, boolean low, boolean compact)
-	{
-		if (compact)
-		{
-			smallLine(name, value, low ? HIGH : null);
-		}
-		else
-		{
-			line(name, value, low ? HIGH : null);
-		}
 	}
 
 	/**
@@ -334,14 +327,14 @@ public class InstructionOverlay extends OverlayPanel
 		return energy / 100 + "." + energy % 100 / 10;
 	}
 
-	private static String rewardPoints(Snapshot s)
+	static String rewardPoints(Snapshot s)
 	{
 		return "E " + Math.max(0, s.getSavedElementalPoints()) + " / C " + Math.max(0, s.getSavedCatalyticPoints());
 	}
 
 	// The rift closes some 19 s after fully charged. Early on, with little power gained yet, the
 	// estimate runs to hours: that is noise, not a time, and -1.
-	private static int secondsToClose(Snapshot s)
+	static int secondsToClose(Snapshot s)
 	{
 		int close = s.getSecondsToClose() >= 0 ? s.getSecondsToClose() + Planner.FULL_TO_CLOSE_SECONDS : s.getSecondsToRiftClose();
 		return close <= MAX_CLOSE_SHOWN_SECONDS ? close : -1;
@@ -366,83 +359,7 @@ public class InstructionOverlay extends OverlayPanel
 		panelComponent.getChildren().add(builder.build());
 	}
 
-	private void timers(Snapshot s)
-	{
-		if (!config.showTimers())
-		{
-			return;
-		}
-		if (s.getPhase() != GamePhase.ACTIVE && s.isPortalOpen())
-		{
-			// The last portal of a round can still be open as the round closes.
-			line("Portal", s.getPortalSecondsRemaining() >= 0 ? "open - " + s.getPortalSecondsRemaining() + "s" : "open", HIGH);
-		}
-		if (s.getPhase() == GamePhase.ACTIVE)
-		{
-			if (s.getSecondsSinceStart() >= 0)
-			{
-				line("Game", clock(s.getSecondsSinceStart()));
-			}
-			if (s.isPortalOpen())
-			{
-				line("Portal", s.getPortalSecondsRemaining() >= 0 ? "open - " + s.getPortalSecondsRemaining() + "s" : "open", HIGH);
-			}
-			else if (s.getSecondsToNextPortal() >= 0)
-			{
-				line("Next portal", "~" + s.getSecondsToNextPortal() + "s");
-			}
-			int close = secondsToClose(s);
-			if (close >= 0)
-			{
-				line("Rift closes", "~" + clock(close), close < 60 ? HIGH : null);
-			}
-		}
-		else if (s.getPhase() == GamePhase.COUNTDOWN && s.getSecondsToStart() >= 0)
-		{
-			line("Starts in", s.getSecondsToStart() + "s");
-		}
-		if (s.getLocation() == Location.LOBBY && s.getPhase() != GamePhase.COUNTDOWN && s.getSecondsToNextGame() >= 0)
-		{
-			line("Next game", "~" + clock(s.getSecondsToNextGame()));
-		}
-	}
-
-	private void figures(Snapshot s)
-	{
-		if (config.overlayRewardPoints() && (s.getSavedElementalPoints() >= 0 || s.getSavedCatalyticPoints() >= 0))
-		{
-			line("Reward points", rewardPoints(s));
-		}
-		if (showsGamePoints(s))
-		{
-			line("This game", gamePoints(s));
-		}
-		if (config.overlayCell() && s.getChargedCell() != null)
-		{
-			line("Cell", s.getChargedCell().getLabel());
-		}
-		if (config.overlayNecklace() && s.isBindingNecklaceWorn())
-		{
-			line("Necklace", s.getNecklaceCharges() + " charges", s.getNecklaceCharges() <= 2 ? HIGH : null);
-		}
-	}
-
-	private void line(String left, String right)
-	{
-		line(left, right, null);
-	}
-
-	private void line(String left, String right, @Nullable Color rightColor)
-	{
-		LineComponent.LineComponentBuilder builder = LineComponent.builder().left(left).right(right);
-		if (rightColor != null)
-		{
-			builder.rightColor(rightColor);
-		}
-		panelComponent.getChildren().add(builder.build());
-	}
-
-	private static String clock(int seconds)
+	static String clock(int seconds)
 	{
 		int remainder = seconds % 60;
 		return seconds / 60 + (remainder < 10 ? ":0" : ":") + remainder;

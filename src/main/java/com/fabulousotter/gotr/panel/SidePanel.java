@@ -28,6 +28,7 @@ import com.fabulousotter.gotr.plan.Strategy;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
+import lombok.Getter;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.PluginPanel;
 
@@ -38,6 +39,10 @@ class SidePanel extends PluginPanel
 	private static final int GAP = 8;
 
 	private final StrategyPicker strategyPicker;
+	final NowTab now;
+	/** Whether it can be seen, for the game's thread to ask. */
+	@Getter
+	private volatile boolean open;
 
 	SidePanel(Supplier<Strategy> strategy, Consumer<Strategy> choose)
 	{
@@ -46,6 +51,9 @@ class SidePanel extends PluginPanel
 		strategyPicker = new StrategyPicker(strategy, choose);
 		add(new PanelHeader());
 		add(strategyPicker);
+		now = new NowTab(choose);
+		add(now);
+		addHierarchyListener(e -> open = isShowing());
 	}
 
 	/** After a setting was changed elsewhere. */

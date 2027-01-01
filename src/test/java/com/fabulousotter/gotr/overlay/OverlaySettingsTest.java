@@ -66,6 +66,24 @@ public class OverlaySettingsTest
 	}
 
 	@Test
+	public void itMakesWayForTheSidePanel()
+	{
+		when(plugin.isAdviceInPanel()).thenReturn(true);
+		assertNull(draw());
+		when(plugin.isAdviceInPanel()).thenReturn(false);
+		assertTrue(draw().height > 0);
+	}
+
+	@Test
+	public void howToSwitchStrategyIsSaidAsWell()
+	{
+		when(plugin.getStrategyWarning()).thenReturn("You're alone here.");
+		int without = draw().height;
+		when(plugin.getStrategyFit()).thenReturn(Strategy.SOLO);
+		assertTrue(draw().height > without);
+	}
+
+	@Test
 	public void aStrategyThatDoesNotFitIsSaidInEitherLayout()
 	{
 		for (boolean compact : new boolean[]{true, false})
@@ -73,7 +91,7 @@ public class OverlaySettingsTest
 			when(config.compactOverlay()).thenReturn(compact);
 			when(plugin.getStrategyWarning()).thenReturn(null);
 			int without = draw().height;
-			when(plugin.getStrategyWarning()).thenReturn("You're alone here. Switch Strategy to Solo in the settings.");
+			when(plugin.getStrategyWarning()).thenReturn("You're alone here.");
 			assertTrue(draw().height > without);
 		}
 	}

@@ -100,7 +100,6 @@ import net.runelite.client.ui.overlay.OverlayManager;
 )
 public class GotrAutopilotPlugin extends Plugin
 {
-	private static final Instruction NOT_IN_GAME = Instruction.builder().step(Step.NOT_IN_GAME).headline("").build();
 	private static final int SHORTCUT_AGILITY_LEVEL = 56;
 	private static final int CENTRE_WAIT_SEARCH_TILES = 8;
 	static final int GUARDIANS = 2;
@@ -228,7 +227,7 @@ public class GotrAutopilotPlugin extends Plugin
 	@Getter
 	private Snapshot snapshot = Snapshot.OUTSIDE;
 	@Getter
-	private Instruction instruction = NOT_IN_GAME;
+	private Instruction instruction = Instruction.NOT_IN_GAME;
 	// The one barrier a solo player keeps up, for its health on the panel.
 	@Getter
 	@Nullable
@@ -247,6 +246,9 @@ public class GotrAutopilotPlugin extends Plugin
 	/** That the strategy does not fit who else is there, or null. */
 	@Getter
 	private String strategyWarning;
+	/** The strategy that would, or null. */
+	@Getter
+	private Strategy strategyFit;
 	/** Where to stand before the step itself, while the player is not there yet. */
 	@Getter
 	private WorldPoint standFirst;
@@ -321,6 +323,12 @@ public class GotrAutopilotPlugin extends Plugin
 		});
 	}
 
+	/** The overlay makes way for the side panel, if so wished, for as long as that is open. */
+	public boolean isAdviceInPanel()
+	{
+		return config.hideOverlayForPanel() && sidebar.isOpen();
+	}
+
 	// Called for every renderable each frame, so it does nothing but compare references.
 	private boolean shouldDraw(Renderable renderable, boolean drawingUi)
 	{
@@ -331,8 +339,9 @@ public class GotrAutopilotPlugin extends Plugin
 	{
 		clearHintArrow();
 		snapshot = Snapshot.OUTSIDE;
-		instruction = NOT_IN_GAME;
+		instruction = Instruction.NOT_IN_GAME;
 		strategyWarning = null;
+		strategyFit = null;
 		followUp = null;
 		followUpObject = null;
 		followUpNpc = null;
@@ -420,6 +429,7 @@ public class GotrAutopilotPlugin extends Plugin
 		}
 		String misfit = strategyCheck.tick(s, config.strategy());
 		strategyWarning = config.strategyWarning() ? misfit : null;
+		strategyFit = config.strategyWarning() ? strategyCheck.getFit() : null;
 		boolean shortcutsAvailable = s.getAgilityLevel() >= SHORTCUT_AGILITY_LEVEL;
 		if (sceneVersion != tracker.getSceneVersion() || canUseShortcuts != shortcutsAvailable)
 		{

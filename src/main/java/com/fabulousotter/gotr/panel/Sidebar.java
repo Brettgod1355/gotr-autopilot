@@ -25,11 +25,19 @@
 package com.fabulousotter.gotr.panel;
 
 import com.fabulousotter.gotr.GotrAutopilotConfig;
+import com.fabulousotter.gotr.GotrAutopilotPlugin;
+import com.fabulousotter.gotr.overlay.Figures;
+import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Strategy;
+import com.fabulousotter.gotr.state.Snapshot;
 import java.awt.image.BufferedImage;
+import java.util.Collections;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.SwingUtilities;
+import net.runelite.api.GameState;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -47,16 +55,18 @@ public class Sidebar
 {
 	private static final int PRIORITY = 7;
 
+	private final GotrAutopilotPlugin plugin;
 	private final ClientToolbar toolbar;
 	private final ConfigManager configManager;
 	private final GotrAutopilotConfig config;
 
-	private SidePanel panel;
+	private volatile SidePanel panel;
 	private NavigationButton button;
 
 	@Inject
-	Sidebar(ClientToolbar toolbar, ConfigManager configManager, GotrAutopilotConfig config)
+	Sidebar(GotrAutopilotPlugin plugin, ClientToolbar toolbar, ConfigManager configManager, GotrAutopilotConfig config)
 	{
+		this.plugin = plugin;
 		this.toolbar = toolbar;
 		this.configManager = configManager;
 		this.config = config;
@@ -66,6 +76,7 @@ public class Sidebar
 	public void show()
 	{
 		panel = new SidePanel(config::strategy, this::choose);
+		panel.now.show(content(Instruction.NOT_IN_GAME, Snapshot.OUTSIDE));
 		button = NavigationButton.builder().tooltip("GOTR Autopilot").icon(icon()).priority(PRIORITY).panel(panel).build();
 		toolbar.addNavigation(button);
 	}
@@ -75,6 +86,56 @@ public class Sidebar
 		toolbar.removeNavigation(button);
 		button = null;
 		panel = null;
+	}
+
+	public boolean isOpen()
+	{
+		SidePanel panel = this.panel;
+		return panel != null && panel.isOpen();
+	}
+
+	// After the plugin has worked out the step.
+	@Subscribe(priority = -1)
+	public void onGameTick(GameTick event)
+	{
+		if (isOpen())
+		{
+			show(content(plugin.getInstruction(), plugin.getSnapshot()));
+		}
+	}
+
+	@Subscribe
+	public void onGameStateChanged(GameStateChanged event)
+	{
+		if (event.getGameState() == GameState.LOGIN_SCREEN || event.getGameState() == GameState.HOPPING)
+		{
+			show(content(Instruction.NOT_IN_GAME, Snapshot.OUTSIDE));
+		}
+	}
+
+	private void show(NowTab.Content content)
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			if (panel != null)
+			{
+				panel.now.show(content);
+			}
+		});
+	}
+
+	private NowTab.Content content(Instruction step, Snapshot s)
+	{
+		boolean away = step == Instruction.NOT_IN_GAME;
+		Strategy strategy = config.strategy();
+		return NowTab.Content.builder().step(step)
+			.next(!away && config.showNextStep() ? plugin.getFollowUp() : null)
+			.warning(away ? null : plugin.getStrategyWarning())
+			.fit(away ? null : plugin.getStrategyFit())
+			.timers(Figures.timers(s))
+			.defence(strategy == Strategy.SOLO ? Figures.defence(s, plugin.getSoloBarrier()) : Collections.emptyList())
+			.points(Figures.points(s, true, true, true, true))
+			.ready(ReadyCheck.lines(s, strategy, config.pouchRepair())).build();
 	}
 
 	static BufferedImage icon()

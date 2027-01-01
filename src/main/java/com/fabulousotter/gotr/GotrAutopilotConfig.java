@@ -374,8 +374,8 @@ public interface GotrAutopilotConfig extends Config
 	@ConfigItem(
 		keyName = "strategyWarning",
 		name = "Warn if it does not fit",
-		description = "A line in the overlay when you use Solo or General / team on a<br>"
-			+ "mass world, Solo with many others around, or Mass or<br>"
+		description = "A line in the overlay and side panel when you use Solo or<br>"
+			+ "General / team on a mass world, Solo with many others around, or Mass or<br>"
 			+ "General / team with nobody else there",
 		section = strategySection,
 		position = 1
@@ -557,6 +557,19 @@ public interface GotrAutopilotConfig extends Config
 		return true;
 	}
 
+	@ConfigItem(
+		keyName = "hideOverlayForPanel",
+		name = "Hide while side panel open",
+		description = "The side panel shows the same. The overlay comes back as<br>"
+			+ "soon as you close the panel or open another one",
+		section = overlaySection,
+		position = 1
+	)
+	default boolean hideOverlayForPanel()
+	{
+		return false;
+	}
+
 	@Range(
 		min = 50,
 		max = 300
@@ -567,7 +580,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Overlay size",
 		description = "Larger or smaller text and panel",
 		section = overlaySection,
-		position = 1
+		position = 2
 	)
 	default int overlaySize()
 	{
@@ -580,7 +593,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "A narrower panel in the small font with the figures folded<br>"
 			+ "onto fewer lines. The size above goes for either layout",
 		section = overlaySection,
-		position = 2
+		position = 3
 	)
 	default boolean compactOverlay()
 	{
@@ -592,7 +605,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Explanation",
 		description = "The small lines under the step that say why, or how",
 		section = overlaySection,
-		position = 3
+		position = 4
 	)
 	default boolean overlayDetails()
 	{
@@ -606,7 +619,7 @@ public interface GotrAutopilotConfig extends Config
 			+ "is, when that is all but certain: where your cell goes<br>"
 			+ "once you are out of an altar, and setting up before a game",
 		section = overlaySection,
-		position = 4
+		position = 5
 	)
 	default boolean showNextStep()
 	{
@@ -619,7 +632,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "The game clock, the portal, when the rift closes and when<br>"
 			+ "the next game starts",
 		section = overlaySection,
-		position = 5
+		position = 6
 	)
 	default boolean showTimers()
 	{
@@ -631,7 +644,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Reward points",
 		description = "The points you have saved up",
 		section = overlaySection,
-		position = 6
+		position = 7
 	)
 	default boolean overlayRewardPoints()
 	{
@@ -643,7 +656,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Points this game",
 		description = "The reward points your energy of this game comes to so far",
 		section = overlaySection,
-		position = 7
+		position = 8
 	)
 	default boolean gamePoints()
 	{
@@ -655,7 +668,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Cell in hand",
 		description = "The charged cell you carry",
 		section = overlaySection,
-		position = 8
+		position = 9
 	)
 	default boolean overlayCell()
 	{
@@ -668,7 +681,7 @@ public interface GotrAutopilotConfig extends Config
 		description = "The health of your barrier and guardians. With ~ the<br>"
 			+ "barrier is out of view, and this is an estimate",
 		section = overlaySection,
-		position = 9
+		position = 10
 	)
 	default boolean overlayHealth()
 	{
@@ -680,7 +693,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Binding necklace",
 		description = "Its charges, while you wear one",
 		section = overlaySection,
-		position = 10
+		position = 11
 	)
 	default boolean overlayNecklace()
 	{

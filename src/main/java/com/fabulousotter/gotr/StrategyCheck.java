@@ -33,6 +33,7 @@ import java.util.Locale;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import lombok.Getter;
 import net.runelite.api.Client;
 import net.runelite.api.Player;
 import net.runelite.client.game.WorldService;
@@ -74,6 +75,9 @@ class StrategyCheck
 	private int lastToStart;
 	// Ticks since coming in through the barrier, or -1.
 	private int inside;
+	/** The strategy to switch to, or null while the one chosen fits. */
+	@Getter
+	private Strategy fit;
 
 	@Inject
 	StrategyCheck(Client client, WorldService worldService, StateTracker tracker)
@@ -106,6 +110,7 @@ class StrategyCheck
 	@Nullable
 	String tick(Snapshot s, Strategy strategy)
 	{
+		fit = null;
 		if (client.getWorld() != world)
 		{
 			reset();
@@ -163,14 +168,21 @@ class StrategyCheck
 		boolean labelled = Boolean.TRUE.equals(riftWorld);
 		if (strategy == Strategy.SOLO && (labelled || most >= MANY))
 		{
-			return "You're on Solo, but " + (labelled ? "this is a mass world" : most + " other players are here") + ". Switch Strategy to Mass in the settings.";
+			fit = Strategy.MASS;
+			return "You're on Solo, but " + (labelled ? "this is a mass world" : most + " other players are here") + ".";
 		}
 		// A crowd elsewhere may be the team that General is for.
 		if (strategy == Strategy.GENERAL && labelled)
 		{
-			return "You're on " + strategy + ", but this is a mass world. Switch Strategy to Mass in the settings.";
+			fit = Strategy.MASS;
+			return "You're on " + strategy + ", but this is a mass world.";
 		}
-		return strategy != Strategy.SOLO && !labelled && alone ? "You're alone here. Switch Strategy to Solo in the settings." : null;
+		if (strategy == Strategy.SOLO || labelled || !alone)
+		{
+			return null;
+		}
+		fit = Strategy.SOLO;
+		return "You're alone here.";
 	}
 
 	// Null while the list of worlds is not there yet.

@@ -28,10 +28,10 @@ import static org.mockito.Mockito.when;
 
 public class StrategyCheckTest
 {
-	private static final String MASS_WORLD = "You're on Solo, but this is a mass world. Switch Strategy to Mass in the settings.";
-	private static final String GENERAL_THERE = "You're on General / team, but this is a mass world. Switch Strategy to Mass in the settings.";
-	private static final String SIX_OTHERS = "You're on Solo, but 6 other players are here. Switch Strategy to Mass in the settings.";
-	private static final String ALONE = "You're alone here. Switch Strategy to Solo in the settings.";
+	private static final String MASS_WORLD = "You're on Solo, but this is a mass world.";
+	private static final String GENERAL_THERE = "You're on General / team, but this is a mass world.";
+	private static final String SIX_OTHERS = "You're on Solo, but 6 other players are here.";
+	private static final String ALONE = "You're alone here.";
 
 	private final Client client = mock(Client.class);
 	private final WorldService worldService = mock(WorldService.class);
@@ -71,6 +71,7 @@ public class StrategyCheckTest
 		{
 			when(client.getWorld()).thenReturn(world);
 			assertEquals(MASS_WORLD, check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), Strategy.SOLO));
+			assertEquals(Strategy.MASS, check.getFit());
 			assertEquals(MASS_WORLD, check.tick(at(Location.ALTAR_ROOM, GamePhase.ACTIVE, -1), Strategy.SOLO));
 			assertNull(check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), Strategy.MASS));
 			assertEquals(GENERAL_THERE, check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), Strategy.GENERAL));
@@ -109,9 +110,11 @@ public class StrategyCheckTest
 		assertEquals(ALONE, check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.MASS));
 		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.SOLO));
 		assertEquals(ALONE, check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.GENERAL));
+		assertEquals(Strategy.SOLO, check.getFit());
 		// Someone after all.
 		others(1);
 		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.GENERAL));
+		assertNull(check.getFit());
 		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.MASS));
 		others(0);
 		assertNull(check.tick(at(Location.TEMPLE, GamePhase.ACTIVE, -1), Strategy.MASS));

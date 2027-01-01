@@ -1,9 +1,13 @@
 package com.fabulousotter.gotr.panel;
 
 import com.fabulousotter.gotr.GotrAutopilotConfig;
+import com.fabulousotter.gotr.GotrAutopilotPlugin;
 import com.fabulousotter.gotr.plan.Strategy;
 import javax.swing.JComboBox;
 import javax.swing.SwingUtilities;
+import net.runelite.api.GameState;
+import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.ProfileChanged;
@@ -14,6 +18,7 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -22,10 +27,11 @@ import static org.mockito.Mockito.when;
 
 public class SidebarTest
 {
+	private final GotrAutopilotPlugin plugin = mock(GotrAutopilotPlugin.class);
 	private final ClientToolbar toolbar = mock(ClientToolbar.class);
 	private final ConfigManager configManager = mock(ConfigManager.class);
 	private final GotrAutopilotConfig config = mock(GotrAutopilotConfig.class);
-	private final Sidebar sidebar = new Sidebar(toolbar, configManager, config);
+	private final Sidebar sidebar = new Sidebar(plugin, toolbar, configManager, config);
 
 	@Before
 	public void onMass()
@@ -105,5 +111,39 @@ public class SidebarTest
 	{
 		assertEquals(16, Sidebar.icon().getWidth());
 		assertEquals(16, Sidebar.icon().getHeight());
+	}
+
+	private static GameStateChanged state(GameState state)
+	{
+		GameStateChanged event = new GameStateChanged();
+		event.setGameState(state);
+		return event;
+	}
+
+	@Test
+	public void nothingIsWorkedOutForAPanelNobodySees()
+	{
+		sidebar.onGameTick(new GameTick());
+		sidebar.show();
+		assertFalse(sidebar.isOpen());
+		sidebar.onGameTick(new GameTick());
+		verify(plugin, never()).getInstruction();
+	}
+
+	@Test
+	public void theStepIsGoneOnceLoggedOut() throws Exception
+	{
+		sidebar.show();
+		NowTab now = ((SidePanel) shown().getPanel()).now;
+		for (GameState state : new GameState[]{GameState.LOGIN_SCREEN, GameState.HOPPING})
+		{
+			now.step.headline.setText("Enter the portal");
+			sidebar.onGameStateChanged(state(GameState.LOADING));
+			SwingUtilities.invokeAndWait(() -> { });
+			assertEquals("Enter the portal", now.step.headline.getText());
+			sidebar.onGameStateChanged(state(state));
+			SwingUtilities.invokeAndWait(() -> { });
+			assertEquals("Your steps show here at the Guardians of the Rift", now.step.headline.getText());
+		}
 	}
 }
