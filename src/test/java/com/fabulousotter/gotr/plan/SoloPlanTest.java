@@ -520,6 +520,10 @@ public class SoloPlanTest
 		assertTrue(PouchType.COLOSSAL.wearsOutSoon(40, 40));
 		assertFalse(PouchType.COLOSSAL.wearsOutSoon(0, 40));
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(50).unchargedCells(0).pouchesWearing(ImmutableList.of("medium")).build();
+		// Out for what repairs it, and once back without it is only said.
+		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.PRE_TAKE_CELLS, planner.plan(s.toBuilder().secondsToStart(20).build(), SOLO).getStep());
+		s = s.toBuilder().noPearlToFetch(true).build();
 		Instruction next = planner.plan(s, SOLO);
 		assertEquals(Step.PRE_TAKE_CELLS, next.getStep());
 		assertEquals("Your medium pouch is nearly worn: repair it before the game if you can. Apprentice Cordelia takes an abyssal pearl for it", next.getDetail());

@@ -499,10 +499,10 @@ public class Planner
 		return s.anyPouchDegraded() || !s.getPouchesWearing().isEmpty();
 	}
 
-	// Out for a pearl before the pouch is worn only for whoever wants pearls: else the trip can wait until it is needed.
+	// Also before the pouch is worn: nearly worn, it holds less from the middle of the next game on.
 	private static boolean wantsPearl(Snapshot s, PlannerSettings c)
 	{
-		return (s.anyPouchDegraded() || (c.getPouchRepair() == PouchRepair.PEARLS && pouchesWantRepair(s))) && canFetchRepair(s, c);
+		return pouchesWantRepair(s) && canFetchRepair(s, c);
 	}
 
 	// Astral Contact for want of its runes alone: those are fetched as easily as a pearl.
@@ -599,7 +599,7 @@ public class Planner
 		}
 		// The bank chest is at hand, so a pouch only nearly worn is reason enough, unless the game is about to start.
 		boolean time = s.anyPouchDegraded() || s.getSecondsToStart() < 0 || s.getSecondsToStart() >= PEARL_TRIP_SECONDS;
-		if (pouchesWantRepair(s) && time && !s.isAbyssalPearl() && canFetchRepair(s, c))
+		if (wantsPearl(s, c) && time && !s.isAbyssalPearl())
 		{
 			return fetchRepair(s, c, Target.BANK_CHEST, "Get an abyssal pearl for your pouches",
 				"Search the Rewards Guardian, or look in your bank - Apprentice Cordelia, inside, takes one for a repair (25 the first time)",

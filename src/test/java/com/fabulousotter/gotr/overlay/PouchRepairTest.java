@@ -112,8 +112,7 @@ public class PouchRepairTest
 			{
 				Snapshot none = s.toBuilder().location(at).build();
 				assertEquals(Step.PRE_FETCH_PEARL, planner.plan(none, pearls).getStep());
-				// Nearly worn is no reason to go out, but with the bank chest at hand it is.
-				assertEquals(s == worn || at == Location.LOBBY, planner.plan(none, any).getStep() == Step.PRE_FETCH_PEARL);
+				assertEquals(Step.PRE_FETCH_PEARL, planner.plan(none, any).getStep());
 				assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(none, spell).getStep());
 				// Out once already, or a pearl in hand that is not wanted.
 				assertNotEquals(Step.PRE_FETCH_PEARL, planner.plan(none.toBuilder().noPearlToFetch(true).build(), pearls).getStep());
@@ -136,14 +135,8 @@ public class PouchRepairTest
 			assertTrue(planner.plan(s.toBuilder().magicLevel(66).build(), spell).getDetail().endsWith(pouch + "67 Magic"));
 			assertTrue(planner.plan(s.toBuilder().magicLevel(67).contactRunes(true).build(), spell).getDetail().endsWith(pouch + "the Lunar spellbook"));
 			Instruction runes = planner.plan(s.toBuilder().magicLevel(67).lunarSpellbook(true).build(), spell);
-			if (s == worn)
-			{
-				assertEquals("Go out for Astral Contact runes", runes.getHeadline());
-			}
-			else
-			{
-				assertTrue(runes.getDetail().endsWith(pouch + "an astral, a cosmic and two air runes"));
-			}
+			assertEquals("Go out for Astral Contact runes", runes.getHeadline());
+			assertTrue(planner.plan(s.toBuilder().magicLevel(67).lunarSpellbook(true).noPearlToFetch(true).build(), spell).getDetail().endsWith(pouch + "an astral, a cosmic and two air runes"));
 			assertTrue(planner.plan(s.toBuilder().magicLevel(99).build(), spell).getDetail().endsWith(pouch + "the Lunar spellbook and an astral, a cosmic and two air runes"));
 		}
 		// Nor before the points are in.
