@@ -288,6 +288,12 @@ public class Planner
 	private static final int REPAIR_JOINED_LATE_SECONDS = 100;
 	/** With less than this to go, a repair can wait until after the game. */
 	private static final int REPAIR_BEFORE_CLOSE_SECONDS = 90;
+	/**
+	 * Mass: joined at this much power or more, no points come of it, as they take about 300 energy. In simulated games 2 to 28%
+	 * get there from 40 to 49%, next to none from 50% on, and from the lower one 31 to 82%.
+	 */
+	private static final int TOO_LATE_PERCENT = 40;
+	private static final int MAY_BE_TOO_LATE_PERCENT = 20;
 	/** Seconds before the game starts under which runes are no longer locked just for later. */
 	private static final int LOCK_RUNES_SECONDS = 40;
 	// Solo: this close to the start the barrier comes before a chisel, which can still be fetched after it.
@@ -298,6 +304,8 @@ public class Planner
 	// Solo: while setting up these are certain as well.
 	private static final Set<Step> AFTER_SETUP = ImmutableSet.of(Step.PRE_TAKE_CELLS, Step.PRE_POSITION, Step.MINE_FRAGMENTS);
 	private static final String NO_CHISEL = "no chisel to make a guardian";
+	private static final String TOO_LATE = "Too late for reward points in this game";
+	private static final String MAY_NOT_REACH = "Joined this late, you may not reach the 300 energy for rewards";
 	private static final String KEEP_WEAK = "Never recharge it: the 60% explosion then does it little harm";
 
 	public Instruction plan(Snapshot s, PlannerSettings c)
@@ -324,13 +332,74 @@ public class Planner
 		switch (s.getPhase())
 		{
 			case ACTIVE:
-				return pressing(s, c, active(s, c));
+				if (tooLateForPoints(s, c))
+				{
+					Instruction ready = forTheNextGame(s, c);
+					return ready.toBuilder().detail(ready.getDetail().isEmpty() ? TOO_LATE : TOO_LATE + " - " + ready.getDetail()).build();
+				}
+				Instruction now = pressing(s, c, active(s, c));
+				return !joinedLate(s, c, MAY_BE_TOO_LATE_PERCENT) ? now
+					: now.toBuilder().detail(now.getDetail().isEmpty() ? MAY_NOT_REACH : now.getDetail() + " - " + MAY_NOT_REACH).build();
 			case CLOSING:
 			case ENDED:
 				return ended(s, c);
 			default:
 				return leaves(s, c) ? leaveGame(s, c) : withPouchWarning(s, c, preGame(s, c));
 		}
+	}
+
+	// Until something has come of the game: whoever plays on regardless is helped with it.
+	private static boolean joinedLate(Snapshot s, PlannerSettings c, int percent)
+	{
+		return c.getStrategy() == Strategy.MASS && s.getJoinedPercent() >= percent && s.getLocation() != Location.ALTAR_ROOM
+			&& !s.isAltarVisitedThisGame() && s.getElementalEnergy() + s.getCatalyticEnergy() == 0;
+	}
+
+	// For the experience every rune counts, and whoever leaves after the game has no next one.
+	private static boolean tooLateForPoints(Snapshot s, PlannerSettings c)
+	{
+		return joinedLate(s, c, TOO_LATE_PERCENT) && c.getAltarGoal() == AltarGoal.REWARD_POINTS && !c.isLeaveAfterGame();
+	}
+
+	/** Mass, joined too late: with no points to lose the pouches are seen to first, then a portal is the place to wait. */
+	private Instruction forTheNextGame(Snapshot s, PlannerSettings c)
+	{
+		if (s.getLocation() == Location.HUGE_REMAINS)
+		{
+			return pouchesWantRepair(s) && s.canCastAstralContact() ? repairPouches(s)
+				: Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait inside for the next game").detail("").urgency(Urgency.INFO).build();
+		}
+		if (pouchesWantRepair(s) && s.canRepairPouches() && !(s.isPortalOpen() && s.canCastAstralContact()))
+		{
+			return repairPouches(s);
+		}
+		if (wantsPearl(s, c) && !s.canRepairPouches())
+		{
+			return goOutForRepair(s, c);
+		}
+		if (s.isPortalOpen())
+		{
+			Instruction prep = graceResupply(s);
+			return prep != null ? prep : Instruction.builder().step(Step.ENTER_PORTAL).headline("Enter the portal and wait inside" + direction(s))
+				.detail(waitInside(s)).target(Target.PORTAL).urgency(Urgency.HIGH).build();
+		}
+		if (s.getDepositableRunes() > 0 || !s.getRunesToLock().isEmpty())
+		{
+			return depositRunes(s);
+		}
+		if (s.getUnchargedCells() < 10 && s.getFreeSlots() > 0)
+		{
+			return Instruction.builder().step(Step.PRE_TAKE_CELLS).headline("Collect uncharged cells")
+				.detail("").target(Target.UNCHARGED_CELL_TABLE).build();
+		}
+		return Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait for the portal")
+			.detail("Then wait inside for the next game").urgency(Urgency.INFO).build();
+	}
+
+	private static Instruction goOutForRepair(Snapshot s, PlannerSettings c)
+	{
+		return fetchRepair(s, c, Target.ENTRANCE_BARRIER, "Go out for an abyssal pearl",
+			"Apprentice Cordelia repairs your pouches for one - It comes from the Rewards Guardian, or your bank", "Go out for Astral Contact runes");
 	}
 
 	/**
@@ -468,7 +537,7 @@ public class Planner
 			}
 		}
 		List<String> pouches = worn.isEmpty() ? s.getPouchesWearing() : worn;
-		if (pouches.isEmpty() || next.getStep() == Step.PRE_REPAIR_POUCHES || next.getStep() == Step.PRE_FETCH_PEARL
+		if (pouches.isEmpty() || next.getStep() == Step.PRE_REPAIR_POUCHES || next.getStep() == Step.PRE_FETCH_PEARL || next.getStep() == Step.WAIT_TO_LEAVE
 			|| (next.getStep() == Step.ENTER_PORTAL && s.canCastAstralContact()))
 		{
 			return next;
@@ -712,14 +781,23 @@ public class Planner
 			}
 		}
 		// With what it takes in hand the repair only waits for the setup, or for the rifts to shut.
-		if (wantsPearl(s, c) && !s.canRepairPouches() && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
+		boolean goOut = wantsPearl(s, c) && !s.canRepairPouches();
+		// Once begun it goes on, though the countdown has come: a start missed by some seconds costs less than a worn pouch all game.
+		boolean onTheWay = !solo && s.getLastStep() == Step.PRE_FETCH_PEARL && t > walkSeconds(s, Target.ENTRANCE_BARRIER, 0);
+		if (goOut && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS || onTheWay))
 		{
-			return fetchRepair(s, c, Target.ENTRANCE_BARRIER, "Go out for an abyssal pearl",
-				"Apprentice Cordelia repairs your pouches for one - It comes from the Rewards Guardian, or your bank", "Go out for Astral Contact runes");
+			return goOutForRepair(s, c);
 		}
 		if (s.getDepositableRunes() > 0 || (!s.getRunesToLock().isEmpty() && timeToLock))
 		{
 			return depositRunes(s);
+		}
+		if (goOut && s.getPhase() == GamePhase.CLOSING)
+		{
+			// Said before it is safe: a walk to the remains meanwhile would only have to be made back.
+			return Instruction.builder().step(Step.WAIT_TO_LEAVE).headline("Get ready to go out for " + (wantsRunes(s, c) ? "Astral Contact runes" : "an abyssal pearl"))
+				.detail("Wait by the barrier until it is safe to exit" + (s.getSecondsToRiftClose() < 0 ? "" : ", in ~" + s.getSecondsToRiftClose() + "s")
+					+ " - You get your points when the rift closes").target(Target.ENTRANCE_BARRIER).build();
 		}
 		// Both tables are on the way in, the weak cells first: taken in that order there is no step back.
 		Integer weak = s.getTravelTicks().get(Target.WEAK_CELL_TABLE), uncharged = s.getTravelTicks().get(Target.UNCHARGED_CELL_TABLE);

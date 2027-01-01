@@ -91,6 +91,9 @@ public class Snapshot
 	boolean anyPortalThisGame;
 	// Whether the player has been inside an altar this game: the opening run is over.
 	boolean altarVisitedThisGame;
+	// The Great Guardian's power in percent as the player came in to a game under way; -1 when there from the start.
+	@Builder.Default
+	int joinedPercent = -1;
 	// Cells give no more energy this game: the game allows 450 for them.
 	boolean cellEnergyCapped;
 	int guardiansActive;

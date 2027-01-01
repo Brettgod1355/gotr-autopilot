@@ -14,6 +14,7 @@ import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.PouchState;
 import com.fabulousotter.gotr.state.Snapshot;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import net.runelite.api.widgets.Widget;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
@@ -89,6 +90,32 @@ public class PouchRepairTest
 		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().abyssalPearl(false).build(), c).getStep());
 		// Solo has its defences to set up.
 		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(begun.toBuilder().lastStep(null).build(), c.toBuilder().strategy(Strategy.SOLO).build()).getStep());
+	}
+
+	@Test
+	public void theTripForARepairIsSaidInTimeAndHeldTo()
+	{
+		// Recorded: fully charged with a pouch nearly worn and no runes, sent to the remains, "Go out" 19 s later, and back to the remains on the way out.
+		PlannerSettings c = PlannerSettings.builder().strategy(Strategy.MASS).depositRunes(true).build();
+		Planner planner = new Planner();
+		Snapshot charged = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.CLOSING).maxPower(100).power(100).secondsToRiftClose(15).freeSlots(10)
+			.lunarSpellbook(true).magicLevel(73).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).pouchesWearing(ImmutableList.of("colossal")).build();
+		assertEquals(Step.DEPOSIT_RUNES, planner.plan(charged.toBuilder().depositableRunes(2).build(), c).getStep());
+		Instruction ready = planner.plan(charged, c);
+		assertEquals(Step.WAIT_TO_LEAVE, ready.getStep());
+		assertEquals("Get ready to go out for Astral Contact runes", ready.getHeadline());
+		assertEquals("Wait by the barrier until it is safe to exit, in ~15s - You get your points when the rift closes", ready.getDetail());
+		assertEquals(Target.ENTRANCE_BARRIER, ready.getTarget());
+		// With the runes there is no trip.
+		assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(charged.toBuilder().contactRunes(true).build(), c).getStep());
+		Snapshot closed = charged.toBuilder().phase(GamePhase.ENDED).power(0).pointsCredited(true).secondsToRiftClose(-1).lastStep(ready.getStep()).build();
+		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(closed, c).getStep());
+		Snapshot countdown = closed.toBuilder().phase(GamePhase.COUNTDOWN).secondsToStart(30).travelTicks(ImmutableMap.of(Target.ENTRANCE_BARRIER, 20)).build();
+		assertNotEquals("begun this late it would not be done in time", Step.PRE_FETCH_PEARL, planner.plan(countdown, c).getStep());
+		Snapshot onTheWay = countdown.toBuilder().lastStep(Step.PRE_FETCH_PEARL).build();
+		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(onTheWay, c).getStep());
+		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(onTheWay.toBuilder().location(Location.LOBBY).secondsToStart(10).build(), c).getStep());
+		assertNotEquals("no time to get out", Step.PRE_FETCH_PEARL, planner.plan(onTheWay.toBuilder().secondsToStart(3).build(), c).getStep());
 	}
 
 	@Test

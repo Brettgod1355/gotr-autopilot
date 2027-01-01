@@ -277,6 +277,26 @@ public class StateTrackerTest
 	}
 
 	@Test
+	public void howFarTheGameWasOnJoiningIsKept()
+	{
+		when(player.getWorldLocation()).thenReturn(ELSEWHERE);
+		at(10);
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		assertEquals("nothing heard yet", -1, at(11).getJoinedPercent());
+		assertEquals(54, hud(12, 20, 540).getJoinedPercent());
+		assertEquals(54, hud(60, 20, 700).getJoinedPercent());
+		chat(400, "The rift becomes active!");
+		assertEquals(-1, hud(401, 200, 100).getJoinedPercent());
+		assertEquals("there from the start", -1, hud(800, 20, 540).getJoinedPercent());
+		// Out and back in: what the HUD said before going out is no news.
+		when(player.getWorldLocation()).thenReturn(ELSEWHERE);
+		at(810);
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		assertEquals(-1, at(815).getJoinedPercent());
+		assertEquals(60, hud(816, 20, 600).getJoinedPercent());
+	}
+
+	@Test
 	public void turnedOnDuringTheOpeningTheAltarsAreStillShut()
 	{
 		// The start was not heard: with 89 s to go the greyed out pair was taken to be open.

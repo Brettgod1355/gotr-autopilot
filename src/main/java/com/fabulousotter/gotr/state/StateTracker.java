@@ -378,6 +378,10 @@ public class StateTracker
 	private int handedInTick = -1;
 	private int powerAtHandIn;
 	private int powerLastTick;
+	// The last tick out of the temple, until the HUD has told what is going on inside; -1 once it has.
+	private int outTick;
+	private boolean cameIn = true;
+	private int joinedPercent = -1;
 
 	@Inject
 	StateTracker(Client client, ClientThread clientThread, ItemManager itemManager, ConfigManager configManager,
@@ -402,6 +406,8 @@ public class StateTracker
 		scanPending = false;
 		scannedOnce = false;
 		lastLocation = Location.OUTSIDE;
+		cameIn = true;
+		outTick = -1;
 		altarArrival = null;
 		phase = GamePhase.WAITING;
 		startAtTick = -1;
@@ -444,6 +450,7 @@ public class StateTracker
 		lastPortalSpawnTick = -1;
 		anyPortalThisGame = false;
 		altarVisitedThisGame = false;
+		joinedPercent = -1;
 		cellEnergyCapped = false;
 		portalOpen = false;
 		portalClosesTick = -1;
@@ -1660,6 +1667,7 @@ public class StateTracker
 		Player player = client.getLocalPlayer();
 		WorldPoint where = player == null ? null : player.getWorldLocation();
 		Location location = locate(where);
+		followJoining(location);
 		if (location == Location.OUTSIDE)
 		{
 			lastLocation = location;
@@ -1826,6 +1834,7 @@ public class StateTracker
 			.secondsToNextPortal(toNextPortal)
 			.anyPortalThisGame(anyPortalThisGame)
 			.altarVisitedThisGame(altarVisitedThisGame)
+			.joinedPercent(joinedPercent)
 			.cellEnergyCapped(cellEnergyCapped)
 			.guardiansActive(hudGuardians)
 			.guardianFallen(hudGuardians < mostGuardians)
@@ -1937,6 +1946,22 @@ public class StateTracker
 			noPearlToFetch = outWithBrokenPouch;
 		}
 		return noPearlToFetch;
+	}
+
+	// How far the game was as the player came in. The HUD is as it was left until it is heard of again.
+	private void followJoining(Location location)
+	{
+		if (location == Location.OUTSIDE || location == Location.LOBBY)
+		{
+			cameIn = true;
+			outTick = client.getTickCount();
+			joinedPercent = -1;
+		}
+		else if (cameIn && hudTick > outTick && hudMaxPower > 0)
+		{
+			cameIn = false;
+			joinedPercent = phase == GamePhase.ACTIVE ? 100 * hudPower / hudMaxPower : -1;
+		}
 	}
 
 	// After fully charged, until the rift closes; -1 otherwise.
