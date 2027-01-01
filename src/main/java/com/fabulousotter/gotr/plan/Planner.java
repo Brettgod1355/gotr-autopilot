@@ -253,6 +253,8 @@ public class Planner
 	static final int HAND_IN_TICKS = 8;
 	/** From the huge remains out to an altar and the stones handed in: 23 s in a recorded game. */
 	private static final int LAST_LOAD_SECONDS = 24;
+	/** With a full load in hand the next altars are waited for this long, rather than taking it into the last portal. */
+	private static final int NEXT_ALTARS_SECONDS = 6;
 	private static final int LAST_LOAD_NOTICE_SECONDS = 2;
 	/** About how long a portal leaves for mining in the huge remains, after the walk in and the pouches. */
 	private static final int PORTAL_MINING_TICKS = 32;
@@ -2008,7 +2010,15 @@ public class Planner
 		AltarChoice choice = AltarChooser.choose(s, c);
 		// Out of the portal with it the player does not turn back in as the estimate of the close drifts.
 		int margin = s.getLastStep() == Step.GO_TO_ALTAR ? -8 : s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? 0 : 5;
-		return choice != null && s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS >= AltarChooser.tripSeconds(s, choice.getAltar()) + margin;
+		int toClose = s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS;
+		if (choice == null)
+		{
+			// The open pair is out of reach, but the next one opens in a moment, with time for a load from any altar.
+			int change = s.getAltarSecondsRemaining();
+			return change >= 0 && change <= NEXT_ALTARS_SECONDS
+				&& toClose >= change + LAST_LOAD_SECONDS + (s.getLastStep() == Step.WAIT_FOR_ALTAR ? 5 : 10);
+		}
+		return toClose >= AltarChooser.tripSeconds(s, choice.getAltar()) + margin;
 	}
 
 	// Nothing more to earn this round. Solo carries on regardless: nobody else finishes the game.

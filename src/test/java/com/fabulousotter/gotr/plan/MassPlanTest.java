@@ -1018,6 +1018,25 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void aFullLoadIsNotTakenIntoTheLastPortalJustBeforeTheAltarsChange()
+	{
+		// Recorded, 7:15: 39 essence, 46 s to the close, earth and blood out of reach for their last second: "Enter the portal and
+		// wait inside". Cosmic opened, and the load was handed in with time to spare.
+		Snapshot s = game().runecraftLevel(70).power(920).secondsToClose(22).essence(23).freeSlots(0).fragments(20).secondsSinceStart(435)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 16, 16, false))).activeElemental(Altar.EARTH).activeCatalytic(Altar.BLOOD)
+			.guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 24, Altar.BLOOD, 24)).portalOpen(true).portalSecondsRemaining(25).build();
+		for (Step last : new Step[]{Step.CRAFT_ESSENCE, Step.WAIT_FOR_ALTAR})
+		{
+			for (int change = 3; change >= 0; change--)
+			{
+				assertEquals(Step.WAIT_FOR_ALTAR, planner.plan(s.toBuilder().altarSecondsRemaining(change).lastStep(last).build(), MASS).getStep());
+			}
+			// Not with too little time for another altar.
+			assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().altarSecondsRemaining(2).secondsToClose(5).lastStep(last).build(), MASS).getStep());
+		}
+	}
+
+	@Test
 	public void stonesAreHandedInBeforeAPortalAsTheRiftCloses()
 	{
 		// "Enter the portal and wait inside" with 18 stones, all lost in there.
