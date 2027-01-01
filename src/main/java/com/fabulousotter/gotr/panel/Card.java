@@ -31,6 +31,7 @@ import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
 import net.runelite.client.ui.ColorScheme;
 
 /** One block of the panel, with a gap above it. Hidden, it takes no room. */
@@ -57,6 +58,18 @@ class Card extends JPanel
 	public Dimension getMaximumSize()
 	{
 		return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+	}
+
+	// Words take fewer lines or more in another width, and that shows only once they have been laid out in it.
+	@Override
+	public void setBounds(int x, int y, int width, int height)
+	{
+		boolean other = width != getWidth();
+		super.setBounds(x, y, width, height);
+		if (other)
+		{
+			SwingUtilities.invokeLater(this::revalidate);
+		}
 	}
 
 	/** Words that go on to the next line where the panel ends. */

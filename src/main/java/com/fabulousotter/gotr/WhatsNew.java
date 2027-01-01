@@ -29,10 +29,10 @@ package com.fabulousotter.gotr;
  * what it brings, a line each and short enough for the chat box, or empties it to say nothing while
  * still remembering the version.
  */
-final class WhatsNew
+public final class WhatsNew
 {
 	/** The same as the version in runelite-plugin.properties. */
-	static final String VERSION = "1.3";
+	public static final String VERSION = "1.3";
 	static final String[] NOTES = {
 		"Tells you to repair your pouches before they wear out.",
 		"Solo: better advice, and steps that can't wait turn red.",

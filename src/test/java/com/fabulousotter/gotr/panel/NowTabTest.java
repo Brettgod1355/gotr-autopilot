@@ -22,12 +22,14 @@ import static org.junit.Assert.assertTrue;
 public class NowTabTest
 {
 	private final List<Strategy> chosen = new ArrayList<>();
-	private final NowTab tab = new NowTab(chosen::add);
+	private int marks;
+	private final NowTab tab = new NowTab(chosen::add, () -> marks++);
 
 	private static NowTab.Content.ContentBuilder content(Instruction step)
 	{
 		return NowTab.Content.builder().step(step).timers(Collections.emptyList()).defence(Collections.emptyList())
-			.points(Collections.emptyList()).ready(Collections.emptyList());
+			.points(Collections.emptyList()).ready(Collections.emptyList())
+			.goals(Collections.emptyList()).lastGame(Collections.emptyList());
 	}
 
 	private static Instruction step(Urgency urgency)
@@ -128,5 +130,22 @@ public class NowTabTest
 		tab.step.doLayout();
 		tab.show(content);
 		assertTrue(tab.step.getPreferredSize().height < before);
+	}
+
+	@Test
+	public void aMomentIsMarkedDuringAGameOnly()
+	{
+		tab.show(content(step(Urgency.NORMAL)).build());
+		assertFalse(tab.mark.isVisible());
+		tab.show(content(step(Urgency.NORMAL)).recording(true).build());
+		assertTrue(tab.mark.isVisible());
+		tab.mark.button.doClick();
+		assertEquals(1, marks);
+		assertEquals("Marked in the game report", tab.mark.button.getText());
+		for (int tick = 0; tick < 5; tick++)
+		{
+			tab.show(content(step(Urgency.NORMAL)).recording(true).build());
+		}
+		assertEquals("Something looked wrong", tab.mark.button.getText());
 	}
 }

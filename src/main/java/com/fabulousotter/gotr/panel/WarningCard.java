@@ -26,8 +26,6 @@ package com.fabulousotter.gotr.panel;
 
 import com.fabulousotter.gotr.overlay.InstructionOverlay;
 import com.fabulousotter.gotr.plan.Strategy;
-import java.awt.Color;
-import java.awt.Dimension;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import javax.swing.JButton;
@@ -39,18 +37,13 @@ import net.runelite.client.ui.FontManager;
 class WarningCard extends Card
 {
 	final JTextArea warning = addText(FontManager.getRunescapeFont(), InstructionOverlay.HIGH);
-	final JButton button = new JButton();
+	final JButton button;
 	private Strategy fit;
 
 	WarningCard(Consumer<Strategy> choose)
 	{
 		paint(StepCard.URGENT);
-		button.setAlignmentX(LEFT_ALIGNMENT);
-		button.setMaximumSize(new Dimension(Integer.MAX_VALUE, button.getFontMetrics(FontManager.getRunescapeFont()).getHeight() + GAP));
-		button.setFocusable(false);
-		button.setBackground(ColorScheme.BRAND_ORANGE);
-		button.setForeground(Color.BLACK);
-		button.addActionListener(e -> choose.accept(fit));
+		button = Buttons.button("", ColorScheme.BRAND_ORANGE, () -> choose.accept(fit));
 		add(button);
 	}
 

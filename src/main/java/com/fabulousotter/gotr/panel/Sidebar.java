@@ -26,18 +26,31 @@ package com.fabulousotter.gotr.panel;
 
 import com.fabulousotter.gotr.GotrAutopilotConfig;
 import com.fabulousotter.gotr.GotrAutopilotPlugin;
+import com.fabulousotter.gotr.history.Game;
+import com.fabulousotter.gotr.history.GameRecorder;
+import com.fabulousotter.gotr.history.GameStore;
 import com.fabulousotter.gotr.overlay.Figures;
 import com.fabulousotter.gotr.plan.Instruction;
 import com.fabulousotter.gotr.plan.Strategy;
 import com.fabulousotter.gotr.state.Snapshot;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import javax.swing.SwingUtilities;
+import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -59,13 +72,25 @@ public class Sidebar
 	private final ClientToolbar toolbar;
 	private final ConfigManager configManager;
 	private final GotrAutopilotConfig config;
+	private final Client client;
+	private final ClientThread clientThread;
+	private final GameRecorder recorder;
+	private final GameStore store;
 
 	private volatile SidePanel panel;
 	private NavigationButton button;
+	// Who was last logged in, for the history.
+	private volatile String account;
+	private volatile String name = "";
 
 	@Inject
-	Sidebar(GotrAutopilotPlugin plugin, ClientToolbar toolbar, ConfigManager configManager, GotrAutopilotConfig config)
+	Sidebar(GotrAutopilotPlugin plugin, ClientToolbar toolbar, ConfigManager configManager, GotrAutopilotConfig config,
+		Client client, ClientThread clientThread, GameRecorder recorder, GameStore store)
 	{
+		this.client = client;
+		this.clientThread = clientThread;
+		this.recorder = recorder;
+		this.store = store;
 		this.plugin = plugin;
 		this.toolbar = toolbar;
 		this.configManager = configManager;
@@ -75,8 +100,8 @@ public class Sidebar
 	/** On the Swing thread, as plugins are started and stopped there. */
 	public void show()
 	{
-		panel = new SidePanel(config::strategy, this::choose);
-		panel.now.show(content(Instruction.NOT_IN_GAME, Snapshot.OUTSIDE));
+		panel = new SidePanel(config::strategy, this::choose, () -> clientThread.invokeLater(recorder::mark), this::copy, store::clear);
+		panel.show(content(Instruction.NOT_IN_GAME, Snapshot.OUTSIDE));
 		button = NavigationButton.builder().tooltip("GOTR Autopilot").icon(icon()).priority(PRIORITY).panel(panel).build();
 		toolbar.addNavigation(button);
 	}
@@ -88,18 +113,31 @@ public class Sidebar
 		panel = null;
 	}
 
-	public boolean isOpen()
+	boolean isOpen()
 	{
 		SidePanel panel = this.panel;
 		return panel != null && panel.isOpen();
 	}
 
+	/** Whether the step to take can be read in the panel. */
+	public boolean isAdvising()
+	{
+		SidePanel panel = this.panel;
+		return panel != null && panel.isAdvising();
+	}
+
 	// After the plugin has worked out the step.
-	@Subscribe(priority = -1)
+	@Subscribe(priority = -2)
 	public void onGameTick(GameTick event)
 	{
 		if (isOpen())
 		{
+			if (!recorder.account().equals(account) || !recorder.getName().equals(name))
+			{
+				account = recorder.account();
+				name = recorder.getName();
+				showHistory();
+			}
 			show(content(plugin.getInstruction(), plugin.getSnapshot()));
 		}
 	}
@@ -119,23 +157,62 @@ public class Sidebar
 		{
 			if (panel != null)
 			{
-				panel.now.show(content);
+				panel.show(content);
 			}
 		});
+	}
+
+	/** After a game, and once the games are read. */
+	public void showHistory()
+	{
+		SwingUtilities.invokeLater(() ->
+		{
+			if (panel != null)
+			{
+				panel.history.show(store.games(), account, name);
+			}
+		});
+	}
+
+	private void copy(Game game, Consumer<Boolean> done)
+	{
+		store.report(game, report -> SwingUtilities.invokeLater(() ->
+		{
+			if (report != null)
+			{
+				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(report), null);
+			}
+			done.accept(report != null);
+		}));
 	}
 
 	private NowTab.Content content(Instruction step, Snapshot s)
 	{
 		boolean away = step == Instruction.NOT_IN_GAME;
 		Strategy strategy = config.strategy();
+		List<Game> games = away ? Collections.emptyList() : store.games().stream().filter(game -> game.getAccount().equals(account)).collect(Collectors.toList());
+		List<Figures.Line> points = Figures.points(s, true, true, true, true);
+		if (!away && recorder.isRecording())
+		{
+			points.add(new Figures.Line("XP this game", GameCard.number(recorder.xpThisGame()), false));
+		}
+		List<Figures.Line> ready = ReadyCheck.lines(s, strategy, config.pouchRepair());
 		return NowTab.Content.builder().step(step)
 			.next(!away && config.showNextStep() ? plugin.getFollowUp() : null)
 			.warning(away ? null : plugin.getStrategyWarning())
 			.fit(away ? null : plugin.getStrategyFit())
 			.timers(Figures.timers(s))
 			.defence(strategy == Strategy.SOLO ? Figures.defence(s, plugin.getSoloBarrier()) : Collections.emptyList())
-			.points(Figures.points(s, true, true, true, true))
-			.ready(ReadyCheck.lines(s, strategy, config.pouchRepair())).build();
+			.points(points).ready(ready)
+			.goals(ready.isEmpty() ? ready : Goals.lines(s, client.getSkillExperience(Skill.RUNECRAFT), games))
+			.lastGame(games.isEmpty() ? Collections.emptyList() : lastGame(games.get(0)))
+			.recording(!away && recorder.isRecording()).build();
+	}
+
+	private static List<Figures.Line> lastGame(Game game)
+	{
+		return Arrays.asList(new Figures.Line("Last game", GameCard.strategy(game.getStrategy()) + ", " + GameCard.result(game).toLowerCase(Locale.ROOT) + " " + GameCard.clock(game.getSeconds()), false),
+			new Figures.Line("Points", String.valueOf(game.points()), false), new Figures.Line("XP", GameCard.number(game.getXp()), false));
 	}
 
 	static BufferedImage icon()

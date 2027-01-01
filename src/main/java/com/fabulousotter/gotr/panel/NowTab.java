@@ -54,6 +54,9 @@ class NowTab extends JPanel
 		List<Figures.Line> defence;
 		List<Figures.Line> points;
 		List<Figures.Line> ready;
+		List<Figures.Line> goals;
+		List<Figures.Line> lastGame;
+		boolean recording;
 	}
 
 	final WarningCard warning;
@@ -62,18 +65,25 @@ class NowTab extends JPanel
 	final FigureCard defence = new FigureCard();
 	final FigureCard points = new FigureCard();
 	final FigureCard ready = new FigureCard();
+	final FigureCard goals = new FigureCard();
+	final FigureCard lastGame = new FigureCard();
+	final MarkCard mark;
 
-	NowTab(Consumer<Strategy> choose)
+	NowTab(Consumer<Strategy> choose, Runnable marked)
 	{
+		mark = new MarkCard(marked);
 		warning = new WarningCard(choose);
 		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
 		setOpaque(false);
 		add(warning);
 		add(step);
+		add(mark);
 		add(timers);
 		add(ready);
+		add(goals);
 		add(defence);
 		add(points);
+		add(lastGame);
 	}
 
 	void show(Content content)
@@ -84,6 +94,9 @@ class NowTab extends JPanel
 		defence.show(content.getDefence());
 		points.show(content.getPoints());
 		ready.show(content.getReady());
+		goals.show(content.getGoals());
+		lastGame.show(content.getLastGame());
+		mark.update(content.isRecording());
 		revalidate();
 		repaint();
 	}

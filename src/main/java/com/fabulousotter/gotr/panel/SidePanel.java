@@ -25,9 +25,11 @@
 package com.fabulousotter.gotr.panel;
 
 import com.fabulousotter.gotr.plan.Strategy;
+import java.awt.BorderLayout;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.BorderFactory;
+import javax.swing.JPanel;
 import lombok.Getter;
 import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.PluginPanel;
@@ -36,24 +38,48 @@ import net.runelite.client.ui.PluginPanel;
 class SidePanel extends PluginPanel
 {
 	private static final int EDGE = 10;
-	private static final int GAP = 8;
 
-	private final StrategyPicker strategyPicker;
+	final StrategyPicker strategyPicker;
+	final Buttons.Row tabs = new Buttons.Row(this::open, "Now", "History");
 	final NowTab now;
+	final HistoryTab history;
+	private final JPanel tab = new JPanel(new BorderLayout());
 	/** Whether it can be seen, for the game's thread to ask. */
 	@Getter
 	private volatile boolean open;
+	/** The same of the step to take. */
+	@Getter
+	private volatile boolean advising;
 
-	SidePanel(Supplier<Strategy> strategy, Consumer<Strategy> choose)
+	SidePanel(Supplier<Strategy> strategy, Consumer<Strategy> choose, Runnable mark, GameCard.Copier copier, Consumer<String> forget)
 	{
 		setBorder(BorderFactory.createEmptyBorder(EDGE, EDGE, EDGE, EDGE));
-		setLayout(new DynamicGridLayout(0, 1, 0, GAP));
+		setLayout(new DynamicGridLayout(0, 1, 0, Card.GAP));
 		strategyPicker = new StrategyPicker(strategy, choose);
+		now = new NowTab(choose, mark);
+		history = new HistoryTab(copier, forget);
+		tab.setOpaque(false);
 		add(new PanelHeader());
 		add(strategyPicker);
-		now = new NowTab(choose);
-		add(now);
+		add(tabs);
+		add(tab);
 		addHierarchyListener(e -> open = isShowing());
+		now.addHierarchyListener(e -> advising = now.isShowing());
+		open(0);
+	}
+
+	private void open(int index)
+	{
+		tab.removeAll();
+		tab.add(index == 0 ? now : history);
+		revalidate();
+		repaint();
+	}
+
+	void show(NowTab.Content content)
+	{
+		now.show(content);
+		tabs.alert(content.getFit() == null ? -1 : 0);
 	}
 
 	/** After a setting was changed elsewhere. */

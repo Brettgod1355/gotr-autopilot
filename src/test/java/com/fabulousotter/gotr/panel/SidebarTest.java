@@ -2,12 +2,16 @@ package com.fabulousotter.gotr.panel;
 
 import com.fabulousotter.gotr.GotrAutopilotConfig;
 import com.fabulousotter.gotr.GotrAutopilotPlugin;
+import com.fabulousotter.gotr.history.GameRecorder;
+import com.fabulousotter.gotr.history.GameStore;
 import com.fabulousotter.gotr.plan.Strategy;
 import javax.swing.JComboBox;
 import javax.swing.SwingUtilities;
+import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.ProfileChanged;
@@ -31,7 +35,11 @@ public class SidebarTest
 	private final ClientToolbar toolbar = mock(ClientToolbar.class);
 	private final ConfigManager configManager = mock(ConfigManager.class);
 	private final GotrAutopilotConfig config = mock(GotrAutopilotConfig.class);
-	private final Sidebar sidebar = new Sidebar(plugin, toolbar, configManager, config);
+	private final Client client = mock(Client.class);
+	private final ClientThread clientThread = mock(ClientThread.class);
+	private final GameRecorder recorder = mock(GameRecorder.class);
+	private final GameStore store = mock(GameStore.class);
+	private final Sidebar sidebar = new Sidebar(plugin, toolbar, configManager, config, client, clientThread, recorder, store);
 
 	@Before
 	public void onMass()
@@ -48,7 +56,7 @@ public class SidebarTest
 
 	private static JComboBox<String> box(NavigationButton button)
 	{
-		return ((StrategyPicker) button.getPanel().getComponent(1)).box;
+		return ((SidePanel) button.getPanel()).strategyPicker.box;
 	}
 
 	private static ConfigChanged changed(String group, String key)

@@ -25,6 +25,8 @@
  */
 package com.fabulousotter.gotr;
 
+import com.fabulousotter.gotr.history.GameRecorder;
+import com.fabulousotter.gotr.history.GameStore;
 import com.fabulousotter.gotr.model.Altar;
 import com.fabulousotter.gotr.overlay.InstructionOverlay;
 import com.fabulousotter.gotr.overlay.ItemHighlightOverlay;
@@ -49,6 +51,7 @@ import com.fabulousotter.gotr.state.Snapshot;
 import com.fabulousotter.gotr.state.StateTracker;
 import com.google.common.collect.ImmutableSet;
 import com.google.inject.Provides;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -91,10 +94,12 @@ import net.runelite.client.Notifier;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.Filepath;
 
 @Slf4j
 @PluginDescriptor(
 	name = "GOTR Autopilot",
+	internalName = "gotr-autopilot",
 	description = "Tells you exactly what to do next in Guardians of the Rift",
 	tags = {"gotr", "guardians of the rift", "runecraft", "minigame"}
 )
@@ -219,6 +224,12 @@ public class GotrAutopilotPlugin extends Plugin
 	@Inject
 	private Sidebar sidebar;
 
+	@Inject
+	private GameRecorder recorder;
+
+	@Inject
+	private GameStore games;
+
 	private final Planner planner = new Planner();
 	private final AltarWait altarWait = new AltarWait();
 	private final StartAlert startAlert = new StartAlert();
@@ -290,8 +301,10 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.register(chatLines);
 		eventBus.register(otherPlugins);
 		otherPlugins.look();
+		eventBus.register(recorder);
 		eventBus.register(sidebar);
 		sidebar.show();
+		games.open(folder(), sidebar::showHistory);
 		renderCallbackManager.register(drawListener);
 		clientThread.invokeLater(tracker::primeFromClient);
 	}
@@ -303,6 +316,7 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.unregister(menuGuard);
 		eventBus.unregister(chatLines);
 		eventBus.unregister(otherPlugins);
+		eventBus.unregister(recorder);
 		eventBus.unregister(sidebar);
 		sidebar.hide();
 		chatLines.clear();
@@ -319,14 +333,29 @@ public class GotrAutopilotPlugin extends Plugin
 			pileHider.reset();
 			treeHider.reset();
 			tracker.reset();
+			recorder.finish();
 			clearInstruction();
 		});
+	}
+
+	@Nullable
+	private Filepath folder()
+	{
+		try
+		{
+			return getPluginDirectory();
+		}
+		catch (IOException e)
+		{
+			log.debug("No folder to keep the games in", e);
+			return null;
+		}
 	}
 
 	/** The overlay makes way for the side panel, if so wished, for as long as that is open. */
 	public boolean isAdviceInPanel()
 	{
-		return config.hideOverlayForPanel() && sidebar.isOpen();
+		return config.hideOverlayForPanel() && sidebar.isAdvising();
 	}
 
 	// Called for every renderable each frame, so it does nothing but compare references.
