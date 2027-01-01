@@ -1579,6 +1579,24 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void noRunIsNamedThatTheStonesMakeTooLate()
+	{
+		// Recorded, 11:01 and 8:23: from the workbench with 13 s left of fire, "Recharge the barrier, power up, then run to the fire altar", by turns
+		// with the cell alone. Fire closed as he got there.
+		Snapshot s = ready(44).freeSlots(0).essence(10).fragments(30).chargedCell(CellTier.OVERCHARGED).unchargedCells(5).barriers(centre(CellTier.OVERCHARGED, 50))
+			.activeElemental(Altar.FIRE).altarSecondsRemaining(13).secondsSinceStart(500).elementalStones(39).barrierTicks(ImmutableMap.of(CENTRE, 22))
+			.guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 24)).build();
+		assertFalse(planner.plan(s, SOLO).getHeadline().contains("then run to"));
+		// In time from there, and all the way.
+		for (int gone = 0; gone <= 7; gone++)
+		{
+			Instruction next = planner.plan(s.toBuilder().altarSecondsRemaining(16 - gone).barrierTicks(ImmutableMap.of(CENTRE, 22 - 3 * gone))
+				.lastStep(gone == 0 ? null : Step.CELL_BARRIER_RECHARGE).build(), SOLO);
+			assertEquals("" + gone, "Recharge the barrier, power up, then run to the fire altar", next.getHeadline());
+		}
+	}
+
+	@Test
 	public void whatFollowsIsShownAsTheNextStep()
 	{
 		Snapshot s = ready(44).freeSlots(10).fragments(20).chargedCell(CellTier.STRONG).unchargedCells(5).barriers(centre(CellTier.OVERCHARGED, 30))

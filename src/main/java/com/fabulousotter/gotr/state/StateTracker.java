@@ -629,7 +629,9 @@ public class StateTracker
 			if (portalOpen)
 			{
 				// The HUD counts it down from the tick after it has opened.
-				portalClosesTick = hudPortalTicks >= 0 ? hudTick + hudPortalTicks : lastPortalSpawnTick == hudTick ? hudTick + PORTAL_OPEN_TICKS : -1;
+				// The HUD stops counting a tick or two before the portal is gone: it closes now, not at a time unknown.
+				portalClosesTick = hudPortalTicks >= 0 ? hudTick + hudPortalTicks : lastPortalSpawnTick == hudTick ? hudTick + PORTAL_OPEN_TICKS
+					: portalClosesTick >= 0 && portalClosesTick <= hudTick + 2 ? portalClosesTick : -1;
 			}
 			updatePhaseFromHud();
 		}

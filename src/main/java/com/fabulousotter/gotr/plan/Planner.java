@@ -104,6 +104,8 @@ public class Planner
 	private static final int SOLO_SWAP_CELL_SECONDS = 12;
 	/** Solo: the same beyond the walk to the barrier. The overcharged altars are all beside it. */
 	private static final int SOLO_SWAP_AT_THE_BARRIER_SECONDS = 5;
+	/** Solo: the same for the stones in hand, which go to The Great Guardian in between. */
+	private static final int SOLO_SWAP_WITH_STONES_SECONDS = 3;
 	/** Solo: time the altars must have left to come out of the portal for an overcharged one, wherever it stands. */
 	private static final int SOLO_LEAVE_PORTAL_SECONDS = 13;
 	/** Solo: what placing the cell in hand adds to that, or to the walk to an altar. */
@@ -1732,11 +1734,13 @@ public class Planner
 	}
 
 	// Solo: with the cell placed there is still the time for that altar, and a portal that is open does not come first.
-	private static boolean soloRunFollows(Snapshot s, AltarChoice open)
+	private static boolean soloRunFollows(Snapshot s, BarrierState barrier, AltarChoice open)
 	{
+		// On the way the time is as it was from the start, or a second or two better.
+		int needed = soloSwapSeconds(s, barrier, open) - (open.getAltar().getCellTier() == CellTier.OVERCHARGED ? 2 : 0);
 		int left = s.getAltarSecondsRemaining();
 		return (!s.isPortalOpen() || open.getAltar().getCellTier() == CellTier.OVERCHARGED)
-			&& (open.isViaTalisman() || left < 0 || left >= SOLO_SWAP_CELL_SECONDS || left > altarWalkSeconds(s, open) + soloSpareSeconds(s, open) + 1);
+			&& (open.isViaTalisman() || left < 0 || left >= needed || left > altarWalkSeconds(s, open) + soloSpareSeconds(s, open) + 1);
 	}
 
 	// Solo: the last load would win, but the cell in hand was just placed for an overcharged altar, and a guardian is gone or
@@ -1873,8 +1877,7 @@ public class Planner
 		// Near the altars and the piles, where the next cell is wanted at once.
 		return Instruction.builder().step(Step.MINE_FRAGMENTS)
 			.headline(rot >= 0 ? "Mine nearby: the altars change in " + rot + "s" : "Mine nearby until a good altar opens")
-			.detail("Do not craft yet: more power brings more creatures, far more past " + RUMBLE_PERCENT + "%, and your defences are not ready"
-				+ " - Waiting for " + soloWaitsFor(s, c) + " altar")
+			.detail("Get more fragments while you wait: you need them to finish, and your defences are not ready for more power yet - Waiting for " + soloWaitsFor(s, c) + " altar")
 			.target(Target.GUARDIAN_REMAINS_ENTRANCE).waitWithLoad(loaded).build();
 	}
 
@@ -3788,7 +3791,7 @@ public class Planner
 				.target(Target.CELL_TILE).location(target.getLocation()).items(cell);
 			AltarChoice open = c.getStrategy() == Strategy.SOLO && !guardianMissing(s, c) && s.getPhase() == GamePhase.ACTIVE && soloSwapsCell(s, c, target)
 				&& !soloCraftsLastLoad(s, c) ? AltarChooser.choose(s, c) : null;
-			if (open != null && soloRunFollows(s, open))
+			if (open != null && soloRunFollows(s, target, open))
 			{
 				// Only one charged cell can be carried. Without the altar it looks like something that can wait.
 				// No altar lets anyone in with stones, so they go in on the way: said now, not as a surprise once the cell is placed.
@@ -3926,7 +3929,7 @@ public class Planner
 	{
 		Integer tiles = s.getBarrierTicks().get(barrier.getLocation());
 		return tiles == null || open.getAltar().getCellTier() != CellTier.OVERCHARGED ? SOLO_SWAP_CELL_SECONDS
-			: Math.min(SOLO_SWAP_CELL_SECONDS, (int) Math.round(tiles / 2.0 * 0.6) + SOLO_SWAP_AT_THE_BARRIER_SECONDS);
+			: (int) Math.round(tiles / 2.0 * 0.6) + SOLO_SWAP_AT_THE_BARRIER_SECONDS + (s.hasStones() ? SOLO_SWAP_WITH_STONES_SECONDS : 0);
 	}
 
 	// Solo: there is time to place the cell in hand and still fetch another at an overcharged altar.

@@ -479,6 +479,31 @@ public class StateTrackerTest
 		assertFalse(other.isCellEnergyCapped());
 	}
 
+	private Snapshot portal(int tick, int ticksLeft)
+	{
+		when(client.getTickCount()).thenReturn(tick);
+		ScriptEvent script = mock(ScriptEvent.class);
+		when(script.getArguments()).thenReturn(new Object[]{5980, 0, 0, 700, 1000, 3, 4, 2, 2, 2, 20, ticksLeft});
+		ScriptPreFired event = new ScriptPreFired(5980);
+		event.setScriptEvent(script);
+		tracker.onScriptPreFired(event);
+		tracker.tick();
+		return tracker.snapshot();
+	}
+
+	@Test
+	public void aPortalAboutToGoHasNoTimeLeft()
+	{
+		// Recorded, 10:01: "Enter the portal (E - 0:00)", with its notification, as it closed.
+		when(player.getWorldLocation()).thenReturn(INSIDE);
+		chat(100, "The rift becomes active!");
+		portal(300, -1);
+		assertEquals(25, portal(301, 42).getPortalSecondsRemaining());
+		assertEquals(0, portal(343, 0).getPortalSecondsRemaining());
+		assertEquals(0, portal(344, -1).getPortalSecondsRemaining());
+		assertEquals(0, portal(345, -1).getPortalSecondsRemaining());
+	}
+
 	@Test
 	public void aGuardianFallenIsOfThisGame()
 	{
