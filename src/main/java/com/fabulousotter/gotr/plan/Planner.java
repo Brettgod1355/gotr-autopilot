@@ -1596,13 +1596,6 @@ public class Planner
 		return barrier != null && barrier.getHealthPercent() >= 0 && barrier.getHealthPercent() < percent;
 	}
 
-	// Solo: a guardian or the barrier needs the cell in hand, or is about to.
-	private static boolean soloUrgent(Snapshot s, PlannerSettings c)
-	{
-		return guardianMissing(s, c) || soloGuardianLow(s, c) || soloBarrier(s, c) == null
-			|| soloBarrierUnder(s, c, SOLO_BARRIER_LOW_PERCENT) || soloBarrierPoints(s, c) < SOLO_BARRIER_FRAIL_POINTS;
-	}
-
 	// Solo: any cell makes the guardian that is missing, also beside an overcharged one, until the rift burns: two that
 	// share the creatures last longer than one, and the next good cell goes to the barrier meanwhile.
 	private static boolean soloAnyGuardian(Snapshot s, PlannerSettings c)
@@ -3107,6 +3100,11 @@ public class Planner
 		return craft.toBuilder().headline("Craft " + count + " essence, " + then).detail(detail).build();
 	}
 
+	private static boolean soloAboutToFall(Snapshot s, PlannerSettings c)
+	{
+		return s.getGuardiansActive() == 0 || soloBarrier(s, c) == null || soloBarrierUnder(s, c, SOLO_KEEP_CELL_PERCENT);
+	}
+
 	private Instruction inAltar(Snapshot s, PlannerSettings c)
 	{
 		Altar altar = s.getAltarRoom();
@@ -3118,8 +3116,9 @@ public class Planner
 		}
 		if (altar != null && c.getStrategy() == Strategy.SOLO && s.getChargedCell() != null && s.getEssence() == 0 && s.pouchStored() > 0
 			&& s.powerPercent() < SOLO_NEARLY_WON_PERCENT && !soloReady(s, c, soloBarrierRank(s, c)) && !soloWinsWithEssence(s, c)
-			&& (s.pouchStored() > SOLO_BIG_POUCHES || soloUrgent(s, c)))
+			&& (s.pouchStored() > SOLO_BIG_POUCHES || soloAboutToFall(s, c)))
 		{
+			// What smaller pouches hold is crafted in two seconds, which only a defence about to fall does not have.
 			// The same trip also keeps the power down: the cell may well be kept for the next guardian.
 			boolean placed = cellPlan(s.toBuilder().location(Location.TEMPLE).altarRoom(null).build(), c) != null;
 			return Instruction.builder().step(Step.LEAVE_ALTAR).headline("Leave through the portal now")

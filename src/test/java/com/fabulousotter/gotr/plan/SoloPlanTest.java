@@ -1151,16 +1151,18 @@ public class SoloPlanTest
 	{
 		// Recorded, 4:33: six seconds spent on the last 3 essence, with no guardian. The barrier broke a second after the new one.
 		ImmutableList<PouchState> pouch = ImmutableList.of(new PouchState(PouchType.SMALL, 3, 3, false));
-		Snapshot s = third(22).location(Location.ALTAR_ROOM).altarRoom(Altar.CHAOS).chargedCell(CellTier.MEDIUM).catalyticStones(23).pouches(pouch).build();
+		Snapshot s = third(22).location(Location.ALTAR_ROOM).altarRoom(Altar.CHAOS).chargedCell(CellTier.MEDIUM).catalyticStones(23).pouches(pouch).guardiansActive(0)
+			.guardianTiers(ImmutableList.of()).build();
 		assertEquals(Step.LEAVE_ALTAR, planner.plan(s, SOLO).getStep());
 		assertEquals(Step.CRAFT_RUNES, planner.plan(s.toBuilder().essence(3).build(), SOLO).getStep());
 		assertEquals(Step.CRAFT_RUNES, planner.plan(ready(50).location(Location.ALTAR_ROOM).altarRoom(Altar.CHAOS).chargedCell(CellTier.MEDIUM).pouches(pouch).build(), SOLO).getStep());
 		assertEquals(Step.CRAFT_RUNES, planner.plan(s, MASS).getStep());
-		// With both guardians and the barrier in good health there is time for them, unless they hold a lot.
+		// With a guardian and the barrier standing there is time for them, unless they hold a lot.
 		Snapshot calm = recorded(30).location(Location.ALTAR_ROOM).altarRoom(Altar.FIRE).chargedCell(CellTier.OVERCHARGED).elementalStones(22).pouches(pouch).build();
 		assertEquals(Step.CRAFT_RUNES, planner.plan(calm, SOLO).getStep());
-		assertEquals(Step.LEAVE_ALTAR, planner.plan(calm.toBuilder().guardianHealth(20).build(), SOLO).getStep());
-		assertEquals(Step.LEAVE_ALTAR, planner.plan(calm.toBuilder().barriers(centre(CellTier.STRONG, 30)).build(), SOLO).getStep());
+		assertEquals(Step.CRAFT_RUNES, planner.plan(calm.toBuilder().guardianHealth(20).build(), SOLO).getStep());
+		assertEquals(Step.CRAFT_RUNES, planner.plan(calm.toBuilder().barriers(centre(CellTier.STRONG, 30)).build(), SOLO).getStep());
+		assertEquals(Step.LEAVE_ALTAR, planner.plan(calm.toBuilder().barriers(centre(CellTier.STRONG, 20)).build(), SOLO).getStep());
 		assertEquals(Step.LEAVE_ALTAR, planner.plan(calm.toBuilder().pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 40, 40, false))).build(), SOLO).getStep());
 	}
 
@@ -1848,7 +1850,7 @@ public class SoloPlanTest
 	{
 		// Recorded, 3:46: "Your cell is needed", and outside "keep your cell for the next guardian".
 		Snapshot s = game().location(Location.ALTAR_ROOM).altarRoom(Altar.EARTH).maxPower(263).power(26).essence(0).elementalStones(21).fragments(112).freeSlots(18)
-			.pouches(ImmutableList.of(new PouchState(PouchType.LARGE, 18, 18, false))).chargedCell(CellTier.OVERCHARGED).unchargedCells(6)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 27, 27, false))).chargedCell(CellTier.OVERCHARGED).unchargedCells(6)
 			.guardianTiers(ImmutableList.of(CellTier.OVERCHARGED, CellTier.WEAK)).guardianHealth(-1).barriers(centre(CellTier.MEDIUM, 50)).build();
 		Instruction leave = planner.plan(s, SOLO);
 		assertEquals("Leave through the portal now", leave.getHeadline());
