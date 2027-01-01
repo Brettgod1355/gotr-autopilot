@@ -172,8 +172,8 @@ public class Planner
 	private static final int SOLO_DROP_BEFORE_CHANGE_SECONDS = 4;
 	/** Solo: nor with the barrier and a strong guardian at this health or better. */
 	private static final int SOLO_DROP_HEALTH_PERCENT = 50;
-	/** Solo: how close the next altars must be to wait for them with a strong cell in hand. */
-	private static final int STRONG_CELL_WAIT_SECONDS = 8;
+	/** Solo: the seconds the altars must have left for a strong cell to go on the barrier and an overcharged one still to be fetched. */
+	private static final int SOLO_OVERCHARGED_AFTER_SECONDS = 8;
 	/** Solo: time before the first altars in which a cell kept through the opening is placed. */
 	private static final int SOLO_PLACE_CELL_SECONDS = 25;
 	/** Solo: about what the opening yields, to choose between the large remains and the parts. */
@@ -1405,7 +1405,9 @@ public class Planner
 			return (guardianMissing(s, c) && (s.getChargedCell() != null || useful != null))
 				|| (soloGuardianLow(s, c) && s.getChargedCell() != null && s.getChargedCell().isAtLeast(CellTier.STRONG)
 					&& soloBarrierPoints(s, c) < SOLO_BARRIER_STANDS_POINTS)
-				|| (useful != null && useful.getAltar().getCellTier() == CellTier.OVERCHARGED && s.powerPercent() < SOLO_NEARLY_WON_PERCENT);
+				// Stones handed in on the way there may make it nearly won: the run goes on.
+				|| (useful != null && useful.getAltar().getCellTier() == CellTier.OVERCHARGED
+					&& (s.powerPercent() < SOLO_NEARLY_WON_PERCENT || s.getLastStep() == Step.POWER_UP || s.getLastStep() == Step.GO_TO_ALTAR));
 		}
 		if (soloBarrierRank(s, c) < CellTier.MEDIUM.getRank())
 		{
@@ -1551,34 +1553,21 @@ public class Planner
 	}
 
 	/**
-	 * Solo: a strong cell is worth more on the barrier when an overcharged one can be had for the
-	 * guardian, so with the altars about to change the player waits to see. Null to make the
-	 * guardian now.
+	 * Solo: a strong cell is worth more on the barrier while an overcharged one can be had for the guardian. Nobody waits for
+	 * such an altar to open, or is turned round for one on the way to the essence pile: the guardian is worth more now.
 	 */
-	@Nullable
-	private StrongCell soloStrongCell(Snapshot s, PlannerSettings c, CellTier tier)
+	private static boolean soloStrongCellForBarrier(Snapshot s, PlannerSettings c, CellTier tier)
 	{
-		int barrier = soloBarrierRank(s, c);
 		if (c.getStrategy() != Strategy.SOLO || tier != CellTier.STRONG || s.getGuardiansActive() == 0 || s.getUnchargedCells() == 0
-			|| barrier == 0)
+			|| soloBarrierRank(s, c) == 0 || s.getLastStep() == Step.CELL_GUARDIAN)
 		{
-			return null;
+			return false;
 		}
 		AltarChoice open = AltarChooser.choose(s, c);
 		int left = s.getAltarSecondsRemaining();
 		// On the way to the barrier the player does not turn round as the seconds run down.
 		boolean underway = s.getLastStep() == Step.CELL_BARRIER_UPGRADE || s.getLastStep() == Step.CELL_BARRIER_RECHARGE;
-		if (open != null && open.getAltar().getCellTier() == CellTier.OVERCHARGED && (left < 0 || left > STRONG_CELL_WAIT_SECONDS || underway))
-		{
-			return StrongCell.BARRIER;
-		}
-		return barrier < CellTier.STRONG.getRank() && left >= 0 && left <= STRONG_CELL_WAIT_SECONDS ? StrongCell.WAIT : null;
-	}
-
-	private enum StrongCell
-	{
-		BARRIER,
-		WAIT
+		return open != null && open.getAltar().getCellTier() == CellTier.OVERCHARGED && (left < 0 || left > SOLO_OVERCHARGED_AFTER_SECONDS || underway);
 	}
 
 	/**
@@ -3660,17 +3649,9 @@ public class Planner
 		boolean needGuardian = s.getGuardiansActive() < c.getDesiredGuardians();
 		boolean strongEnough = tier.isAtLeast(CellTier.STRONG) || s.getGuardiansActive() == 0 || soloAnyGuardian(s, c);
 		boolean wantGuardian = slotFree && needGuardian && strongEnough;
-		StrongCell strong = wantGuardian && s.isChisel() ? soloStrongCell(s, c, tier) : null;
-		if (wantGuardian && s.isChisel() && strong != StrongCell.BARRIER && !soloBarrierFirst(s, c, tier))
+		if (wantGuardian && s.isChisel() && !soloStrongCellForBarrier(s, c, tier) && !soloBarrierFirst(s, c, tier))
 		{
 			Alignment alignment = shortAlignment(s, c);
-			if (strong == StrongCell.WAIT)
-			{
-				return Instruction.builder().step(Step.CELL_GUARDIAN)
-					.headline("Wait " + s.getAltarSecondsRemaining() + "s by the essence pile")
-					.detail("If an overcharged altar opens, this cell goes on the barrier")
-					.target(pileFor(alignment)).items(cell).build();
-			}
 			return Instruction.builder().step(Step.CELL_GUARDIAN)
 				.headline(makeGuardian(tier, alignment))
 				.detail("Use the cell on the essence pile")

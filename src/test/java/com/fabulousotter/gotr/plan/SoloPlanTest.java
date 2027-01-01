@@ -1528,18 +1528,46 @@ public class SoloPlanTest
 	}
 
 	@Test
-	public void aStrongCellWaitsForAnOverchargedAltar()
+	public void aStrongCellMakesTheGuardianWithoutWaitingForAnOverchargedAltar()
 	{
+		// It was "Wait 6s by the essence pile", in case fire opened.
 		Snapshot s = game().chargedCell(CellTier.STRONG).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.WEAK))
 			.barriers(centre(CellTier.WEAK, 50)).activeElemental(Altar.EARTH).altarSecondsRemaining(6).build();
-		Instruction wait = planner.plan(s, SOLO);
-		assertEquals(Step.CELL_GUARDIAN, wait.getStep());
-		assertTrue(wait.getHeadline().startsWith("Wait"));
-		Snapshot fire = s.toBuilder().activeElemental(Altar.FIRE).altarSecondsRemaining(19).build();
-		assertEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(fire, SOLO).getStep());
-		Instruction now = planner.plan(s.toBuilder().altarSecondsRemaining(19).build(), SOLO);
+		Instruction now = planner.plan(s, SOLO);
 		assertEquals(Step.CELL_GUARDIAN, now.getStep());
 		assertTrue(now.getHeadline().startsWith("Make"));
+		// Open already, it is fetched, and the cell in hand goes on the barrier.
+		Snapshot fire = s.toBuilder().activeElemental(Altar.FIRE).altarSecondsRemaining(19).build();
+		assertEquals(Step.CELL_BARRIER_UPGRADE, planner.plan(fire, SOLO).getStep());
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(fire.toBuilder().lastStep(Step.CELL_GUARDIAN).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void nobodyIsTurnedRoundAtTheEssencePile()
+	{
+		// Recorded, 11:55: two seconds from the pile fire opened, and it was "Recharge the overcharged barrier".
+		Snapshot s = ready(78).chargedCell(CellTier.STRONG).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.STRONG)).elementalStones(17).fragments(26)
+			.barriers(ImmutableList.of(new BarrierState(CENTRE, CellTier.OVERCHARGED, 36, 31))).activeElemental(Altar.FIRE).altarSecondsRemaining(18)
+			.secondsSinceStart(715).build();
+		assertEquals(Step.CELL_BARRIER_RECHARGE, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(s.toBuilder().lastStep(Step.CELL_GUARDIAN).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void stonesHandedInOnTheWayDoNotTurnTheRunIntoAPortal()
+	{
+		// Recorded, 12:01: "Power up, then run to the fire altar" took the power from 75 to 81%, and it was "Enter the portal".
+		Snapshot s = ready(81).guardianTiers(ImmutableList.of(CellTier.STRONG, CellTier.STRONG)).fragments(26).unchargedCells(4)
+			.barriers(centre(CellTier.OVERCHARGED, 24)).activeElemental(Altar.FIRE).altarSecondsRemaining(12).guardianTravelTicks(ImmutableMap.of(Altar.FIRE, 18))
+			.portalOpen(true).portalSecondsRemaining(16).secondsSinceStart(721).build();
+		for (Step last : new Step[]{Step.POWER_UP, Step.GO_TO_ALTAR})
+		{
+			Instruction next = planner.plan(s.toBuilder().lastStep(last).build(), SOLO);
+			assertEquals(Step.GO_TO_ALTAR, next.getStep());
+			assertEquals(Altar.FIRE, next.getAltar());
+		}
+		// Nobody is sent there from elsewhere: nearly won, the portal comes first.
+		assertEquals(Step.ENTER_PORTAL, planner.plan(s.toBuilder().lastStep(Step.DEPOSIT_RUNES).build(), SOLO).getStep());
 	}
 
 	@Test
