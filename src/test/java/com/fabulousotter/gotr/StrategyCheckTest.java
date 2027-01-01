@@ -112,6 +112,38 @@ public class StrategyCheckTest
 	}
 
 	@Test
+	public void aCountdownThatBeginsAsOneComesInMeansNobodyIsThere()
+	{
+		// Recorded some 40 times: three ticks after the barrier on an empty world.
+		for (Strategy strategy : new Strategy[]{Strategy.MASS, Strategy.GENERAL})
+		{
+			check.reset();
+			assertNull(check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), strategy));
+			for (int i = 0; i < 3; i++)
+			{
+				assertNull(check.tick(at(Location.TEMPLE, GamePhase.WAITING, -1), strategy));
+			}
+			assertEquals(ALONE, check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 30), strategy));
+			assertEquals("out again", ALONE, check.tick(at(Location.LOBBY, GamePhase.COUNTDOWN, 28), strategy));
+			// A friend after all.
+			others(1);
+			assertNull(check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 25), strategy));
+			others(0);
+		}
+		// Waiting inside as the game announces the last 30 seconds, and coming in while it counts already.
+		check.reset();
+		check.tick(at(Location.LOBBY, GamePhase.ENDED, -1), Strategy.MASS);
+		for (int i = 0; i < 9; i++)
+		{
+			assertNull(check.tick(at(Location.TEMPLE, GamePhase.ENDED, -1), Strategy.MASS));
+		}
+		assertNull(check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 30), Strategy.MASS));
+		check.reset();
+		check.tick(at(Location.LOBBY, GamePhase.COUNTDOWN, 29), Strategy.MASS);
+		assertNull(check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 28), Strategy.MASS));
+	}
+
+	@Test
 	public void nobodySeenIsNotNobodyThere()
 	{
 		// Just come in, a game joined late, and a mass world not yet full.

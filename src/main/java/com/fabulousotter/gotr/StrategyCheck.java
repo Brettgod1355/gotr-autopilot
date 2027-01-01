@@ -51,6 +51,9 @@ class StrategyCheck
 	static final int ALONE_SECONDS = 20;
 	/** Ticks to have looked round before nobody seen means nobody there. */
 	static final int ALONE_TICKS = 10;
+	/** With nobody inside a countdown of 30 seconds begins three ticks after someone comes in. In a game under way it goes on as it was. */
+	static final int FRESH_TICKS = 4;
+	static final int FRESH_SECONDS = 28;
 	private static final String RIFT = "guardians of the rift";
 
 	private final Client client;
@@ -63,6 +66,10 @@ class StrategyCheck
 	private int looked;
 	private boolean alone;
 	private GamePhase lastPhase;
+	private Location lastLocation;
+	private int lastToStart;
+	// Ticks since coming in through the barrier, or -1.
+	private int inside;
 
 	@Inject
 	StrategyCheck(Client client, WorldService worldService)
@@ -76,6 +83,9 @@ class StrategyCheck
 		world = -1;
 		riftWorld = null;
 		lastPhase = null;
+		lastLocation = null;
+		lastToStart = -1;
+		inside = -1;
 		forget();
 	}
 
@@ -106,13 +116,29 @@ class StrategyCheck
 			forget();
 		}
 		lastPhase = phase;
+		if (s.getLocation() != Location.TEMPLE)
+		{
+			inside = -1;
+		}
+		else if (lastLocation == Location.LOBBY)
+		{
+			inside = 0;
+		}
+		else if (inside >= 0)
+		{
+			inside++;
+		}
+		lastLocation = s.getLocation();
+		int toStart = phase == GamePhase.COUNTDOWN ? s.getSecondsToStart() : -1;
+		boolean fresh = inside >= 0 && inside <= FRESH_TICKS && toStart >= FRESH_SECONDS && lastToStart < FRESH_SECONDS;
+		lastToStart = toStart;
 		if (s.getLocation() == Location.LOBBY || s.getLocation() == Location.TEMPLE)
 		{
 			most = Math.max(most, others());
 			looked++;
 		}
-		if (phase == GamePhase.COUNTDOWN && s.getLocation() == Location.TEMPLE && s.getSecondsToStart() >= 0 && s.getSecondsToStart() <= ALONE_SECONDS
-			&& looked >= ALONE_TICKS)
+		if (fresh || (phase == GamePhase.COUNTDOWN && s.getLocation() == Location.TEMPLE && s.getSecondsToStart() >= 0 && s.getSecondsToStart() <= ALONE_SECONDS
+			&& looked >= ALONE_TICKS))
 		{
 			alone = true;
 		}
