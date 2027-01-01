@@ -34,10 +34,10 @@ final class WhatsNew
 	/** The same as the version in runelite-plugin.properties. */
 	static final String VERSION = "1.2";
 	static final String[] NOTES = {
-		"Tells you to repair nearly worn pouches before the next game.",
-		"Solo tells you to take a chisel: without one you cannot win.",
-		"New in the settings: notifications before a game and when urgent.",
-		"No more double runes next to the GOTR Helper or Optimizer.",
+		"Tells you to repair your pouches before they wear out.",
+		"Solo: better advice, and steps that can't wait turn red.",
+		"Solo: sends you for a chisel if you forgot one.",
+		"New optional notifications: before a game and when urgent.",
 	};
 
 	/**
