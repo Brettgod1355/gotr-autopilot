@@ -9,6 +9,8 @@ import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
 import java.util.Arrays;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import net.runelite.api.Client;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
@@ -17,14 +19,17 @@ import net.runelite.api.Skill;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.events.ClientShutdown;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -123,6 +128,36 @@ public class GameRecorderTest
 		assertEquals(Strategy.SOLO, game.getStrategy());
 		assertEquals("ff", game.getAccount());
 		assertEquals("Some Player", game.getName());
+		assertFalse(recorder.isRecording());
+	}
+
+	@Test
+	public void whatIsPlacedAfterTheGameDoesNotCount()
+	{
+		ticks(100, playing);
+		xp += 500;
+		Snapshot won = playing.toBuilder().phase(GamePhase.CLOSING).pointsCredited(true).savedElementalPoints(13).savedCatalyticPoints(22).elementalEnergy(350).catalyticEnergy(152).build();
+		ticks(5, won);
+		ticks(5, won.toBuilder().elementalEnergy(352).catalyticEnergy(154).build());
+		ticks(1, won.toBuilder().phase(GamePhase.ENDED).build());
+		assertEquals(350, saved().getElementalEnergy());
+		assertEquals(152, saved().getCatalyticEnergy());
+	}
+
+	@Test
+	public void closingTheClientKeepsTheGame()
+	{
+		Future<?> written = CompletableFuture.completedFuture(null);
+		doReturn(written).when(store).saved();
+		recorder.onClientShutdown(new ClientShutdown());
+		verify(store, never()).add(any(), any());
+		ticks(100, playing);
+		xp += 500;
+		ticks(5, playing.toBuilder().phase(GamePhase.CLOSING).pointsCredited(true).savedElementalPoints(13).build());
+		ClientShutdown closing = new ClientShutdown();
+		recorder.onClientShutdown(closing);
+		assertEquals(Game.Result.WON, saved().getResult());
+		assertSame(written, closing.getTasks().peek());
 		assertFalse(recorder.isRecording());
 	}
 

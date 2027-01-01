@@ -299,6 +299,20 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void aSkipIsNotSaidOfALoadThatWillGoThere()
+	{
+		// Recorded, 4:19: "Skip earth" at the bench, and "Enter the earth portal guardian" once the bag was full, with the portal 30 s off.
+		Snapshot s = game().essence(24).freeSlots(0).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).fragments(127)
+			.savedElementalPoints(1).savedCatalyticPoints(0).elementalEnergy(174).catalyticEnergy(14).questLockedAltars(ImmutableSet.of(Altar.DEATH))
+			.activeElemental(Altar.EARTH).activeCatalytic(Altar.DEATH).altarSecondsRemaining(20).secondsToNextPortal(40).secondsToClose(170)
+			.lastStep(Step.CRAFT_ESSENCE).guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 14)).build();
+		assertEquals(Step.FILL_POUCHES, planner.plan(s, MASS).getStep());
+		assertFalse(planner.plan(s, MASS).getDetail().contains("Skip"));
+		// With the portal far enough off it is skipped then as well.
+		assertEquals("Skip earth: you are short of catalytic points", planner.plan(s.toBuilder().secondsToNextPortal(100).build(), MASS).getDetail());
+	}
+
+	@Test
 	public void whatASkipWouldCostIsNotSkipped()
 	{
 		// From one recorded game, 14 elemental and 0 catalytic points saved, a full load in hand each time.

@@ -49,6 +49,7 @@ import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOptionClicked;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ClientShutdown;
 import net.runelite.client.util.Text;
 
 /** Follows each game the player takes part in, from the start or from joining it, and hands it to the store once it is over. */
@@ -152,6 +153,17 @@ public class GameRecorder
 		follow(s, inside);
 	}
 
+	// A game is kept until the next one is announced, half a minute after it: the client may be closed before that.
+	@Subscribe
+	public void onClientShutdown(ClientShutdown event)
+	{
+		if (report != null)
+		{
+			finish();
+			event.waitFor(store.saved());
+		}
+	}
+
 	private void begin(Snapshot s)
 	{
 		report = new GameReport();
@@ -186,9 +198,12 @@ public class GameRecorder
 		{
 			closing = phase == GamePhase.CLOSING;
 			strategy = config.strategy();
-			// The most there was, as it is gone once the rift has closed.
-			elementalEnergy = Math.max(elementalEnergy, s.getElementalEnergy());
-			catalyticEnergy = Math.max(catalyticEnergy, s.getCatalyticEnergy());
+			if (result == null)
+			{
+				// The most there was, as it is gone soon after the rift has closed. A cell placed meanwhile adds to it for nothing.
+				elementalEnergy = Math.max(elementalEnergy, s.getElementalEnergy());
+				catalyticEnergy = Math.max(catalyticEnergy, s.getCatalyticEnergy());
+			}
 			note(s);
 		}
 		if (result == null && s.getLocation() != Location.OUTSIDE)

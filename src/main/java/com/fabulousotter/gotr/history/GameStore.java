@@ -31,6 +31,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -185,6 +186,12 @@ public class GameStore
 			}
 			changed.run();
 		});
+	}
+
+	/** Done once all that was added before it is on the disk, as one thread does it all in turn. */
+	Future<?> saved()
+	{
+		return executor.submit(() -> { });
 	}
 
 	// Read anew, as another client may have added to it, and written beside it first: a crash while writing costs nothing.

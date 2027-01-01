@@ -2466,7 +2466,7 @@ public class Planner
 		// other. The next pair, at most 20 s away, often brings one of the other type: meanwhile the rest of the plan goes on.
 		if (c.getStrategy() == Strategy.MASS && choice != null && rot >= 0 && rot <= BALANCE_WAIT_SECONDS && s.getLastStep() != Step.GO_TO_ALTAR
 			&& !choice.isViaTalisman() && AltarChooser.overSupplied(choice, s, c, s.essenceTotal()) && !AltarChooser.otherUsable(choice, s)
-			&& worthSkipping(s, c, choice, rot))
+			&& worthSkipping(s, c, choice, rot, s.capacity()))
 		{
 			Instruction without = massPlan(s, c, true);
 			String skip = "Skip " + choice.getAltar().getLabel().toLowerCase();
@@ -2475,7 +2475,8 @@ public class Planner
 			{
 				return without.toBuilder().headline(skip + ", next altars in " + rot + "s").detail(why).build();
 			}
-			return without.getDetail().isEmpty() ? without.toBuilder().detail(skip + ": " + why.toLowerCase()).build() : without;
+			// Not said at the bench if the load being crafted will be taken there after all.
+			return without.getDetail().isEmpty() && worthSkipping(s, c, choice, rot, s.capacity() - s.getFragments()) ? without.toBuilder().detail(skip + ": " + why.toLowerCase()).build() : without;
 		}
 		return massPlan(s, c, false);
 	}
@@ -2484,7 +2485,7 @@ public class Planner
 	 * Not an overcharged altar, whose cell is worth a trip by itself; not with a full load that would still be in hand
 	 * when the next portal opens; and not when the game may end before the next pair's load is handed in.
 	 */
-	private static boolean worthSkipping(Snapshot s, PlannerSettings c, AltarChoice choice, int rot)
+	private static boolean worthSkipping(Snapshot s, PlannerSettings c, AltarChoice choice, int rot, int room)
 	{
 		if (choice.getAltar().getCellTier() == CellTier.OVERCHARGED)
 		{
@@ -2492,7 +2493,7 @@ public class Planner
 		}
 		int later = rot + (int) Math.round(AltarChooser.tripSeconds(s, choice.getAltar())) + SKIP_SPARE_SECONDS;
 		int eta = s.getSecondsToNextPortal();
-		if (s.capacity() < c.getPortalMinCapacity() && (s.isPortalOpen() || (eta >= 0 && eta <= later)))
+		if (room < c.getPortalMinCapacity() && (s.isPortalOpen() || (eta >= 0 && eta <= later)))
 		{
 			return false;
 		}
