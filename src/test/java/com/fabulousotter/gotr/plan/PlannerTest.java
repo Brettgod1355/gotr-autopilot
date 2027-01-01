@@ -287,7 +287,7 @@ public class PlannerTest
 		Snapshot s = active().location(Location.ALTAR_ROOM).altarRoom(Altar.FIRE).essence(24).build();
 		Instruction i = planner.plan(s, settings);
 		assertEquals(Step.CRAFT_RUNES, i.getStep());
-		assertTrue(i.getItems().contains(ItemID.GOTR_GUARDIAN_ESSENCE));
+		assertTrue("the altar alone is clicked", i.getItems().isEmpty());
 
 		s = s.toBuilder().essence(0).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 40, 40, false))).build();
 		i = planner.plan(s, settings);

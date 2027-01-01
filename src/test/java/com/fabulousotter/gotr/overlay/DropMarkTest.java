@@ -23,7 +23,7 @@ public class DropMarkTest
 		Instruction craft = new Planner().plan(Snapshot.builder().phase(GamePhase.ACTIVE).location(Location.ALTAR_ROOM)
 			.altarRoom(Altar.COSMIC).essence(22).build(), PlannerSettings.builder().build());
 		assertEquals(Step.CRAFT_RUNES, craft.getStep());
-		assertTrue(craft.getItems().contains(ItemID.GOTR_GUARDIAN_ESSENCE));
+		assertFalse(craft.getItems().contains(ItemID.GOTR_GUARDIAN_ESSENCE));
 		assertFalse(ItemHighlightOverlay.toDrop(craft, ItemID.GOTR_GUARDIAN_ESSENCE));
 	}
 

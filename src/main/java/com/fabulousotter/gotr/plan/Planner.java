@@ -201,6 +201,8 @@ public class Planner
 	/** Mass: a trip before a portal goes on with this many, if crafting took longer than reckoned. */
 	private static final int MIN_BEGUN_TRIP_ESSENCE = 7;
 	private static final String POWER_UP_ON_THE_WAY = "power up, ";
+	private static final String CELL_THERE = " cell there";
+	private static final String CELL_BEFORE_POWER = "Place your cell first, then power up";
 	// Hysteresis prevents close-time jitter from alternating mine and craft instructions.
 	private static final int MIN_MINING_LEG = 8;
 	/** From here on the large remains must save this much over the parts, and leave time to use what is mined. */
@@ -342,6 +344,37 @@ public class Planner
 			&& next.getAltar().getCellTier() == CellTier.OVERCHARGED && s.getChargedCell() == null && s.getUnchargedCells() > 0;
 		return run || (next.getStep() == Step.CELL_GUARDIAN && s.isGuardianFallen())
 			? next.toBuilder().urgency(Urgency.HIGH).quietInPassing(true).build() : next;
+	}
+
+	private static Instruction runTo(Altar altar, boolean forCell)
+	{
+		String cell = (altar.getCellTier() == CellTier.OVERCHARGED ? "an " : "a ") + altar.getCellTier().getLabel().toLowerCase() + " cell";
+		return Instruction.builder().step(Step.GO_TO_ALTAR).target(Target.ALTAR_PORTAL).altar(altar)
+			.headline("Run to the " + altar.getLabel().toLowerCase() + " altar" + (forCell ? " for " + cell : "")).build();
+	}
+
+	/** "Recharge the barrier, power up, then run to the fire altar" as its first step alone, for when what follows is shown as the next one. */
+	public static Instruction oneAtATime(Instruction now)
+	{
+		if (now.getThen() == null)
+		{
+			return now;
+		}
+		List<String> detail = new ArrayList<>();
+		for (String part : now.getDetail().split(" - "))
+		{
+			// What the next step says.
+			if (part.endsWith("carry only one"))
+			{
+				detail.add("You can carry only one charged cell");
+			}
+			else if (!part.isEmpty() && !part.endsWith(CELL_THERE) && !part.equals(CELL_BEFORE_POWER))
+			{
+				detail.add(part);
+			}
+		}
+		return now.toBuilder().detail(String.join(" - ", detail))
+			.headline(now.getStep() == Step.POWER_UP ? powerUp("").getHeadline() : now.getHeadline().substring(0, now.getHeadline().indexOf(','))).build();
 	}
 
 	// The same for what is done on the way to such an altar.
@@ -1036,9 +1069,9 @@ public class Planner
 				return powerUp("");
 			}
 			// Without the altar it looks like something that can wait, and that one closes meanwhile.
-			return onTheRun(powerUp((soloWinsWithEssence(s, c) ? "Your load wins the game" : after.getAltar().getCellTier().getLabel() + " cell there")
+			return onTheRun(powerUp((soloWinsWithEssence(s, c) ? "Your load wins the game" : after.getAltar().getCellTier().getLabel() + CELL_THERE)
 				+ (talisman ? keepTalisman(after.getAltar()) : "")).toBuilder()
-				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").build(), altar, talisman);
+				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").then(runTo(altar, !soloWinsWithEssence(s, c))).build(), altar, talisman);
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
 		if (soloTopsUpBarrier(s, c, next))
@@ -1096,7 +1129,7 @@ public class Planner
 					.headline("Power up now, then go to the " + altar + "altar").build();
 			}
 			// Where the stones go in on the way, they only wait for the cell.
-			String why = next.getHeadline().contains(POWER_UP_ON_THE_WAY) ? "Place your cell first, then power up"
+			String why = next.getHeadline().contains(POWER_UP_ON_THE_WAY) ? CELL_BEFORE_POWER
 				: "Do not power up yet: your defences are too weak for it";
 			Instruction.InstructionBuilder held = next.toBuilder().keep(STONE_ITEMS);
 			if (next.getStep() == Step.MINE_FRAGMENTS || next.getStep() == Step.WAIT_FOR_ALTAR)
@@ -3081,8 +3114,7 @@ public class Planner
 			&& s.getChargedCell() == null && s.getUnchargedCells() > 0)
 		{
 			return Instruction.builder().step(Step.CRAFT_RUNES).headline("Charge a cell at the " + altar.getLabel().toLowerCase() + " altar")
-				.detail("No essence needed").target(Target.RUNIC_ALTAR).altar(altar)
-				.items(ImmutableSet.of(ItemID.GOTR_CELL_UNCHARGED)).build();
+				.detail("No essence needed").target(Target.RUNIC_ALTAR).altar(altar).build();
 		}
 		if (altar != null && c.getStrategy() == Strategy.SOLO && s.getChargedCell() != null && s.getEssence() == 0 && s.pouchStored() > 0
 			&& s.powerPercent() < SOLO_NEARLY_WON_PERCENT && !soloReady(s, c, soloBarrierRank(s, c)) && !soloWinsWithEssence(s, c)
@@ -3099,6 +3131,7 @@ public class Planner
 				.detail("")
 				.target(Target.ALTAR_EXIT).build();
 		}
+		// Only what is clicked as well: the altar takes the essence and the cell by itself.
 		Set<Integer> items = new HashSet<>();
 		StringBuilder detail = new StringBuilder();
 		String headline;
@@ -3123,7 +3156,6 @@ public class Planner
 		else
 		{
 			headline = "Craft at the " + altar.getLabel().toLowerCase() + " altar";
-			items.add(ItemID.GOTR_GUARDIAN_ESSENCE);
 		}
 		if (s.getEssence() == 0 && s.pouchStored() > 0)
 		{
@@ -3762,7 +3794,9 @@ public class Planner
 				// Only one charged cell can be carried. Without the altar it looks like something that can wait.
 				// No altar lets anyone in with stones, so they go in on the way: said now, not as a surprise once the cell is placed.
 				tend.headline((raises ? "Strengthen" : "Recharge") + " the barrier, " + (s.hasStones() ? POWER_UP_ON_THE_WAY : "") + "then run to the " + open.getAltar().getLabel().toLowerCase() + " altar")
-					.detail(open.getAltar().getCellTier().getLabel() + " cell there, and you can carry only one" + (open.isViaTalisman() ? keepTalisman(open.getAltar()) : ""));
+					.detail(open.getAltar().getCellTier().getLabel() + CELL_THERE + ", and you can carry only one" + (open.isViaTalisman() ? keepTalisman(open.getAltar()) : ""));
+				Instruction run = runTo(open.getAltar(), true);
+				tend.then(s.hasStones() ? powerUp("").toBuilder().headline("Power up, then " + run.getHeadline().substring(0, 1).toLowerCase() + run.getHeadline().substring(1)).build() : run);
 				return onTheRun(tend.build(), open.getAltar(), open.isViaTalisman());
 			}
 			else if (soloSparesCell(s, c))

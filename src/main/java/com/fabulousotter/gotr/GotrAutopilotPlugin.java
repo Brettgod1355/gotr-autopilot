@@ -172,6 +172,7 @@ public class GotrAutopilotPlugin extends Plugin
 			return !altarHider.hides(object) && !pileHider.hides(object);
 		}
 	};
+	@Getter
 	private boolean hideGuardian;
 
 	@Inject
@@ -254,6 +255,8 @@ public class GotrAutopilotPlugin extends Plugin
 	@Getter
 	@Nullable
 	private TileObject followUpObject;
+	@Getter
+	private NPC followUpNpc;
 	private Step lastStep = Step.NOT_IN_GAME;
 	private Altar lastAltar;
 	private WorldPoint lastTile;
@@ -323,6 +326,7 @@ public class GotrAutopilotPlugin extends Plugin
 		strategyWarning = null;
 		followUp = null;
 		followUpObject = null;
+		followUpNpc = null;
 		targetNpc = null;
 		targetObject = null;
 		countdownObject = null;
@@ -372,6 +376,7 @@ public class GotrAutopilotPlugin extends Plugin
 			treeHider.reset();
 			targetNpc = null;
 			targetObject = null;
+			followUpNpc = null;
 			followUpObject = null;
 			countdownObject = null;
 			standFirst = null;
@@ -462,7 +467,12 @@ public class GotrAutopilotPlugin extends Plugin
 		}
 		lastTile = next.getTarget() == Target.CELL_TILE || next.getTarget() == Target.BARRIER ? next.getLocation() : null;
 		snapshot = s;
-		instruction = next;
+		// One thing at a time on the screen, with the rest as the next step. A notification says it all.
+		instruction = config.showNextStep() ? Planner.oneAtATime(next) : next;
+		if (config.showNextStep() && next.getThen() != null)
+		{
+			followUp = next.getThen();
+		}
 		if (strategyWarning == null && next.getStep() != Step.TAKE_CHISEL && s.getLocation() != Location.LOBBY && Planner.lacksChisel(s, settings))
 		{
 			strategyWarning = "You have no chisel to make guardians. The weak cell table has one: right-click, Take-chisel.";
@@ -492,6 +502,8 @@ public class GotrAutopilotPlugin extends Plugin
 		// From inside an altar the temple is out of sight.
 		TileObject then = config.showNextStep() && followUp != null && s.getLocation() == Location.TEMPLE ? resolveObject(followUp) : null;
 		followUpObject = then == targetObject ? null : then;
+		NPC thenNpc = config.showNextStep() && followUp != null && s.getLocation() == Location.TEMPLE ? resolveNpc(followUp) : null;
+		followUpNpc = thenNpc == targetNpc ? null : thenNpc;
 		countdownObject = resolveCountdownObject(s, next);
 		Player player = client.getLocalPlayer();
 		standFirst = standFirst(next, player == null ? null : player.getWorldLocation());

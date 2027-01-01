@@ -185,6 +185,20 @@ public class SceneOverlay extends Overlay
 	// Where the next step is, fainter than the current one and without a path.
 	private void drawNextSpot(Graphics2D graphics)
 	{
+		NPC npc = plugin.getFollowUpNpc();
+		if (npc != null)
+		{
+			// Hidden while a cell is to be placed, it is not drawn in outline either.
+			if (!plugin.isHideGuardian())
+			{
+				modelOutlineRenderer.drawOutline(npc, 3, NEXT, 3);
+			}
+			// Over The Great Guardian it may say not to power up yet, which is the same.
+			if (config.showTargetLabel() && plugin.getInstruction().getKeep().isEmpty())
+			{
+				label(graphics, npc.getLocalLocation(), "Next", NEXT, npc.getLogicalHeight() + 40);
+			}
+		}
 		TileObject object = plugin.getFollowUpObject();
 		if (object == null)
 		{

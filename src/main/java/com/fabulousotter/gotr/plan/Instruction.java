@@ -75,4 +75,7 @@ public class Instruction
 	Urgency urgency = Urgency.NORMAL;
 	// Urgent, but said aloud only to who is mining, crafting or waiting: anyone else is on the way to it already.
 	boolean quietInPassing;
+	// Solo: what this step names as following it, where the headline says both. See Planner.oneAtATime.
+	@Nullable
+	Instruction then;
 }

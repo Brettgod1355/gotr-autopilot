@@ -333,6 +333,7 @@ public class SoloPlanTest
 		// Recorded, 11:46: "Weak cell there", with the load that won the game in hand.
 		Instruction winning = planner.plan(late.toBuilder().altarSecondsRemaining(18).activeElemental(Altar.AIR).build(), SOLO);
 		assertEquals("Power up, then run to the air altar", winning.getHeadline());
+		assertEquals("Run to the air altar", winning.getThen().getHeadline());
 		assertEquals("Your load wins the game", winning.getDetail());
 	}
 
@@ -1569,6 +1570,36 @@ public class SoloPlanTest
 		assertEquals(Step.DEPOSIT_RUNES, planner.plan(s.toBuilder().depositableRunes(2).build(), deposits).getStep());
 		assertNotEquals(Step.TAKE_CHISEL, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).lastStep(Step.TAKE_CHISEL).build(), SOLO).getStep());
 		assertEquals(Step.TAKE_CHISEL, planner.plan(s.toBuilder().chargedCell(CellTier.WEAK).freeSlots(1).build(), SOLO).getStep());
+	}
+
+	@Test
+	public void whatFollowsIsShownAsTheNextStep()
+	{
+		Snapshot s = ready(44).freeSlots(10).fragments(20).chargedCell(CellTier.STRONG).unchargedCells(5).barriers(centre(CellTier.OVERCHARGED, 30))
+			.activeElemental(Altar.FIRE).altarSecondsRemaining(18).secondsSinceStart(400).build();
+		Instruction both = planner.plan(s, SOLO);
+		assertEquals("Recharge the barrier, then run to the fire altar", both.getHeadline());
+		Instruction first = Planner.oneAtATime(both);
+		assertEquals("Recharge the barrier", first.getHeadline());
+		assertEquals(both.getLocation(), first.getLocation());
+		assertEquals(Urgency.HIGH, first.getUrgency());
+		assertTrue(first.getDetail(), first.getDetail().contains("You can carry only one charged cell") && !first.getDetail().contains("there"));
+		assertEquals("Run to the fire altar for an overcharged cell", both.getThen().getHeadline());
+		assertEquals(Target.ALTAR_PORTAL, both.getThen().getTarget());
+		// With stones The Great Guardian comes between the two.
+		both = planner.plan(s.toBuilder().elementalStones(5).build(), SOLO);
+		assertEquals("Recharge the barrier, power up, then run to the fire altar", both.getHeadline());
+		assertEquals("Recharge the barrier", Planner.oneAtATime(both).getHeadline());
+		assertEquals("Power up, then run to the fire altar for an overcharged cell", both.getThen().getHeadline());
+		assertEquals(Target.GREAT_GUARDIAN, both.getThen().getTarget());
+		// The cell placed.
+		both = planner.plan(s.toBuilder().elementalStones(5).chargedCell(null).barriers(centre(CellTier.OVERCHARGED, 60)).lastStep(Step.CELL_BARRIER_RECHARGE).build(), SOLO);
+		assertEquals("Power up, then run to the fire altar", both.getHeadline());
+		assertEquals("Power up the Great Guardian", Planner.oneAtATime(both).getHeadline());
+		assertEquals("Run to the fire altar for an overcharged cell", both.getThen().getHeadline());
+		// Nothing to take apart.
+		Instruction alone = planner.plan(loaded().build(), SOLO);
+		assertEquals(alone, Planner.oneAtATime(alone));
 	}
 
 	@Test
