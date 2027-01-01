@@ -32,7 +32,7 @@ package com.fabulousotter.gotr;
 final class WhatsNew
 {
 	/** The same as the version in runelite-plugin.properties. */
-	static final String VERSION = "1.2";
+	static final String VERSION = "1.3";
 	static final String[] NOTES = {
 		"Tells you to repair your pouches before they wear out.",
 		"Solo: better advice, and steps that can't wait turn red.",
