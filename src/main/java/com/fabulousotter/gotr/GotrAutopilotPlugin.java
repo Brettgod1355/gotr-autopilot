@@ -32,6 +32,7 @@ import com.fabulousotter.gotr.overlay.Pathfinder;
 import com.fabulousotter.gotr.overlay.PouchRepairOverlay;
 import com.fabulousotter.gotr.overlay.SceneOverlay;
 import com.fabulousotter.gotr.overlay.SpellOverlay;
+import com.fabulousotter.gotr.panel.Sidebar;
 import com.fabulousotter.gotr.plan.AltarPreference;
 import com.fabulousotter.gotr.plan.AltarWait;
 import com.fabulousotter.gotr.plan.Instruction;
@@ -216,6 +217,9 @@ public class GotrAutopilotPlugin extends Plugin
 	@Inject
 	private PouchRepairOverlay pouchRepairOverlay;
 
+	@Inject
+	private Sidebar sidebar;
+
 	private final Planner planner = new Planner();
 	private final AltarWait altarWait = new AltarWait();
 	private final StartAlert startAlert = new StartAlert();
@@ -284,6 +288,8 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.register(chatLines);
 		eventBus.register(otherPlugins);
 		otherPlugins.look();
+		eventBus.register(sidebar);
+		sidebar.show();
 		renderCallbackManager.register(drawListener);
 		clientThread.invokeLater(tracker::primeFromClient);
 	}
@@ -295,6 +301,8 @@ public class GotrAutopilotPlugin extends Plugin
 		eventBus.unregister(menuGuard);
 		eventBus.unregister(chatLines);
 		eventBus.unregister(otherPlugins);
+		eventBus.unregister(sidebar);
+		sidebar.hide();
 		chatLines.clear();
 		renderCallbackManager.unregister(drawListener);
 		overlayManager.remove(instructionOverlay);

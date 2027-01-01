@@ -45,6 +45,7 @@ import net.runelite.client.config.Units;
 public interface GotrAutopilotConfig extends Config
 {
 	String GROUP = "gotrautopilot";
+	String STRATEGY = "strategy";
 	String ALTAR_DESCRIPTION = "Prefer: taken whenever it is open and you can get there.<br>"
 		+ "Avoid: taken only when no other altar will do.<br>"
 		+ "In Solo the best cell still comes first until your defences are good";
@@ -114,7 +115,7 @@ public interface GotrAutopilotConfig extends Config
 	String altarsSection = "altars";
 
 	@ConfigItem(
-		keyName = "strategy",
+		keyName = STRATEGY,
 		name = "Strategy",
 		description = "Mass for busy worlds, General/team for a smaller group, or<br>"
 			+ "the solo single-barrier plan",
