@@ -4022,15 +4022,17 @@ public class Planner
 		{
 			return null;
 		}
-		boolean closest = c.getBarrierPriority() == BarrierPriority.CLOSEST && c.getStrategy() != Strategy.SOLO;
-		BarrierState fresh = closest ? closestBarrierToTend(s) : freshBarrierToTend(s, c, tier);
+		boolean closest = c.getBarrierPriority() != BarrierPriority.LOWEST_HEALTH && c.getStrategy() != Strategy.SOLO;
+		boolean upgrade = c.getBarrierPriority() == BarrierPriority.CLOSEST_OR_UPGRADE;
+		BarrierState fresh = closest ? closestBarrierToTend(s, upgrade) : freshBarrierToTend(s, c, tier);
 		// Keep the previous barrier unless a new target is below 60% health, or it is now left alone.
 		BarrierState kept = barrierAt(barriers, s.getChosenTile());
 		if (kept == null || kept == fresh || kept == protectedBarrier(s, c))
 		{
 			return fresh;
 		}
-		int alarm = closest ? CRITICAL_PERCENT : 60;
+		// Closest alone never turns round for another one.
+		int alarm = !closest ? 60 : upgrade ? CRITICAL_PERCENT : 0;
 		boolean emergency = fresh != null && fresh.getHealthPercent() >= 0 && fresh.getHealthPercent() < alarm
 			&& !(kept.getHealthPercent() >= 0 && kept.getHealthPercent() < alarm);
 		return emergency ? fresh : kept;
@@ -4038,12 +4040,12 @@ public class Planner
 
 	/**
 	 * The barrier with the shortest walk, on to the workbench as well when there is no essence to
-	 * take to an altar: a recharge gives the same energy at each of them. One the cell strengthens
-	 * gives more, and is worth some tiles further. One about to break comes first wherever it is,
-	 * the nearest of them if several.
+	 * take to an altar: a recharge gives the same energy at each of them. With the upgrades, one the
+	 * cell strengthens gives more, and is worth some tiles further, and one about to break comes first
+	 * wherever it is, the nearest of them if several.
 	 */
 	@Nullable
-	private static BarrierState closestBarrierToTend(Snapshot s)
+	private static BarrierState closestBarrierToTend(Snapshot s, boolean upgrade)
 	{
 		BarrierState best = null;
 		int bestNeed = -1;
@@ -4053,12 +4055,12 @@ public class Planner
 		for (BarrierState barrier : s.getBarriers())
 		{
 			int hp = barrier.getHealthPercent();
-			int need = hp >= 0 && hp < CRITICAL_PERCENT ? 1 : 0;
+			int need = upgrade && hp >= 0 && hp < CRITICAL_PERCENT ? 1 : 0;
 			int straight = s.getPlayerLocation() == null ? 0 : barrier.getLocation().distanceTo2D(s.getPlayerLocation());
 			int back = s.getBarrierReturnTicks().getOrDefault(barrier.getLocation(), 0);
 			int distance = s.getBarrierTicks().getOrDefault(barrier.getLocation(), straight) + (s.essenceTotal() == 0 ? back : 0);
 			CellTier cell = s.getChargedCell();
-			if (cell != null && barrier.getTier().getRank() < cell.getRank())
+			if (upgrade && cell != null && barrier.getTier().getRank() < cell.getRank())
 			{
 				distance -= TILES_PER_CELL_ENERGY * (cell.getStrengthenEnergy() - cell.getRechargeEnergy());
 			}

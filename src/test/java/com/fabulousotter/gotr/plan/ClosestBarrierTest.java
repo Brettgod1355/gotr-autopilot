@@ -54,9 +54,9 @@ public class ClosestBarrierTest
 	@Test
 	public void oneAboutToBreakComesFirst()
 	{
-		assertEquals(EAST, tended(game(65, 60, 15).build(), settings(Strategy.MASS, BarrierPriority.CLOSEST)));
+		assertEquals(EAST, tended(game(65, 60, 15).build(), settings(Strategy.MASS, BarrierPriority.CLOSEST_OR_UPGRADE)));
 		// Also when already on the way to another.
-		assertEquals(EAST, tended(game(65, 60, 15).chosenTile(WEST).build(), settings(Strategy.MASS, BarrierPriority.CLOSEST)));
+		assertEquals(EAST, tended(game(65, 60, 15).chosenTile(WEST).build(), settings(Strategy.MASS, BarrierPriority.CLOSEST_OR_UPGRADE)));
 	}
 
 	@Test
@@ -127,11 +127,26 @@ public class ClosestBarrierTest
 	@Test
 	public void aStrongCellIsCarriedALittleFurtherToStrengthen()
 	{
-		PlannerSettings c = settings(Strategy.MASS, BarrierPriority.CLOSEST);
+		PlannerSettings c = settings(Strategy.MASS, BarrierPriority.CLOSEST_OR_UPGRADE);
 		Snapshot s = game(100, 100, 100).barriers(ImmutableList.of(new BarrierState(WEST, CellTier.OVERCHARGED, 100), new BarrierState(MIDDLE, CellTier.MEDIUM, 100),
 			new BarrierState(EAST, CellTier.OVERCHARGED, 100))).barrierTicks(ImmutableMap.of(WEST, 7, MIDDLE, 12, EAST, 6)).barrierReturnTicks(ImmutableMap.of(WEST, 14, MIDDLE, 20, EAST, 15)).build();
 		assertEquals(MIDDLE, tended(s, c));
 		assertEquals(WEST, tended(s.toBuilder().chargedCell(CellTier.WEAK).build(), c));
+	}
+
+	@Test
+	public void closestAloneGoesNoFurtherForAnything()
+	{
+		PlannerSettings c = settings(Strategy.MASS, BarrierPriority.CLOSEST);
+		// Not for one about to break, nor on the way to another.
+		assertEquals(WEST, tended(game(65, 60, 15).build(), c));
+		assertEquals(WEST, tended(game(65, 60, 15).chosenTile(WEST).build(), c));
+		// Not for one the cell would strengthen.
+		Snapshot s = game(100, 100, 100).barriers(ImmutableList.of(new BarrierState(WEST, CellTier.OVERCHARGED, 100), new BarrierState(MIDDLE, CellTier.MEDIUM, 100),
+			new BarrierState(EAST, CellTier.OVERCHARGED, 100))).barrierTicks(ImmutableMap.of(WEST, 7, MIDDLE, 12, EAST, 6)).barrierReturnTicks(ImmutableMap.of(WEST, 14, MIDDLE, 20, EAST, 15)).build();
+		assertEquals(WEST, tended(s, c));
+		// The nearest is strengthened where the cell does that.
+		assertEquals(WEST, tended(s.toBuilder().barriers(ImmutableList.of(new BarrierState(WEST, CellTier.WEAK, 100), new BarrierState(MIDDLE, CellTier.MEDIUM, 100))).build(), c));
 	}
 
 	@Test

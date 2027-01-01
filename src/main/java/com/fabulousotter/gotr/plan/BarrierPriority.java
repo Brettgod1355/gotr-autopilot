@@ -34,7 +34,8 @@ import lombok.RequiredArgsConstructor;
 public enum BarrierPriority
 {
 	LOWEST_HEALTH("Lowest health"),
-	CLOSEST("Closest");
+	CLOSEST("Closest"),
+	CLOSEST_OR_UPGRADE("Closest or upgrade");
 
 	private final String label;
 

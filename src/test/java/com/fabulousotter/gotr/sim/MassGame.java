@@ -32,7 +32,7 @@ class MassGame
 	private int backUntil = Integer.MIN_VALUE;
 	static Strategy STRATEGY = Strategy.MASS;
 	boolean forXp;
-	static BarrierPriority PRIORITY = BarrierPriority.CLOSEST;
+	static BarrierPriority PRIORITY = BarrierPriority.CLOSEST_OR_UPGRADE;
 
 	final Random r;
 	final int rc, pouch;
