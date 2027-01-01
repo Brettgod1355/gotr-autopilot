@@ -63,6 +63,8 @@ class SoloGame
 	boolean broken;
 	CellTier right;
 	final List<double[]> guards = new ArrayList<>();
+	// The most guardians that stood at once.
+	int most;
 	Step last = Step.NOT_IN_GAME;
 	Target lastTarget;
 	Altar lastAltar;
@@ -195,7 +197,7 @@ class SoloGame
 			.activeCatalytic(cat).altarSecondsRemaining(tick >= 0 ? (int) ((rotAt - tick) * 0.6) : -1).portalOpen(portal)
 			.portalSecondsRemaining(portal ? (int) ((portalEnd - tick) * 0.6) : -1).secondsToNextPortal(tick >= 0 && !portal ? next : -1)
 			.secondsSinceLastPortal(sec >= 160 ? (sec - 160) % 140 : -1).anyPortalThisGame(sec >= 160).altarVisitedThisGame(setupDone)
-			.guardiansActive(guards.size()).guardiansMax(2).guardianTiers(tiers).guardianHealth(low).fragments(frags).essence(ess).elementalStones(stones - catalytic).catalyticStones(catalytic).elementalEnergy(elE).catalyticEnergy(catE)
+			.guardiansActive(guards.size()).guardianFallen(guards.size() < most).guardiansMax(2).guardianTiers(tiers).guardianHealth(low).fragments(frags).essence(ess).elementalStones(stones - catalytic).catalyticStones(catalytic).elementalEnergy(elE).catalyticEnergy(catE)
 			.chargedCell(cell).unchargedCells(cells).chisel(chisel).pickaxe(true).freeSlots(Math.max(0, free())).pouches(po).runecraftLevel(rc).agilityLevel(59)
 			.magicLevel(50).questLockedAltars(ImmutableSet.of(Altar.DEATH, Altar.BLOOD)).talismans(ImmutableSet.copyOf(talismans))
 			.portalGuardians(ImmutableMap.of(Altar.FIRE, ALTARS.get(Altar.FIRE), Altar.BLOOD, ALTARS.get(Altar.BLOOD))).barriers(b).barrierTicks(ImmutableMap.of(CENTRE, d(me, CENTRE))).emptyTiles(e).brokenTiles(k)
@@ -207,6 +209,7 @@ class SoloGame
 	{
 		if (tick < 0)
 			return;
+		most = Math.max(most, guards.size());
 		if (tick == rotAt)
 		{
 			el = next(el, 0, 4, r);

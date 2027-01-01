@@ -717,7 +717,7 @@ public interface GotrAutopilotConfig extends Config
 		name = "Notify when urgent",
 		description = "Notification when you have to act at once, as for a portal that<br>"
 			+ "will not stay open: when the path and the label turn to the<br>"
-			+ "urgent colour. About 4 times in a mass game and 8 in a solo one",
+			+ "urgent colour. About 4 times in a mass game and 12 in a solo one",
 		section = notificationSection,
 		position = 2
 	)

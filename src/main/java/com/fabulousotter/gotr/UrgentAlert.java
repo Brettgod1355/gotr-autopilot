@@ -25,23 +25,32 @@
 package com.fabulousotter.gotr;
 
 import com.fabulousotter.gotr.plan.Instruction;
+import com.fabulousotter.gotr.plan.Step;
 import com.fabulousotter.gotr.plan.Urgency;
+import java.util.EnumSet;
+import java.util.Set;
 
 /** Says once that the advice has turned urgent: what is drawn in the urgent colour will not wait. */
 class UrgentAlert
 {
+	// What goes on for a while, often without looking.
+	private static final Set<Step> STINTS = EnumSet.of(Step.CRAFT_ESSENCE, Step.MINE_FRAGMENTS, Step.MINE_HUGE_REMAINS,
+		Step.WAIT_FOR_ALTAR, Step.WAIT_FOR_PORTAL, Step.IDLE_DEFEND);
 	private boolean urgent;
+	private Step last;
 
 	void reset()
 	{
 		urgent = false;
+		last = null;
 	}
 
 	/** Once a tick. One urgent step after another, as the runes and then the portal, is said once. */
 	boolean due(Instruction next)
 	{
 		boolean before = urgent;
-		urgent = next.getUrgency() == Urgency.HIGH;
+		urgent = next.getUrgency() == Urgency.HIGH && (before || !next.isQuietInPassing() || STINTS.contains(last));
+		last = next.getStep();
 		return urgent && !before;
 	}
 }

@@ -222,6 +222,8 @@ public class StateTracker
 	private int hudCatalyticIndex;
 	private int hudGuardians;
 	private int hudGuardiansMax = 10;
+	// The most that stood at once this game.
+	private int mostGuardians;
 	private int hudGuardianTicks = -1;
 	// When the current tick began, for a countdown that runs between ticks.
 	private long tickNanos;
@@ -417,6 +419,7 @@ public class StateTracker
 		hudPower = 0;
 		hudMaxPower = 0;
 		hudGuardians = 0;
+		mostGuardians = 0;
 		handedInTick = -1;
 		lastStones = 0;
 		guardianRoster.clear();
@@ -595,6 +598,7 @@ public class StateTracker
 			hudElementalIndex = toInt(args[6]);
 			hudCatalyticIndex = toInt(args[7]);
 			hudGuardians = toInt(args[8]);
+			mostGuardians = phase == GamePhase.ACTIVE ? Math.max(mostGuardians, hudGuardians) : hudGuardians;
 			hudGuardiansMax = toInt(args[9]);
 			hudGuardianTicks = toInt(args[10]);
 			hudPortalTicks = toInt(args[11]);
@@ -1812,6 +1816,7 @@ public class StateTracker
 			.altarVisitedThisGame(altarVisitedThisGame)
 			.cellEnergyCapped(cellEnergyCapped)
 			.guardiansActive(hudGuardians)
+			.guardianFallen(hudGuardians < mostGuardians)
 			.guardianTiers(guardianRoster.standing(hudGuardians))
 			.guardians(guardianRoster.guardians(hudGuardians))
 			.guardianHealth(guardianRoster.lowestHealth())

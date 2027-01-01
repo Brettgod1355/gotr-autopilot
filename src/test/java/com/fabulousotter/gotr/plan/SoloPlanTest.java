@@ -1552,6 +1552,26 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void anOverchargedAltarAndAFallenGuardianAreUrgent()
+	{
+		Snapshot run = loaded().altarSecondsRemaining(15).build();
+		Instruction fire = planner.plan(run, SOLO);
+		assertEquals(Step.GO_TO_ALTAR, fire.getStep());
+		assertEquals(Urgency.HIGH, fire.getUrgency());
+		// Not for its cell with one in hand, nor an altar with a lesser cell, nor in a mass game.
+		Instruction lesser = planner.plan(run.toBuilder().activeElemental(Altar.EARTH).build(), SOLO);
+		assertEquals(Altar.EARTH, lesser.getAltar());
+		assertEquals(Urgency.NORMAL, lesser.getUrgency());
+		assertEquals(Urgency.NORMAL, planner.plan(run, MASS).getUrgency());
+
+		Snapshot first = game().chargedCell(CellTier.STRONG).guardiansActive(1).guardianTiers(ImmutableList.of(CellTier.WEAK)).barriers(centre(CellTier.STRONG, 80))
+			.activeElemental(Altar.EARTH).altarSecondsRemaining(15).build();
+		assertEquals(Step.CELL_GUARDIAN, planner.plan(first, SOLO).getStep());
+		assertEquals(Urgency.NORMAL, planner.plan(first, SOLO).getUrgency());
+		assertEquals(Urgency.HIGH, planner.plan(first.toBuilder().guardianFallen(true).build(), SOLO).getUrgency());
+	}
+
+	@Test
 	public void nobodyIsTurnedRoundAtTheEssencePile()
 	{
 		// Recorded, 11:55: two seconds from the pile fire opened, and it was "Recharge the overcharged barrier".

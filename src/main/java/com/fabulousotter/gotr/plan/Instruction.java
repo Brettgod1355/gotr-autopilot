@@ -73,4 +73,6 @@ public class Instruction
 	boolean waitWithLoad;
 	@Builder.Default
 	Urgency urgency = Urgency.NORMAL;
+	// Urgent, but said aloud only to who is mining, crafting or waiting: anyone else is on the way to it already.
+	boolean quietInPassing;
 }

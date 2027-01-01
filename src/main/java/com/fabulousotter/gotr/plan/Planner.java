@@ -319,13 +319,35 @@ public class Planner
 		switch (s.getPhase())
 		{
 			case ACTIVE:
-				return active(s, c);
+				return pressing(s, c, active(s, c));
 			case CLOSING:
 			case ENDED:
 				return ended(s, c);
 			default:
 				return leaves(s, c) ? leaveGame(s, c) : withPouchWarning(s, c, preGame(s, c));
 		}
+	}
+
+	/**
+	 * Solo: an overcharged altar shuts within seconds, and one guardian does not last without the other. Neither holds for
+	 * the first guardians, made before the creatures come, nor with a talisman, which opens its altar at any time.
+	 */
+	private static Instruction pressing(Snapshot s, PlannerSettings c, Instruction next)
+	{
+		if (c.getStrategy() != Strategy.SOLO || next.getUrgency() != Urgency.NORMAL)
+		{
+			return next;
+		}
+		boolean run = next.getStep() == Step.GO_TO_ALTAR && next.getAltar() != null && next.getItems().isEmpty()
+			&& next.getAltar().getCellTier() == CellTier.OVERCHARGED && s.getChargedCell() == null && s.getUnchargedCells() > 0;
+		return run || (next.getStep() == Step.CELL_GUARDIAN && s.isGuardianFallen())
+			? next.toBuilder().urgency(Urgency.HIGH).quietInPassing(true).build() : next;
+	}
+
+	// The same for what is done on the way to such an altar.
+	private static Instruction onTheRun(Instruction next, Altar altar, boolean talisman)
+	{
+		return altar.getCellTier() == CellTier.OVERCHARGED && !talisman ? next.toBuilder().urgency(Urgency.HIGH).quietInPassing(true).build() : next;
 	}
 
 	// The way of repairing that the player does not want is not there for the plan.
@@ -986,9 +1008,9 @@ public class Planner
 				return powerUp("");
 			}
 			// Without the altar it looks like something that can wait, and that one closes meanwhile.
-			return powerUp((soloWinsWithEssence(s, c) ? "Your load wins the game" : after.getAltar().getCellTier().getLabel() + " cell there")
+			return onTheRun(powerUp((soloWinsWithEssence(s, c) ? "Your load wins the game" : after.getAltar().getCellTier().getLabel() + " cell there")
 				+ (talisman ? keepTalisman(after.getAltar()) : "")).toBuilder()
-				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").build();
+				.headline("Power up, then run to the " + after.getAltar().getLabel().toLowerCase() + " altar").build(), altar, talisman);
 		}
 		Instruction next = withCells(s, c, withoutMining(s, c, afterStones(s, c)));
 		if (soloTopsUpBarrier(s, c, next))
@@ -1054,7 +1076,7 @@ public class Planner
 				// Easily missed below the headline, with the stones in hand and nothing better to do.
 				boolean going = s.getGuardianHealth() >= 0 && s.getGuardianHealth() <= SOLO_GUARDED_PERCENT && !soloReplacesGuardian(s, c);
 				String reason = going ? "A guardian is down to " + s.getGuardianHealth() + "%" + (keeps ? ": your cell replaces it once it falls" : "")
-					: soloReady(s, c, soloBarrierRank(s, c)) ? "Fragments first: past 60% there is no time to come back for them" : "Your defences are too weak for it";
+					: soloReady(s, c, soloBarrierRank(s, c)) ? "Fragments first: past 60% there is no time to come back for them" : "Your defences are too weak for it, and past " + RUMBLE_PERCENT + "% far more creatures come";
 				return held.headline("Keep your stones, do not power up yet").detail(reason + " - " + next.getHeadline()).build();
 			}
 			return held.detail(next.getDetail().isEmpty() ? why : why + " - " + next.getDetail()).build();
@@ -1797,7 +1819,8 @@ public class Planner
 		// Near the altars and the piles, where the next cell is wanted at once.
 		return Instruction.builder().step(Step.MINE_FRAGMENTS)
 			.headline(rot >= 0 ? "Mine nearby: the altars change in " + rot + "s" : "Mine nearby until a good altar opens")
-			.detail(s.getFragments() + " fragments - Waiting for " + soloWaitsFor(s, c) + " altar")
+			.detail("Do not craft yet: more power brings more creatures, far more past " + RUMBLE_PERCENT + "%, and your defences are not ready"
+				+ " - Waiting for " + soloWaitsFor(s, c) + " altar")
 			.target(Target.GUARDIAN_REMAINS_ENTRANCE).waitWithLoad(loaded).build();
 	}
 
@@ -3706,6 +3729,7 @@ public class Planner
 				// No altar lets anyone in with stones, so they go in on the way: said now, not as a surprise once the cell is placed.
 				tend.headline((raises ? "Strengthen" : "Recharge") + " the barrier, " + (s.hasStones() ? POWER_UP_ON_THE_WAY : "") + "then run to the " + open.getAltar().getLabel().toLowerCase() + " altar")
 					.detail(open.getAltar().getCellTier().getLabel() + " cell there, and you can carry only one" + (open.isViaTalisman() ? keepTalisman(open.getAltar()) : ""));
+				return onTheRun(tend.build(), open.getAltar(), open.isViaTalisman());
 			}
 			else if (soloSparesCell(s, c))
 			{

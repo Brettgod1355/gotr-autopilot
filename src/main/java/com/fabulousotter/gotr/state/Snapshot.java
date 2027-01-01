@@ -93,6 +93,8 @@ public class Snapshot
 	// Cells give no more energy this game: the game allows 450 for them.
 	boolean cellEnergyCapped;
 	int guardiansActive;
+	// Fewer stand than did earlier in this game.
+	boolean guardianFallen;
 	// Tiers of the guardians seen so far that still stand; may be fewer than guardiansActive.
 	@Builder.Default
 	List<CellTier> guardianTiers = ImmutableList.of();
