@@ -359,6 +359,7 @@ public class StateTracker
 	private boolean pearlSpent;
 	private boolean outWithBrokenPouch;
 	private boolean noPearlToFetch;
+	private boolean pouchWorn;
 
 	private int savedElementalPoints = -1;
 	private int savedCatalyticPoints = -1;
@@ -1679,7 +1680,7 @@ public class StateTracker
 			int stored = client.getVarbitValue(type.getVarbitId());
 			pouches.add(new PouchState(type, stored, pouchCapacity(type, rc, degraded, stored), degraded));
 			// Nor while something that keeps them is worn; one already degraded still wants its repair.
-			if (!degraded && !pouchesKept && type.wearsOutSoon(pouchWear(type)))
+			if (!degraded && !pouchesKept && type.wearsOutSoon(pouchWear(type), type.capacity(rc, 0)))
 			{
 				wearing.add(type.name().toLowerCase(Locale.ROOT));
 			}
@@ -1907,9 +1908,11 @@ public class StateTracker
 	// Whoever comes back without a pearl has none to fetch, and is not sent again until the pouches are repaired.
 	private boolean noPearlToFetch(Location location, List<PouchState> pouches, List<String> wearing)
 	{
-		// For one only nearly worn the player is sent with this setting alone.
-		boolean early = config.pouchRepair() == PouchRepair.PEARLS && !wearing.isEmpty();
-		if (abyssalPearl || (!early && pouches.stream().noneMatch(PouchState::isDegraded)))
+		boolean worn = pouches.stream().anyMatch(PouchState::isDegraded);
+		// Asked once while it is nearly worn, and once more when it is.
+		boolean justWorn = worn && !pouchWorn;
+		pouchWorn = worn;
+		if (abyssalPearl || justWorn || (!worn && wearing.isEmpty()))
 		{
 			outWithBrokenPouch = noPearlToFetch = false;
 		}

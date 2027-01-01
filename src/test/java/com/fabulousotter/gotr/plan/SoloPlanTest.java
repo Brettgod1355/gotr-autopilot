@@ -504,12 +504,17 @@ public class SoloPlanTest
 	public void aPouchNearlyWornIsSaidBeforeTheGame()
 	{
 		// Recorded: the medium pouch was at 338 of 400 at the start, and held 3 from the last load on.
-		assertTrue(PouchType.MEDIUM.wearsOutSoon(338));
-		assertFalse(PouchType.MEDIUM.wearsOutSoon(250));
-		assertFalse(PouchType.MEDIUM.wearsOutSoon(400));
-		assertFalse(PouchType.GIANT.wearsOutSoon(50));
-		assertTrue(PouchType.GIANT.wearsOutSoon(120));
-		assertFalse(PouchType.SMALL.wearsOutSoon(0));
+		assertTrue(PouchType.MEDIUM.wearsOutSoon(338, PouchType.MEDIUM.capacity(85, 0)));
+		assertFalse(PouchType.MEDIUM.wearsOutSoon(250, PouchType.MEDIUM.capacity(85, 0)));
+		assertFalse(PouchType.MEDIUM.wearsOutSoon(400, PouchType.MEDIUM.capacity(85, 0)));
+		assertFalse(PouchType.GIANT.wearsOutSoon(50, PouchType.GIANT.capacity(85, 0)));
+		assertTrue(PouchType.GIANT.wearsOutSoon(120, PouchType.GIANT.capacity(85, 0)));
+		assertFalse(PouchType.SMALL.wearsOutSoon(0, PouchType.SMALL.capacity(85, 0)));
+		// The colossal pouch by what it holds: 16 at 50 Runecraft, 20 fills in all, and 8 of 40 at 85.
+		assertFalse(PouchType.COLOSSAL.wearsOutSoon(160, 16));
+		assertTrue(PouchType.COLOSSAL.wearsOutSoon(192, 16));
+		assertTrue(PouchType.COLOSSAL.wearsOutSoon(160, 40));
+		assertFalse(PouchType.COLOSSAL.wearsOutSoon(120, 40));
 		Snapshot s = game().phase(GamePhase.COUNTDOWN).secondsToStart(50).unchargedCells(0).pouchesWearing(ImmutableList.of("medium")).build();
 		Instruction next = planner.plan(s, SOLO);
 		assertEquals(Step.PRE_TAKE_CELLS, next.getStep());

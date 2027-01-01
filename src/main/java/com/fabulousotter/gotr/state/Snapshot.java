@@ -319,7 +319,13 @@ public class Snapshot
 
 	public boolean canCastAstralContact()
 	{
-		return lunarSpellbook && contactRunes && magicLevel >= ASTRAL_CONTACT_LEVEL;
+		return contactRunes && knowsAstralContact();
+	}
+
+	/** All it takes but the runes. */
+	public boolean knowsAstralContact()
+	{
+		return lunarSpellbook && magicLevel >= ASTRAL_CONTACT_LEVEL;
 	}
 
 	/** What the player lacks for Astral Contact, named for the panel. */

@@ -57,6 +57,8 @@ public enum PouchType
 		-1, VarbitID.RCU_POUCH_DEGRADATION_COLOSSAL,
 		new int[]{40, 35, 30, 25, 20, 15, 10, 5}, new int[]{320, 565, 745, 870, 950, 995, 1015});
 
+	private static final int FILLS_A_GAME = 8;
+
 	private final String label;
 	private final int varbitId;
 	private final int itemId;
@@ -71,16 +73,17 @@ public enum PouchType
 	private final int[] stageThresholds;
 
 	/**
-	 * Whether an intact pouch may start to hold less within the next game. Each essence put in adds
-	 * 1.5 to the counter on average, so this is about ten fills, but never the first half of its life.
+	 * Whether an intact pouch may start to hold less within the next game, but never in the first half of its life. A
+	 * game takes 4 to 7 fills, as recorded. Each essence put in adds 1.5 to the counter on average, and 1 to that of the
+	 * colossal pouch, which holds less at lower levels and lasts for more fills there.
 	 */
-	public boolean wearsOutSoon(int counter)
+	public boolean wearsOutSoon(int counter, int capacity)
 	{
 		if (stageThresholds.length == 0 || stage(counter) > 0)
 		{
 			return false;
 		}
-		return stageThresholds[0] - counter <= Math.min(stageThresholds[0] / 2, stageCapacities[0] * 15);
+		return stageThresholds[0] - counter <= Math.min(stageThresholds[0] / 2, capacity * FILLS_A_GAME * (this == COLOSSAL ? 2 : 3) / 2);
 	}
 
 	/** The degradation step for a counter value, 0 being intact. */

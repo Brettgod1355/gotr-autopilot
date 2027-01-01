@@ -358,7 +358,7 @@ public class Planner
 			return s.toBuilder().contactRunes(false).build();
 		}
 		return c.getPouchRepair() == PouchRepair.ASTRAL_CONTACT
-			? s.toBuilder().abyssalPearl(false).abyssalPearls(0).pearlSpent(false).noPearlToFetch(true).build() : s;
+			? s.toBuilder().abyssalPearl(false).abyssalPearls(0).pearlSpent(false).build() : s;
 	}
 
 	/**
@@ -439,7 +439,8 @@ public class Planner
 		}
 		boolean one = pouches.size() == 1;
 		String warning = "Your " + names(pouches) + (one ? " pouch is" : " pouches are") + (worn.isEmpty() ? " nearly" : "") + " worn: repair " + (one ? "it" : "them") + " before the game if you can"
-			+ (s.canCastAstralContact() ? ", with Astral Contact" : contactOnly ? ". Astral Contact needs " + String.join(" and ", s.missingForAstralContact()) : s.isAbyssalPearl() ? ", at Apprentice Cordelia" : ". Apprentice Cordelia takes an abyssal pearl for it");
+			+ (s.canCastAstralContact() ? ", with Astral Contact" : contactOnly ? ". Astral Contact needs " + String.join(" and ", s.missingForAstralContact()) : s.isAbyssalPearl() ? ", at Apprentice Cordelia"
+			: wantsRunes(s, c) ? ". Astral Contact takes an astral, a cosmic and two air runes, Apprentice Cordelia an abyssal pearl" : ". Apprentice Cordelia takes an abyssal pearl for it");
 		return next.toBuilder().detail(next.getDetail().isEmpty() ? warning : next.getDetail() + " - " + warning).build();
 	}
 
@@ -468,7 +469,28 @@ public class Planner
 	// Out for a pearl before the pouch is worn only for whoever wants pearls: else the trip can wait until it is needed.
 	private static boolean wantsPearl(Snapshot s, PlannerSettings c)
 	{
-		return s.anyPouchDegraded() || (c.getPouchRepair() == PouchRepair.PEARLS && pouchesWantRepair(s));
+		return (s.anyPouchDegraded() || (c.getPouchRepair() == PouchRepair.PEARLS && pouchesWantRepair(s))) && canFetchRepair(s, c);
+	}
+
+	// Astral Contact for want of its runes alone: those are fetched as easily as a pearl.
+	private static boolean wantsRunes(Snapshot s, PlannerSettings c)
+	{
+		return c.getPouchRepair() != PouchRepair.PEARLS && s.knowsAstralContact() && !s.isContactRunes();
+	}
+
+	// Once out and back in with nothing for it, the player has none.
+	private static boolean canFetchRepair(Snapshot s, PlannerSettings c)
+	{
+		return !s.isNoPearlToFetch() && (c.getPouchRepair() != PouchRepair.ASTRAL_CONTACT || wantsRunes(s, c));
+	}
+
+	private static Instruction fetchRepair(Snapshot s, PlannerSettings c, Target target, String pearl, String pearlDetail, String runes)
+	{
+		boolean spell = wantsRunes(s, c);
+		return Instruction.builder().step(Step.PRE_FETCH_PEARL).headline(spell ? runes : pearl)
+			.detail(spell ? "An astral, a cosmic and two air runes, from your bank" + (c.getPouchRepair() == PouchRepair.ASTRAL_CONTACT ? "" : " - Or an abyssal pearl for Apprentice Cordelia")
+				: pearlDetail)
+			.target(target).items(degradedPouches(s)).build();
 	}
 
 	// Said before going in, so that nobody stays out for it.
@@ -539,11 +561,13 @@ public class Planner
 		{
 			return repairPouches(s);
 		}
-		if (wantsPearl(s, c) && !s.isAbyssalPearl() && !s.isNoPearlToFetch())
+		// The bank chest is at hand, so a pouch only nearly worn is reason enough, unless the game is about to start.
+		boolean time = s.anyPouchDegraded() || s.getSecondsToStart() < 0 || s.getSecondsToStart() >= PEARL_TRIP_SECONDS;
+		if (pouchesWantRepair(s) && time && !s.isAbyssalPearl() && canFetchRepair(s, c))
 		{
-			return Instruction.builder().step(Step.PRE_FETCH_PEARL).headline("Get an abyssal pearl for your pouches")
-				.detail("Search the Rewards Guardian, or look in your bank - Apprentice Cordelia, inside, takes one for a repair (25 the first time)")
-				.target(Target.BANK_CHEST).items(degradedPouches(s)).build();
+			return fetchRepair(s, c, Target.BANK_CHEST, "Get an abyssal pearl for your pouches",
+				"Search the Rewards Guardian, or look in your bank - Apprentice Cordelia, inside, takes one for a repair (25 the first time)",
+				"Get runes for Astral Contact");
 		}
 		if (!s.getRunesToLock().isEmpty())
 		{
@@ -647,11 +671,10 @@ public class Planner
 				return pearl;
 			}
 		}
-		if (wantsPearl(s, c) && !s.isNoPearlToFetch() && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
+		if (wantsPearl(s, c) && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS))
 		{
-			return Instruction.builder().step(Step.PRE_FETCH_PEARL).headline("Go out for an abyssal pearl")
-				.detail("Apprentice Cordelia repairs your pouches for one - It comes from the Rewards Guardian, or your bank")
-				.target(Target.ENTRANCE_BARRIER).items(degradedPouches(s)).build();
+			return fetchRepair(s, c, Target.ENTRANCE_BARRIER, "Go out for an abyssal pearl",
+				"Apprentice Cordelia repairs your pouches for one - It comes from the Rewards Guardian, or your bank", "Go out for Astral Contact runes");
 		}
 		if (s.getDepositableRunes() > 0 || (!s.getRunesToLock().isEmpty() && timeToLock))
 		{

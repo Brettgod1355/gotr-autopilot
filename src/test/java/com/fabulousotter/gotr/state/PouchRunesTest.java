@@ -127,7 +127,7 @@ public class PouchRunesTest
 	}
 
 	@Test
-	public void beingOutWithAPouchOnlyNearlyWornCountsWithPearlsAlone()
+	public void beingOutWithAPouchNearlyWornCountsOnceAndOnceMoreWhenItIsWorn()
 	{
 		int pouch = ItemID.RCU_POUCH_COLOSSAL;
 		when(client.getVarbitValue(VarbitID.RCU_POUCH_DEGRADATION_COLOSSAL)).thenReturn(300);
@@ -136,8 +136,11 @@ public class PouchRunesTest
 		{
 			when(config.pouchRepair()).thenReturn(chosen);
 			at(LOBBY, pouch, 1);
-			// Else nobody was sent out for one, and once it is worn the trip is still to be made.
-			assertEquals(chosen.toString(), chosen == PouchRepair.PEARLS, at(TEMPLE, pouch, 1).isNoPearlToFetch());
+			assertTrue(chosen.toString(), at(TEMPLE, pouch, 1).isNoPearlToFetch());
+			// Once it is worn the trip is asked for again.
+			assertFalse(at(TEMPLE, ItemID.RCU_POUCH_COLOSSAL_DEGRADE, 1).isNoPearlToFetch());
+			at(LOBBY, ItemID.RCU_POUCH_COLOSSAL_DEGRADE, 1);
+			assertTrue(at(TEMPLE, ItemID.RCU_POUCH_COLOSSAL_DEGRADE, 1).isNoPearlToFetch());
 			assertFalse(at(TEMPLE, pouch, 1, ItemID.ABYSSAL_PEARL, 1).isNoPearlToFetch());
 		}
 	}
