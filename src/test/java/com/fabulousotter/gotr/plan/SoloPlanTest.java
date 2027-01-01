@@ -1543,6 +1543,15 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void thePouchesAreRepairedAsSoonAsTheRiftHasClosed()
+	{
+		// Recorded: closed at 12:01, and "Repair your pouches" came with the altars shut, 32 s later.
+		Snapshot s = game().phase(GamePhase.CLOSING).power(0).guardiansActive(0).pouchesWearing(ImmutableList.of("colossal")).lunarSpellbook(true).contactRunes(true).build();
+		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(s, SOLO).getStep());
+		assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(s.toBuilder().pointsCredited(true).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void nobodyIsTurnedRoundAtTheEssencePile()
 	{
 		// Recorded, 11:55: two seconds from the pile fire opened, and it was "Recharge the overcharged barrier".

@@ -610,7 +610,7 @@ public class Planner
 		}
 		// Nor is one only nearly worn left for the middle of the next game. Solo needs the last seconds before it for the setup.
 		if (s.getPhase() != GamePhase.ACTIVE && pouchesWantRepair(s) && (solo
-			? s.canCastAstralContact() && s.getPhase() != GamePhase.CLOSING && (t < 0 || t >= PEARL_REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES)
+			? s.canCastAstralContact() && (s.getPhase() != GamePhase.CLOSING || s.isPointsCredited()) && (t < 0 || t >= PEARL_REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES)
 			: s.canRepairPouches()))
 		{
 			return repairPouches(s);
