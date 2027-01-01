@@ -36,7 +36,9 @@ final class WhatsNew
 	static final String[] NOTES = {
 		"Tells you to repair your pouches before they wear out.",
 		"Solo: better advice, and steps that can't wait turn red.",
+		"Solo: shows one step at a time, and where to go next.",
 		"Solo: sends you for a chisel if you forgot one.",
+		"Tells you sooner when you're on the wrong strategy.",
 		"New optional notifications: before a game and when urgent.",
 	};
 
