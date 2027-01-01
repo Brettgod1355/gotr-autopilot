@@ -4,6 +4,7 @@ import com.fabulousotter.gotr.plan.Strategy;
 import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
+import com.fabulousotter.gotr.state.StateTracker;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -11,6 +12,7 @@ import net.runelite.api.Client;
 import net.runelite.api.IndexedObjectSet;
 import net.runelite.api.Player;
 import net.runelite.api.WorldView;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.client.game.WorldService;
 import net.runelite.http.api.worlds.World;
 import net.runelite.http.api.worlds.WorldResult;
@@ -35,7 +37,10 @@ public class StrategyCheckTest
 	private final WorldService worldService = mock(WorldService.class);
 	private final Player me = mock(Player.class);
 	private final List<Player> players = new ArrayList<>();
-	private final StrategyCheck check = new StrategyCheck(client, worldService);
+	private final StateTracker tracker = mock(StateTracker.class);
+	private final StrategyCheck check = new StrategyCheck(client, worldService, tracker);
+	private static final WorldPoint IN_LOBBY = new WorldPoint(3615, 9478, 0);
+	private static final WorldPoint INSIDE = new WorldPoint(3615, 9490, 0);
 
 	@Before
 	@SuppressWarnings("unchecked")
@@ -55,6 +60,7 @@ public class StrategyCheckTest
 		when(client.getTopLevelWorldView()).thenReturn(view);
 		when(client.getLocalPlayer()).thenReturn(me);
 		when(client.getWorld()).thenReturn(353);
+		when(tracker.inLobby(IN_LOBBY)).thenReturn(true);
 		others(0);
 	}
 
@@ -144,6 +150,24 @@ public class StrategyCheckTest
 	}
 
 	@Test
+	public void thoseInTheLobbyAreNotInTheGame()
+	{
+		more(3, IN_LOBBY);
+		check.tick(at(Location.LOBBY, GamePhase.WAITING, -1), Strategy.MASS);
+		check.tick(at(Location.TEMPLE, GamePhase.WAITING, -1), Strategy.MASS);
+		assertEquals(ALONE, check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 30), Strategy.MASS));
+		assertEquals(ALONE, check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 29), Strategy.MASS));
+		// One of them comes in, and later goes: the next countdown that begins afresh says so.
+		more(1, INSIDE);
+		assertNull(check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 20), Strategy.MASS));
+		others(0);
+		more(4, IN_LOBBY);
+		assertNull(check.tick(at(Location.LOBBY, GamePhase.COUNTDOWN, 15), Strategy.MASS));
+		assertNull(check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 14), Strategy.MASS));
+		assertEquals(ALONE, check.tick(at(Location.TEMPLE, GamePhase.COUNTDOWN, 30), Strategy.MASS));
+	}
+
+	@Test
 	public void nobodySeenIsNotNobodyThere()
 	{
 		// Just come in, a game joined late, and a mass world not yet full.
@@ -174,9 +198,16 @@ public class StrategyCheckTest
 	{
 		players.clear();
 		players.add(me);
+		more(n, INSIDE);
+	}
+
+	private void more(int n, WorldPoint where)
+	{
 		for (int i = 0; i < n; i++)
 		{
-			players.add(mock(Player.class));
+			Player player = mock(Player.class);
+			when(player.getWorldLocation()).thenReturn(where);
+			players.add(player);
 		}
 	}
 

@@ -2117,7 +2117,8 @@ public class StateTracker
 		return null;
 	}
 
-	private boolean inLobby(WorldPoint where)
+	/** On the side of the entrance barrier that is outside the minigame. */
+	public boolean inLobby(WorldPoint where)
 	{
 		GameObject barrier = getEntranceBarrier();
 		if (barrier == null)

@@ -28,6 +28,7 @@ import com.fabulousotter.gotr.plan.Strategy;
 import com.fabulousotter.gotr.state.GamePhase;
 import com.fabulousotter.gotr.state.Location;
 import com.fabulousotter.gotr.state.Snapshot;
+import com.fabulousotter.gotr.state.StateTracker;
 import java.util.Locale;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
@@ -58,11 +59,14 @@ class StrategyCheck
 
 	private final Client client;
 	private final WorldService worldService;
+	private final StateTracker tracker;
 
 	private int world = -1;
 	private Boolean riftWorld;
 	// The most others in sight at once since the last round ended, as they spread out during the game.
 	private int most;
+	// The same without those in the lobby, who may be there for the Rewards Guardian.
+	private int mostInside;
 	private int looked;
 	private boolean alone;
 	private GamePhase lastPhase;
@@ -72,10 +76,11 @@ class StrategyCheck
 	private int inside;
 
 	@Inject
-	StrategyCheck(Client client, WorldService worldService)
+	StrategyCheck(Client client, WorldService worldService, StateTracker tracker)
 	{
 		this.client = client;
 		this.worldService = worldService;
+		this.tracker = tracker;
 	}
 
 	void reset()
@@ -92,6 +97,7 @@ class StrategyCheck
 	private void forget()
 	{
 		most = 0;
+		mostInside = 0;
 		looked = 0;
 		alone = false;
 	}
@@ -134,7 +140,18 @@ class StrategyCheck
 		lastToStart = toStart;
 		if (s.getLocation() == Location.LOBBY || s.getLocation() == Location.TEMPLE)
 		{
-			most = Math.max(most, others());
+			int inLobby = 0, others = 0;
+			for (Player player : client.getTopLevelWorldView().players())
+			{
+				if (player != null && player != client.getLocalPlayer())
+				{
+					others++;
+					inLobby += tracker.inLobby(player.getWorldLocation()) ? 1 : 0;
+				}
+			}
+			most = Math.max(most, others);
+			// Whoever was inside before has left: else no new countdown had begun.
+			mostInside = Math.max(fresh ? 0 : mostInside, others - inLobby);
 			looked++;
 		}
 		if (fresh || (phase == GamePhase.COUNTDOWN && s.getLocation() == Location.TEMPLE && s.getSecondsToStart() >= 0 && s.getSecondsToStart() <= ALONE_SECONDS
@@ -142,7 +159,7 @@ class StrategyCheck
 		{
 			alone = true;
 		}
-		alone &= most == 0;
+		alone &= mostInside == 0;
 		boolean labelled = Boolean.TRUE.equals(riftWorld);
 		if (strategy == Strategy.SOLO && (labelled || most >= MANY))
 		{
@@ -163,18 +180,5 @@ class StrategyCheck
 		WorldResult worlds = worldService.getWorlds();
 		World found = worlds == null ? null : worlds.findWorld(id);
 		return found == null ? null : found.getActivity() != null && found.getActivity().toLowerCase(Locale.ROOT).contains(RIFT);
-	}
-
-	private int others()
-	{
-		int n = 0;
-		for (Player player : client.getTopLevelWorldView().players())
-		{
-			if (player != null && player != client.getLocalPlayer())
-			{
-				n++;
-			}
-		}
-		return n;
 	}
 }
