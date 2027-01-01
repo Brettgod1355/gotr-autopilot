@@ -566,7 +566,8 @@ public class Planner
 	@Nullable
 	private static Instruction soloPearl(Snapshot s, int toStart)
 	{
-		boolean forRepair = s.getAbyssalPearls() == 1 || (s.getAbyssalPearls() > 1 && !s.getPouchesWearing().isEmpty());
+		// Whoever can cast Astral Contact has no need of it.
+		boolean forRepair = !s.canCastAstralContact() && (s.getAbyssalPearls() == 1 || (s.getAbyssalPearls() > 1 && !s.getPouchesWearing().isEmpty()));
 		if (forRepair && !s.getPouches().isEmpty() && (toStart < 0 || toStart >= PEARL_REPAIR_SECONDS || s.getLastStep() == Step.PRE_REPAIR_POUCHES))
 		{
 			return Instruction.builder().step(Step.PRE_REPAIR_POUCHES).headline("Repair your pouches")

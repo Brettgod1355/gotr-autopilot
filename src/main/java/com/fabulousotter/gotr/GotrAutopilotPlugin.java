@@ -458,6 +458,7 @@ public class GotrAutopilotPlugin extends Plugin
 		altarWait.told(s, next);
 		next = holdThroughTalismanFade(s, next);
 		followUp = config.showNextStep() || config.guardCellTables() ? planner.next(s, settings, next) : null;
+		followUp = followUp == null ? null : Planner.oneAtATime(followUp);
 		if (next.getTarget() == Target.CENTRE_WAIT)
 		{
 			// With no reachable wait tile, the guardian itself is the destination.

@@ -1567,6 +1567,16 @@ public class SoloPlanTest
 	}
 
 	@Test
+	public void noPearlIsSpentOnWhatTheSpellHasRepaired()
+	{
+		// The Dark Mage had just repaired them, and it was "Right-click Apprentice Cordelia" for the one pearl in the bag.
+		Snapshot s = game().phase(GamePhase.WAITING).power(0).guardiansActive(0).anyPortalThisGame(false).altarVisitedThisGame(false).freeSlots(20)
+			.pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).abyssalPearl(true).abyssalPearls(1).build();
+		assertEquals(Step.PRE_REPAIR_POUCHES, planner.plan(s, SOLO).getStep());
+		assertNotEquals(Step.PRE_REPAIR_POUCHES, planner.plan(s.toBuilder().lunarSpellbook(true).contactRunes(true).build(), SOLO).getStep());
+	}
+
+	@Test
 	public void nobodyIsSentOutForWhatIsInTheBag()
 	{
 		// A lost game, with the rifts still open: no repair yet, and "Go out for an abyssal pearl" with one in hand.
