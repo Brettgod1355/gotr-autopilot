@@ -35,6 +35,7 @@ public final class WhatsNew
 	public static final String VERSION = "1.3";
 	static final String[] NOTES = {
 		"New side panel: what to do now, timers and your strategy.",
+		"New setting: hide the overlay while the side panel is open.",
 		"History: your past games with points, XP and records.",
 		"Click a game to copy a report for bugs or ideas.",
 		"Mass: tells you when you joined too late for points.",
