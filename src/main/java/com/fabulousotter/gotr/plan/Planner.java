@@ -538,7 +538,8 @@ public class Planner
 		}
 		List<String> pouches = worn.isEmpty() ? s.getPouchesWearing() : worn;
 		if (pouches.isEmpty() || next.getStep() == Step.PRE_REPAIR_POUCHES || next.getStep() == Step.PRE_FETCH_PEARL || next.getStep() == Step.WAIT_TO_LEAVE
-			|| (next.getStep() == Step.ENTER_PORTAL && s.canCastAstralContact()))
+			// Sent into the portal, or in there already, the repair waits for the game after: the start in there is worth more.
+			|| next.getStep() == Step.ENTER_PORTAL || s.getLocation() == Location.HUGE_REMAINS)
 		{
 			return next;
 		}
@@ -2559,7 +2560,8 @@ public class Planner
 				// An in-progress top-up is interrupted only by the portal or close.
 				if (!missesPortal && !missesClose)
 				{
-					return craftEssence(s, c);
+					// The last load is said as such whether or not all of it fits: the line between the two is crossed with every essence.
+					return lastPortal && craftingUnderway(s) ? craftThenGo(s, c, choice, craftable, "Rift closes in ~" + close + "s") : craftEssence(s, c);
 				}
 				// A trip under way is not turned back for less than a real top-up.
 				int minWorth = craftingUnderway(s) ? 1 : s.getLastStep() == Step.GO_TO_ALTAR ? MIN_TOPUP : 3;

@@ -17,6 +17,7 @@ import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import net.runelite.api.widgets.Widget;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -116,6 +117,22 @@ public class PouchRepairTest
 		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(onTheWay, c).getStep());
 		assertEquals(Step.PRE_FETCH_PEARL, planner.plan(onTheWay.toBuilder().location(Location.LOBBY).secondsToStart(10).build(), c).getStep());
 		assertNotEquals("no time to get out", Step.PRE_FETCH_PEARL, planner.plan(onTheWay.toBuilder().secondsToStart(3).build(), c).getStep());
+	}
+
+	@Test
+	public void insideThePortalNothingIsSaidOfARepairThatCannotBeDoneThere()
+	{
+		PlannerSettings c = PlannerSettings.builder().strategy(Strategy.MASS).build();
+		Snapshot s = Snapshot.builder().location(Location.HUGE_REMAINS).phase(GamePhase.CLOSING).maxPower(100).power(100).secondsToRiftClose(10).portalOpen(true).portalSecondsRemaining(14)
+			.lunarSpellbook(true).magicLevel(73).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).pouchesWearing(ImmutableList.of("colossal")).unchargedCells(10).build();
+		Planner planner = new Planner();
+		for (Location at : new Location[]{Location.HUGE_REMAINS, Location.TEMPLE})
+		{
+			assertEquals(at == Location.TEMPLE ? Step.ENTER_PORTAL : Step.WAIT_FOR_PORTAL, planner.plan(s.toBuilder().location(at).build(), c).getStep());
+			assertFalse(planner.plan(s.toBuilder().location(at).build(), c).getDetail().contains("worn"));
+		}
+		// With the runes it can be.
+		assertEquals(Spell.ASTRAL_CONTACT, planner.plan(s.toBuilder().contactRunes(true).build(), c).getSpell());
 	}
 
 	@Test

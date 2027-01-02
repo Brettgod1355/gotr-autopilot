@@ -299,6 +299,27 @@ public class MassPlanTest
 	}
 
 	@Test
+	public void theLastLoadIsSaidInOneWay()
+	{
+		// Recorded, 6:57 to 7:02: "Craft 31 essence, then go to an altar" and "Craft essence at the workbench" by turns, every second.
+		for (int early = -3; early <= 3; early++)
+		{
+			for (int essence = 9; essence < 22; essence++)
+			{
+				int seconds = (int) Math.round((essence - 9) * 0.6);
+				Snapshot s = game().essence(essence).freeSlots(24 - essence).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).fragments(56 - essence)
+					.savedElementalPoints(2).savedCatalyticPoints(0).elementalEnergy(187).catalyticEnergy(312).questLockedAltars(ImmutableSet.of(Altar.DEATH))
+					.activeElemental(Altar.EARTH).activeCatalytic(Altar.DEATH).altarSecondsRemaining(20 - seconds).secondsToNextPortal(18 - seconds).secondsToClose(24 + early - seconds)
+					.lastStep(Step.CRAFT_ESSENCE).guardianTravelTicks(ImmutableMap.of(Altar.EARTH, 26)).travelTicks(ImmutableMap.of(Target.WORKBENCH, 0, Target.GREAT_GUARDIAN, 14)).build();
+				Instruction craft = planner.plan(s, MASS);
+				assertEquals(Step.CRAFT_ESSENCE, craft.getStep());
+				assertTrue(early + " " + essence + " " + craft.getHeadline(), craft.getHeadline().startsWith("Craft ") && craft.getHeadline().contains(", then go to "));
+				assertTrue(craft.getDetail(), craft.getDetail().startsWith("Rift closes in ~"));
+			}
+		}
+	}
+
+	@Test
 	public void aSkipIsNotSaidOfALoadThatWillGoThere()
 	{
 		// Recorded, 4:19: "Skip earth" at the bench, and "Enter the earth portal guardian" once the bag was full, with the portal 30 s off.
