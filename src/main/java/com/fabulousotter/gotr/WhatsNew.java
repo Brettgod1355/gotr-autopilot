@@ -34,12 +34,11 @@ public final class WhatsNew
 	/** The same as the version in runelite-plugin.properties. */
 	public static final String VERSION = "1.3";
 	static final String[] NOTES = {
-		"Tells you to repair your pouches before they wear out.",
-		"Solo: better advice, and steps that can't wait turn red.",
-		"Solo: shows one step at a time, and where to go next.",
-		"Solo: sends you for a chisel if you forgot one.",
-		"Tells you sooner when you're on the wrong strategy.",
-		"New optional notifications: before a game and when urgent.",
+		"New side panel: what to do now, timers and your strategy.",
+		"History: your past games with points, XP and records.",
+		"Click a game to copy a report for bugs or ideas.",
+		"Mass: tells you when you joined too late for points.",
+		"Tells you sooner to go out for a pouch repair.",
 	};
 
 	/**
