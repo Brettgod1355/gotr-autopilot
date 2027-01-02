@@ -120,11 +120,45 @@ public class PouchRepairTest
 	}
 
 	@Test
+	public void theTripForARepairComesBeforeWaitingInThePortal()
+	{
+		// Recorded: a portal open as the rift was charged, a pouch nearly worn and no runes, and "Enter the portal and wait inside".
+		Planner planner = new Planner();
+		for (Strategy strategy : new Strategy[]{Strategy.MASS, Strategy.GENERAL})
+		{
+			PlannerSettings c = PlannerSettings.builder().strategy(strategy).depositRunes(true).build();
+			Snapshot charged = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.CLOSING).maxPower(100).power(100).secondsToRiftClose(15).portalOpen(true).portalSecondsRemaining(20).freeSlots(10)
+				.anyPortalThisGame(true).altarVisitedThisGame(true).lunarSpellbook(true).magicLevel(73).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false)))
+				.pouchesWearing(ImmutableList.of("colossal")).build();
+			assertEquals("Get ready to go out for Astral Contact runes", planner.plan(charged, c).getHeadline());
+			assertEquals(Step.ENTER_PORTAL, planner.plan(charged.toBuilder().contactRunes(true).unchargedCells(10).build(), c).getStep());
+			assertEquals(Step.ENTER_PORTAL, planner.plan(charged.toBuilder().pouchesWearing(ImmutableList.of()).unchargedCells(10).build(), c).getStep());
+			// Just before it is charged as well, once the runes and stones are in.
+			Snapshot nearly = charged.toBuilder().phase(GamePhase.ACTIVE).power(99).secondsToRiftClose(-1).secondsToClose(3).secondsSinceStart(435).build();
+			assertEquals("Wait by the barrier until it is safe to exit, in ~22s - You get your points when the rift closes", planner.plan(nearly, c).getDetail());
+			assertEquals("Deposit your runes", planner.plan(nearly.toBuilder().depositableRunes(2).build(), c).getHeadline());
+			assertEquals(Step.POWER_UP, planner.plan(nearly.toBuilder().catalyticStones(20).build(), c).getStep());
+			// Out with the points in, also with the portal still open; not with the next game about to start.
+			Snapshot closed = charged.toBuilder().phase(GamePhase.ENDED).power(0).pointsCredited(true).secondsToRiftClose(-1).build();
+			assertEquals(Step.PRE_FETCH_PEARL, planner.plan(closed, c).getStep());
+			assertEquals(Step.ENTER_PORTAL, planner.plan(closed.toBuilder().phase(GamePhase.COUNTDOWN).secondsToStart(20).unchargedCells(10).build(), c).getStep());
+			// Inside already: out again while there is time.
+			for (Snapshot s : new Snapshot[]{charged, closed})
+			{
+				Instruction leave = planner.plan(s.toBuilder().location(Location.HUGE_REMAINS).build(), c);
+				assertEquals(Step.LEAVE_HUGE_REMAINS, leave.getStep());
+				assertEquals("Then go out for Astral Contact runes: you have a pouch to repair", leave.getDetail());
+			}
+			assertEquals(Step.WAIT_FOR_PORTAL, planner.plan(closed.toBuilder().location(Location.HUGE_REMAINS).phase(GamePhase.COUNTDOWN).secondsToStart(30).build(), c).getStep());
+		}
+	}
+
+	@Test
 	public void insideThePortalNothingIsSaidOfARepairThatCannotBeDoneThere()
 	{
 		PlannerSettings c = PlannerSettings.builder().strategy(Strategy.MASS).build();
 		Snapshot s = Snapshot.builder().location(Location.HUGE_REMAINS).phase(GamePhase.CLOSING).maxPower(100).power(100).secondsToRiftClose(10).portalOpen(true).portalSecondsRemaining(14)
-			.lunarSpellbook(true).magicLevel(73).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).pouchesWearing(ImmutableList.of("colossal")).unchargedCells(10).build();
+			.lunarSpellbook(true).magicLevel(73).pouches(ImmutableList.of(new PouchState(PouchType.COLOSSAL, 0, 16, false))).pouchesWearing(ImmutableList.of("colossal")).unchargedCells(10).noPearlToFetch(true).build();
 		Planner planner = new Planner();
 		for (Location at : new Location[]{Location.HUGE_REMAINS, Location.TEMPLE})
 		{

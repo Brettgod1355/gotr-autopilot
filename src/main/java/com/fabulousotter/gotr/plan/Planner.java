@@ -279,6 +279,8 @@ public class Planner
 	private static final int PORTAL_VISIT_SECONDS = 40;
 	/** Out to the bank or the Rewards Guardian and back in: 30 s in a recorded game. */
 	private static final int PEARL_TRIP_SECONDS = 35;
+	/** The same from inside the portal. */
+	private static final int PEARL_TRIP_FROM_INSIDE_SECONDS = 45;
 	/** Solo: from the barrier to the apprentice and the talk with her, 14 s in a recorded game. */
 	private static final int PEARL_REPAIR_SECONDS = 15;
 	/** From the click on Apprentice Cordelia to the pouches being repaired, as recorded. */
@@ -366,7 +368,7 @@ public class Planner
 	{
 		if (s.getLocation() == Location.HUGE_REMAINS)
 		{
-			return pouchesWantRepair(s) && s.canCastAstralContact() ? repairPouches(s)
+			return pouchesWantRepair(s) && s.canCastAstralContact() ? repairPouches(s) : goesOutFirst(s, c, PEARL_TRIP_FROM_INSIDE_SECONDS) ? leavePortalForRepair(s, c)
 				: Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait inside for the next game").detail("").urgency(Urgency.INFO).build();
 		}
 		if (pouchesWantRepair(s) && s.canRepairPouches() && !(s.isPortalOpen() && s.canCastAstralContact()))
@@ -394,6 +396,35 @@ public class Planner
 		}
 		return Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait for the portal")
 			.detail("Then wait inside for the next game").urgency(Urgency.INFO).build();
+	}
+
+	/** Mass and General: a worn pouch costs essence all through the next game, so the trip for its repair comes before waiting in the portal. */
+	private static boolean goesOutFirst(Snapshot s, PlannerSettings c, int secondsNeeded)
+	{
+		int t = s.getSecondsToStart();
+		// Once begun it goes on, though the countdown has come: a start missed by some seconds costs less than a worn pouch all game.
+		boolean onTheWay = s.getLastStep() == Step.PRE_FETCH_PEARL && t > walkSeconds(s, Target.ENTRANCE_BARRIER, 0);
+		return c.getStrategy() != Strategy.SOLO && !c.isLeaveAfterGame() && wantsPearl(s, c) && !s.canRepairPouches() && (t < 0 || t >= secondsNeeded || onTheWay);
+	}
+
+	// Said before it is safe: a walk to the remains or into the portal meanwhile would only have to be made back.
+	private static Instruction readyToGoOut(Snapshot s, PlannerSettings c)
+	{
+		int left = s.getSecondsToRiftClose() >= 0 ? s.getSecondsToRiftClose() : s.getPhase() == GamePhase.ACTIVE && s.getSecondsToClose() >= 0 ? s.getSecondsToClose() + FULL_TO_CLOSE_SECONDS : -1;
+		return Instruction.builder().step(Step.WAIT_TO_LEAVE).headline("Get ready to go out for " + repairNeeds(s, c))
+			.detail("Wait by the barrier until it is safe to exit" + (left < 0 ? "" : ", in ~" + left + "s") + " - You get your points when the rift closes")
+			.target(Target.ENTRANCE_BARRIER).build();
+	}
+
+	private static String repairNeeds(Snapshot s, PlannerSettings c)
+	{
+		return wantsRunes(s, c) ? "Astral Contact runes" : "an abyssal pearl";
+	}
+
+	private static Instruction leavePortalForRepair(Snapshot s, PlannerSettings c)
+	{
+		return Instruction.builder().step(Step.LEAVE_HUGE_REMAINS).headline("Leave through the portal")
+			.detail("Then go out for " + repairNeeds(s, c) + ": you have a pouch to repair").target(Target.PORTAL).build();
 	}
 
 	private static Instruction goOutForRepair(Snapshot s, PlannerSettings c)
@@ -741,7 +772,7 @@ public class Planner
 			// Through the grace portal: fill up for the next round, then wait where you are.
 			return inHugeRemains(s, c, true);
 		}
-		if (s.isPortalOpen() && !solo && !c.isLeaveAfterGame())
+		if (s.isPortalOpen() && !solo && !c.isLeaveAfterGame() && !goesOutFirst(s, c, PEARL_TRIP_SECONDS))
 		{
 			// A portal between rounds: only what fits before it closes, then wait inside.
 			Instruction prep = graceResupply(s);
@@ -783,9 +814,7 @@ public class Planner
 		}
 		// With what it takes in hand the repair only waits for the setup, or for the rifts to shut.
 		boolean goOut = wantsPearl(s, c) && !s.canRepairPouches();
-		// Once begun it goes on, though the countdown has come: a start missed by some seconds costs less than a worn pouch all game.
-		boolean onTheWay = !solo && s.getLastStep() == Step.PRE_FETCH_PEARL && t > walkSeconds(s, Target.ENTRANCE_BARRIER, 0);
-		if (goOut && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS || onTheWay))
+		if (goOut && safeToLeave(s) && (t < 0 || t >= PEARL_TRIP_SECONDS || goesOutFirst(s, c, PEARL_TRIP_SECONDS)))
 		{
 			return goOutForRepair(s, c);
 		}
@@ -793,12 +822,9 @@ public class Planner
 		{
 			return depositRunes(s);
 		}
-		if (goOut && s.getPhase() == GamePhase.CLOSING)
+		if (goOut && (s.getPhase() == GamePhase.CLOSING || (s.getPhase() == GamePhase.ACTIVE && s.getChargedCell() == null && goesOutFirst(s, c, PEARL_TRIP_SECONDS))))
 		{
-			// Said before it is safe: a walk to the remains meanwhile would only have to be made back.
-			return Instruction.builder().step(Step.WAIT_TO_LEAVE).headline("Get ready to go out for " + (wantsRunes(s, c) ? "Astral Contact runes" : "an abyssal pearl"))
-				.detail("Wait by the barrier until it is safe to exit" + (s.getSecondsToRiftClose() < 0 ? "" : ", in ~" + s.getSecondsToRiftClose() + "s")
-					+ " - You get your points when the rift closes").target(Target.ENTRANCE_BARRIER).build();
+			return readyToGoOut(s, c);
 		}
 		// Both tables are on the way in, the weak cells first: taken in that order there is no step back.
 		Integer weak = s.getTravelTicks().get(Target.WEAK_CELL_TABLE), uncharged = s.getTravelTicks().get(Target.UNCHARGED_CELL_TABLE);
@@ -1083,7 +1109,9 @@ public class Planner
 			int left = s.getPortalSecondsRemaining();
 			if (graceTime(s, c) && !lastLoadFits(s, c))
 			{
-				Instruction prep = graceResupply(s);
+				// Cells are lost on the way out, so none are fetched for it.
+				boolean goesOut = goesOutFirst(s, c, PEARL_TRIP_SECONDS);
+				Instruction prep = goesOut ? null : graceResupply(s);
 				if (prep != null)
 				{
 					return prep;
@@ -1096,6 +1124,10 @@ public class Planner
 				if (cell != null && !portalBeforeCell(s, cell))
 				{
 					return cell;
+				}
+				if (goesOut)
+				{
+					return s.getDepositableRunes() > 0 ? depositRunes(s) : readyToGoOut(s, c);
 				}
 				return Instruction.builder().step(Step.ENTER_PORTAL).headline("Enter the portal and wait inside" + direction(s))
 					.detail(waitInside(s))
@@ -2148,7 +2180,7 @@ public class Planner
 		// The close estimate drifts by seconds each tick: once judged, the judgement holds
 		// until the estimate has moved a few seconds the other way.
 		Step last = s.getLastStep();
-		boolean wasGrace = last == Step.POWER_UP || last == Step.DEPOSIT_RUNES || last == Step.PRE_TAKE_CELLS
+		boolean wasGrace = last == Step.WAIT_TO_LEAVE || last == Step.POWER_UP || last == Step.DEPOSIT_RUNES || last == Step.PRE_TAKE_CELLS
 			|| last == Step.PRE_REPAIR_POUCHES;
 		int slack = wasGrace ? 5 : last == Step.ENTER_PORTAL && s.capacity() >= c.getPortalMinCapacity() ? -5 : 0;
 		return s.energyCapped() || (close >= 0 && close <= (left >= 0 ? left : 30) + GRACE_MARGIN_SECONDS + slack);
@@ -3284,7 +3316,7 @@ public class Planner
 		boolean stay = betweenRounds
 			|| (load ? toClose < LAST_LOAD_SECONDS + (s.getLastStep() == Step.LEAVE_HUGE_REMAINS ? -5 : backIn ? 12 : 0)
 			: graceTime(s, c) || (c.getStrategy() != Strategy.SOLO && !c.isLeaveAfterGame() && tooLateForLoad(s, toClose)));
-		Instruction done = stay
+		Instruction done = stay && goesOutFirst(s, c, PEARL_TRIP_FROM_INSIDE_SECONDS) ? leavePortalForRepair(s, c) : stay
 			? Instruction.builder().step(Step.WAIT_FOR_PORTAL).headline("Wait inside for the next game")
 				.detail("Essence you have now is gone when it starts").urgency(Urgency.INFO).build()
 			: Instruction.builder().step(Step.LEAVE_HUGE_REMAINS).headline("Leave through the portal")
@@ -3297,6 +3329,10 @@ public class Planner
 			{
 				Instruction cast = repairPouches(s);
 				return cast.toBuilder().detail("Stay inside for the next game - " + cast.getDetail()).build();
+			}
+			if (done.getStep() == Step.LEAVE_HUGE_REMAINS)
+			{
+				return done;
 			}
 			// From the moment the rift has closed until the next game the remains cannot be mined.
 			return betweenRounds && (s.getMaxPower() <= 0 || s.getPower() < s.getMaxPower())
