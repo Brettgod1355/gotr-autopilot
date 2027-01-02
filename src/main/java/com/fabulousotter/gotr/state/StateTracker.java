@@ -369,6 +369,7 @@ public class StateTracker
 	private boolean playedGame;
 
 	private final RateTracker rates = new RateTracker();
+	private final CloseEstimate massClose = new CloseEstimate();
 	private int lastFragments;
 	private int lastEssence;
 	private int lastStones;
@@ -455,6 +456,7 @@ public class StateTracker
 		portalOpen = false;
 		portalClosesTick = -1;
 		rates.reset();
+		massClose.reset();
 		barrierMemory.forgetHealth();
 	}
 
@@ -1620,6 +1622,7 @@ public class StateTracker
 		if (hudTick >= 0 && hudMaxPower > 0 && phase == GamePhase.ACTIVE)
 		{
 			rates.samplePower(client.getTickCount(), hudPower);
+			massClose.sample(client.getTickCount(), hudPower, hudMaxPower);
 		}
 		RateTracker.Activity activity = RateTracker.Activity.NONE;
 		if (player.getAnimation() != -1)
@@ -1890,7 +1893,7 @@ public class StateTracker
 			.partsPerTick(rates.partsPerTick())
 			.craftPerTick(rates.craftPerTick())
 			.hugePerTick(rates.hugePerTick())
-			.secondsToClose(phase == GamePhase.ACTIVE ? rates.secondsToClose(hudPower, hudMaxPower) : -1)
+			.secondsToClose(phase == GamePhase.ACTIVE ? secondsToClose(tick) : -1)
 			.secondsToRiftClose(riftCloseSeconds())
 			.build();
 	}
@@ -2096,6 +2099,12 @@ public class StateTracker
 		gameEndTick = -1;
 	}
 
+	// A small team powers the Great Guardian in its own way, and Solo is the player's own doing.
+	private int secondsToClose(int tick)
+	{
+		return config.strategy() == Strategy.MASS ? massClose.secondsLeft(tick) : rates.secondsToClose(hudPower, hudMaxPower);
+	}
+
 	// Returns -1 if neither a countdown nor a close estimate is available.
 	private int secondsToNextGame(int tick, int toStart)
 	{
@@ -2105,7 +2114,7 @@ public class StateTracker
 				return toStart;
 			case ACTIVE:
 			{
-				int toClose = rates.secondsToClose(hudPower, hudMaxPower);
+				int toClose = secondsToClose(tick);
 				return toClose >= 0 ? toClose + breakSeconds() : -1;
 			}
 			case CLOSING:

@@ -4,7 +4,9 @@ import com.fabulousotter.gotr.model.*;
 import com.fabulousotter.gotr.plan.*;
 import com.fabulousotter.gotr.state.*;
 import com.google.common.collect.*;
+import java.io.*;
 import java.util.*;
+import java.util.stream.Collectors;
 import net.runelite.api.coords.WorldPoint;
 
 /**
@@ -22,8 +24,11 @@ class MassGame
 		p(3606, 9503));
 	static final WorldPoint[] PORTALS = {p(3603, 9493), p(3615, 9487), p(3627, 9493), p(3627, 9503)};
 	WorldPoint portalAt = PORTALS[0];
-	// Percent a second the others add, how far the closing estimate strays, and the share of ticks the player is slow.
-	static double RATE = .24, DRIFT = .08;
+	/** The tick at which each percent from 11 to 100 was reached, in recorded games: the crowd comes in bursts. */
+	static final List<int[]> RECORDED = recorded();
+	/** With more than 0 the others add this many percent a second throughout, instead of one of the recorded games. */
+	static double RATE = 0;
+	// The share of ticks the player is slow.
 	static int SLOW = 0;
 	static int OPENING = 110, SAVED_E = -1, SAVED_C = -1;
 	static double HUGE = 4.0 / 3;
@@ -49,7 +54,9 @@ class MassGame
 	double hugeAcc;
 	int stoneE, cellE, essCrafted, portalYield, portalVisits, tripLoad, tripLoads, smallTrips, cTrips, cPortals, cCells, cPower, openFrags = -1, firstEss = -1;
 	boolean inAltarCounted;
-	double power = 10, stray;
+	double power = 10;
+	final int[] reached;
+	final CloseEstimate closing = new CloseEstimate();
 	CellTier cell;
 	Location loc = Location.TEMPLE;
 	Altar room, elAltar, catAltar;
@@ -75,6 +82,30 @@ class MassGame
 		for (int i = 0; i < 7; i++)
 			tiers[i] = CellTier.values()[r.nextInt(3)];
 		rate = RATE * (.8 + .4 * r.nextDouble());
+		reached = RATE > 0 ? null : RECORDED.get(r.nextInt(RECORDED.size()));
+	}
+
+	static List<int[]> recorded()
+	{
+		try (BufferedReader in = new BufferedReader(new InputStreamReader(MassGame.class.getResourceAsStream("mass-power.txt"))))
+		{
+			return in.lines().map(l -> Arrays.stream(l.split(" ")).mapToInt(Integer::parseInt).toArray()).collect(Collectors.toList());
+		}
+		catch (IOException e)
+		{
+			throw new UncheckedIOException(e);
+		}
+	}
+
+	private double recordedPower()
+	{
+		if (tick >= reached[reached.length - 1])
+			return 100;
+		int i = 0;
+		while (reached[i] <= tick)
+			i++;
+		int from = i == 0 ? Math.min(200, reached[0] - 1) : reached[i - 1];
+		return 10 + i + (double) Math.max(0, tick - from) / (reached[i] - from);
 	}
 
 	int free()
@@ -104,7 +135,9 @@ class MassGame
 		boolean temple = loc == Location.TEMPLE;
 		if (portal)
 			SoloGame.AT.forEach((t, w) -> pt.put(t, SoloGame.d(w, portalAt)));
-		int close = tick < 250 || fullAt >= 0 ? -1 : (int) Math.max(0, (100 - power) / rate * Math.exp(stray) + r.nextInt(5) - 2);
+		if (tick >= 0 && fullAt < 0)
+			closing.sample(tick, (int) (100 * power), 10000);
+		int close = fullAt >= 0 ? -1 : closing.secondsLeft(tick);
 		return Snapshot.builder().location(loc).altarRoom(room).playerLocation(me)
 			.phase(tick < 0 ? GamePhase.COUNTDOWN : fullAt >= 0 ? GamePhase.CLOSING : GamePhase.ACTIVE)
 			.secondsToRiftClose(fullAt >= 0 ? (int) ((Snapshot.FULL_TO_CLOSE_TICKS - (tick - fullAt)) * .6) : -1)
@@ -159,8 +192,7 @@ class MassGame
 		}
 		if (tick > 200 && fullAt < 0)
 		{
-			power += .6 * rate;
-			stray = stray * .98 + DRIFT * .2 * r.nextGaussian();
+			power = reached == null ? power + .6 * rate : recordedPower();
 			if (tick % 17 == 0)
 			{
 				active = Math.max(4, Math.min(10, active + r.nextInt(3) - 1));
