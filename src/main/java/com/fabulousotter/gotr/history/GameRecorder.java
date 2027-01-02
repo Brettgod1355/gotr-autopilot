@@ -58,6 +58,8 @@ public class GameRecorder
 {
 	/** Out of the minigame for a minute: not coming back to this game. */
 	static final int GONE_TICKS = 100;
+	/** The game's own clock this far behind is that of a later one. */
+	private static final int NEW_START_SECONDS = 30;
 	/** Later than this after the start the opening was missed. */
 	private static final int LATE_SECONDS = 20;
 	// Clicks on things in the game. Those on players and in the chat are nobody's business.
@@ -135,7 +137,7 @@ public class GameRecorder
 		}
 		Snapshot s = plugin.getSnapshot();
 		boolean inside = s.getLocation() != Location.OUTSIDE && s.getLocation() != Location.LOBBY;
-		if (report != null && (world != client.getWorld() || !account.equals(account())))
+		if (report != null && (world != client.getWorld() || !account.equals(account()) || (inside && isAnotherGame(s))))
 		{
 			finish();
 		}
@@ -162,6 +164,13 @@ public class GameRecorder
 			finish();
 			event.waitFor(store.saved());
 		}
+	}
+
+	// Out of earshot of the countdown between two games and back in the second, nothing else tells them apart.
+	private boolean isAnotherGame(Snapshot s)
+	{
+		return s.getPhase() == GamePhase.ACTIVE && ((result != null && !s.isPointsCredited() && !s.isGameLost())
+			|| (s.getSecondsSinceStart() >= 0 && clock() - s.getSecondsSinceStart() > NEW_START_SECONDS));
 	}
 
 	private void begin(Snapshot s)

@@ -29,6 +29,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -45,6 +46,7 @@ public class GameRecorderTest
 	private final GameRecorder recorder = new GameRecorder(client, plugin, config, configManager, store);
 	private final Snapshot playing = Snapshot.builder().location(Location.TEMPLE).phase(GamePhase.ACTIVE).secondsSinceStart(0).savedElementalPoints(10).savedCatalyticPoints(20).maxPower(1000).build();
 	private int tick;
+	private int startTick;
 	private int xp = 700_000;
 
 	@Before
@@ -68,11 +70,17 @@ public class GameRecorderTest
 		when(plugin.getInstruction()).thenReturn(Instruction.builder().step(Step.GO_TO_ALTAR).headline(headline).build());
 	}
 
+	// The game's clock runs on: from the seconds given, or with 0 from where it was.
 	private void ticks(int count, Snapshot s)
 	{
+		if (s.getSecondsSinceStart() > 0)
+		{
+			startTick = tick - s.getSecondsSinceStart() * 10 / 6;
+		}
 		for (int i = 0; i < count; i++)
 		{
-			when(plugin.getSnapshot()).thenReturn(s);
+			boolean runs = s.getPhase() == GamePhase.ACTIVE && s.getSecondsSinceStart() >= 0;
+			when(plugin.getSnapshot()).thenReturn(runs ? s.toBuilder().secondsSinceStart((tick - startTick) * 6 / 10).build() : s);
 			recorder.onGameTick(new GameTick());
 			tick++;
 		}
@@ -159,6 +167,38 @@ public class GameRecorderTest
 		assertEquals(Game.Result.WON, saved().getResult());
 		assertSame(written, closing.getTasks().peek());
 		assertFalse(recorder.isRecording());
+	}
+
+	@Test
+	public void theNextGameIsOneOfItsOwnWithoutTheCountdownHeard()
+	{
+		// Out after a win, or in the middle of a game, and back within the minute with the next one under way.
+		for (boolean won : new boolean[]{true, false})
+		{
+			clearInvocations(store);
+			startTick = tick;
+			ticks(800, playing);
+			xp += 5000;
+			ticks(40, won ? playing.toBuilder().phase(GamePhase.CLOSING).pointsCredited(true).savedElementalPoints(13).build() : playing.toBuilder().secondsSinceStart(480).build());
+			ticks(70, Snapshot.OUTSIDE);
+			verify(store, never()).add(any(), any());
+			for (int second = 20; second < 400; second++)
+			{
+				ticks(second % 3 == 0 ? 1 : 2, playing.toBuilder().secondsSinceStart(second).build());
+			}
+			Game first = saved();
+			assertEquals(won ? Game.Result.WON : Game.Result.LEFT, first.getResult());
+			assertEquals(5000, first.getXp());
+			assertEquals(0, recorder.xpThisGame());
+			clearInvocations(store);
+			xp += 6000;
+			ticks(5, playing.toBuilder().phase(GamePhase.CLOSING).pointsCredited(true).savedElementalPoints(13).build());
+			ticks(1, playing.toBuilder().phase(GamePhase.COUNTDOWN).build());
+			Game second = saved();
+			assertEquals(Game.Result.WON, second.getResult());
+			assertEquals(6000, second.getXp());
+			assertEquals(400, second.getSeconds(), 15);
+		}
 	}
 
 	@Test
